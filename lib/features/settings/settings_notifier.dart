@@ -106,14 +106,21 @@ class SettingsNotifier extends StateNotifier<Settings> {
     if (oldPubkey != newValue) {
       logger.i('Mostro change detected: $oldPubkey → $newValue');
 
-      // COMPLETE RESET: Clear blacklist and user relays when changing Mostro
+      // The blacklist is per daemon: a relay a previous node's operator
+      // poisoned must not stay banned on the new one, so it is cleared.
+      //
+      // `userRelays` is NOT cleared. Those are relays the user typed in
+      // themselves; they describe how this device reaches Nostr, not which
+      // daemon it talks to. Wiping them on a node switch used to leave the
+      // order book with no user relays at all - and when the bootstrap relays
+      // were the only other source, an empty book that looked like a broken
+      // app. `updateUserRelays` remains the only way to change them.
       state = state.copyWith(
         mostroPublicKey: newValue,
         blacklistedRelays: const [], // Clear blacklist
-        userRelays: const [], // Clear user relays
       );
 
-      logger.i('Reset blacklist and user relays for new Mostro instance');
+      logger.i('Reset blacklist for new Mostro instance, kept user relays');
     } else {
       // Only update pubkey if it's the same (without reset)
       state = state.copyWith(mostroPublicKey: newValue);
