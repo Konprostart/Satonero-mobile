@@ -112,7 +112,12 @@ void main() {
     relay.add(order('stale', author: nodeA, createdAt: 101));
     await Future<void>.delayed(const Duration(milliseconds: 150));
 
-    final ids = seen.expand((e) => e).map((e) => e.id).toList();
+    // `NostrEvent.id` is nullable; a null id cannot be the stale one.
+    final ids = seen
+        .expand((e) => e)
+        .map((e) => e.id)
+        .whereType<String>()
+        .toList();
     expect(
       ids.where((id) => id.contains('stale')),
       isEmpty,
