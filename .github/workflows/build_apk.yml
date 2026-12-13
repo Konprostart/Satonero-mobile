@@ -69,15 +69,20 @@ jobs:
           ALLOW_DEBUG_SIGNING: 'true'
         run: flutter build apk --release --dart-define=TELEGRAM_BOT_USERNAME=${{ secrets.TELEGRAM_BOT_USERNAME }}
 
-      - name: Publish release APK (direct .apk, no ZIP)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          apk="build/app/outputs/flutter-apk/app-release.apk"
-          cp "$apk" satonero-release.apk
-          # Rolling release: reuse one tag so the download URL never changes.
-          gh release delete "latest-apk" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "latest-apk" satonero-release.apk \
-            --title "Satonero testing APK (latest)" \
-            --notes "Direct .apk download (no ZIP). Debug-signed — testing only, never publish to a store. Built from ${{ github.sha }}."
+      # This build is debug-signed. It used to be published as the rolling
+      # `latest-apk` GitHub Release, which put a DIFFERENT signing certificate
+      # under the same package id (com.konprostart.satonero) as the production
+      # releases. Anyone who installed it could never take a production update:
+      # Android refuses to replace a package signed by another key, no matter
+      # how much higher the versionCode is. Because this workflow runs on every
+      # push to main, it also silently replaced the published APK right after a
+      # real release - v1.5.6's `latest-apk` was a debug build within 16 minutes.
+      #
+      # A debug build must never be downloadable as a release again. It stays a
+      # workflow artifact for testers who know to uninstall before switching.
+      - name: Upload debug APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: satonero-debug-apk-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
