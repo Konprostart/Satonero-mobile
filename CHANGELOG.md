@@ -5,6 +5,65 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.5.5] - 2026-12-13
+
+### Added
+- feat(settings): add discoverable server npub entry point (27dc77d)
+- feat(telegram): surface rate-limit reason on code request (e91a415)
+- feat: Telegram notifications linking (read-only) (12a0fb1)
+- feat(order): expose Balkan fiat currencies and add a working custom-method Add button (48944dc)
+- feat(cashu): functional client wallet (Receive/Send/Sync) via CDK (c20e477)
+- feat(order): add Balkan currencies and regional payment methods (51bfe38)
+- feat(order): explicit Single/Range amount and Market/Fixed price selectors (6034506)
+- feat(cashu): add dedicated Cashu mint wallet screen and settings entry (32cac46)
+- feat(order): expand payment methods with Balkan and global options (282a3da)
+- feat: finish theme tokens, Cashu FFI bridge, and trade mint display (e1c47ea)
+- feat: complete theme migration, Cashu escrow display, and CDK wallet scaffold (3bc3b6c)
+- feat: add light/dark OLED theme and Cashu escrow mint selection (0cf1561)
+
+### Fixed
+- fix(disputes): bump read-status with a monotonic counter (307db06)
+- fix: harden relay, restore, settings and async paths for production (1344291)
+- fix(restore): honor pow_first_contact and fail fast (460ecf6)
+- fix(telegram): diagnose link failures and wait for node (61c6aac)
+- fix(settings): decouple Telegram toggle from network handshake (1277480)
+- fix(settings): make notification and Telegram toggles toggleable (1ac2530)
+- fix(cashu): wrap single-line if in braces to satisfy lint (846b01b)
+- fix(ui): remove remaining yellow accents and fix light-mode text contrast (1862af3)
+- fix: show transient notifications as a top banner (13e8f9d)
+- fix: keep floating snackbars above the bottom nav bar (1de8e12)
+- fix: anchor snackbars with fixed behavior (a0e6b77)
+- fix: merge community metadata across discovery relays (481aa62)
+- fix: use discovery relays for community metadata (a74548e)
+
+### Documentation
+- docs(theme): record completed light-mode migration status (33bf651)
+- docs: correct Skip and background migration comments (605fd51)
+
+### Changed
+- chore(release): bump version to 1.5.5+1185 (376063a)
+- ci: publish bare APK as GitHub Release (no ZIP) (503a1c6)
+- style(ui): switch to strict monochrome Zen theme (black/white only) (b1ab51b)
+- style(ui): replace seed ColorScheme with explicit OLED orange palette (17950ea)
+- style(ui): remove every remaining yellow accent for a pure OLED orange palette (ce77b2f)
+- build(android): disable Jetifier and raise Gradle heap for reliable release builds (6a3040c)
+- style(ui): de-yellow Cashu/Lightning accents and sleek dark buttons (bf88216)
+- ci: add release APK build workflow (3fb1477)
+- build(android): lower Gradle JVM heap for reproducible 8 GB builds and ignore .kotlin (e0a0ca1)
+- test(open_orders): make debounce-coalescing assertion wait robustly (eadccba)
+- build(deps): consume the Satonero-owned dart-nip44 fork (3bad369)
+- ci(release): add release gates, versionCode monotonicity and SHA-pinned actions (2d81ec6)
+- ci(release): port hardening to main (verified signing, gated publishing) (6cb1339)
+- test: cover the Scaffold bottom navigation slot (69cdb5f)
+- test: rate the seller and read the reputation in Phase 6C (19be723)
+- test: wait out the status snackbar before tapping fiat-sent (62f2830)
+- test: drive the buyer through fiat-sent and settlement in Phase 6B (5b9a60f)
+- test: tighten the Phase 6A gate assertions (22ec7cb)
+- test: drive a real regtest trade against a Satonero daemon (abafbe9)
+- chore: track pubspec.lock generated with Flutter 3.32.5 (30c2a31)
+- chore: pin dart_nostr and dart-nip44 to immutable commits (fcdd027)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
