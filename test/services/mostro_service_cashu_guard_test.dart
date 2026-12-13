@@ -1,6 +1,4 @@
 import 'package:dart_nostr/dart_nostr.dart';
-import 'package:dart_nostr/nostr/model/event/event.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:satonero_mobile/core/config.dart';
@@ -16,7 +14,6 @@ import 'package:satonero_mobile/data/repositories/open_orders_repository.dart';
 import 'package:satonero_mobile/features/key_manager/key_derivator.dart';
 import 'package:satonero_mobile/features/key_manager/key_manager.dart';
 import 'package:satonero_mobile/features/order/models/order_state.dart';
-import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/features/subscriptions/subscription_manager.dart';
@@ -173,8 +170,9 @@ void main() {
       role: Role.seller,
       fullPrivacy: false,
     );
-    when(mockSessionNotifier.getSessionByOrderId(any)).thenReturn(session);
-    when(mockSessionNotifier.getSessionByRequestId(any)).thenReturn(session);
+    // MockSessionNotifier is hand-written (not a Mockito mock): it exposes
+    // setMockSession and serves both lookups from it.
+    mockSessionNotifier.setMockSession(session);
 
     mockOrderRepo = MockOpenOrdersRepository();
     when(mockOrderRepo.mostroInstance).thenReturn(null);

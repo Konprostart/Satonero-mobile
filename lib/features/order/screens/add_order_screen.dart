@@ -658,49 +658,50 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
         // Awaited so the publish failure is caught here rather than being
         // lost in an unawaited future. `publishOrder` throws before anything is
         // sent when the node runs Cashu escrow.
+        // Captured before the await: analyzer rejects reading `context`
+        // across an async gap unless the very same object was captured first.
+        final navigator = Navigator.of(context);
+        final errorTitle = l10n.error;
+        final colors = AppTheme.colors(context);
         await notifier.submitOrder(order);
       } on CashuEscrowUnsupportedException {
         // Refused up front: nothing was published, so there is no dead trade
         // to clean up — only the explanation to give.
-        if (context.mounted) {
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              backgroundColor: AppTheme.colors(context).cardBackground,
-              title:
-                  Text(l10n.error, style: TextStyle(color: AppTheme.colors(context).textPrimary)),
-              content: Text(S.of(context)!.cashuEscrowUnsupported,
-                  style: TextStyle(color: AppTheme.colors(context).textSecondary)),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(S.of(context)!.ok,
-                      style: TextStyle(color: AppTheme.colors(context).accent)),
-                ),
-              ],
-            ),
-          );
-        }
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: colors.cardBackground,
+            title: Text(errorTitle, style: TextStyle(color: colors.textPrimary)),
+            content: Text(S.of(context)!.cashuEscrowUnsupported,
+                style: TextStyle(color: colors.textSecondary)),
+            actions: [
+              TextButton(
+                onPressed: () => navigator.pop(),
+                child: Text(S.of(context)!.ok,
+                    style: TextStyle(color: colors.accent)),
+              ),
+            ],
+          ),
+        );
       } catch (e) {
-        if (context.mounted) {
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              backgroundColor: AppTheme.colors(context).cardBackground,
-              title:
-                  Text(l10n.error, style: TextStyle(color: AppTheme.colors(context).textPrimary)),
-              content: Text(e.toString(),
-                  style: TextStyle(color: AppTheme.colors(context).textSecondary)),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(S.of(context)!.ok,
-                      style: TextStyle(color: AppTheme.colors(context).accent)),
-                ),
-              ],
-            ),
-          );
-        }
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: colors.cardBackground,
+            title: Text(errorTitle, style: TextStyle(color: colors.textPrimary)),
+            content: Text(e.toString(),
+                style: TextStyle(color: colors.textSecondary)),
+            actions: [
+              TextButton(
+                onPressed: () => navigator.pop(),
+                child: Text(S.of(context)!.ok,
+                    style: TextStyle(color: colors.accent)),
+              ),
+            ],
+          ),
+        );
       }
     }
   }

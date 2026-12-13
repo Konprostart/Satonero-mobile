@@ -307,6 +307,12 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
                     setState(() {
                       _isSubmitting = true;
                     });
+                    // Captured before the first await (the amount dialog):
+                    // a ScaffoldMessengerState sits above the Navigator and
+                    // cannot reach an overlay once the frame has moved on.
+                    final messenger = ScaffoldMessenger.of(context);
+                    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+                    final mediaQuery = MediaQuery.of(context);
                     // Check if this is a range order
                     if (order.fiatAmount.maximum != null &&
                         order.fiatAmount.minimum != order.fiatAmount.maximum) {
@@ -452,13 +458,6 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
                       );
 
                       if (enteredAmount != null) {
-                        // Captured before the await: a ScaffoldMessengerState
-                        // sits above the Navigator and cannot reach an overlay
-                        // once the frame has moved on.
-                        final messenger = ScaffoldMessenger.of(context);
-                        final overlay =
-                            Overlay.maybeOf(context, rootOverlay: true);
-                        final mediaQuery = MediaQuery.of(context);
                         try {
                           if (widget.orderType == OrderType.buy) {
                             await orderDetailsNotifier.takeBuyOrder(
@@ -504,11 +503,6 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
                       final fiatAmount = int.tryParse(
                         widget._fiatAmountController.text.trim(),
                       );
-                      // Captured before the await; see the range branch above.
-                      final messenger = ScaffoldMessenger.of(context);
-                      final overlay =
-                          Overlay.maybeOf(context, rootOverlay: true);
-                      final mediaQuery = MediaQuery.of(context);
                       try {
                         if (widget.orderType == OrderType.buy) {
                           await orderDetailsNotifier.takeBuyOrder(
