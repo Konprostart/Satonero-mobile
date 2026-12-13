@@ -200,9 +200,15 @@ void main() {
         .thenAnswer((_) async => instanceEvent(cashu: cashu));
   }
 
+  /// A message shaped like the ones the trade entry points publish.
+  ///
+  /// Every case carries `id`, including `newOrder`: `_getSession` resolves a
+  /// requestId-keyed lookup first, and the hand-written MockSessionNotifier
+  /// only overrides the orderId lookup. Keying on `id` keeps all three
+  /// actions on the same, stubbed path.
   MostroMessage<Order> tradeMessage(Action action) => MostroMessage<Order>(
         action: action,
-        id: action == Action.newOrder ? null : orderId,
+        id: orderId,
         requestId: action == Action.newOrder ? 1234 : null,
         payload: action == Action.newOrder
             ? Order(
