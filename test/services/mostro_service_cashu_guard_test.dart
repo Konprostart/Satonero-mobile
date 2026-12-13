@@ -202,14 +202,15 @@ void main() {
 
   /// A message shaped like the ones the trade entry points publish.
   ///
-  /// Every case carries `id`, including `newOrder`: `_getSession` resolves a
-  /// requestId-keyed lookup first, and the hand-written MockSessionNotifier
-  /// only overrides the orderId lookup. Keying on `id` keeps all three
-  /// actions on the same, stubbed path.
+  /// `requestId` is deliberately omitted. `_getSession` resolves a
+  /// requestId-keyed lookup FIRST and throws when it misses, and the
+  /// hand-written MockSessionNotifier only overrides the orderId lookup — so
+  /// a requestId here sends every case down a dead branch before the guard
+  /// is ever reached. Keying on `id` keeps all three actions on the path
+  /// that is actually stubbed.
   MostroMessage<Order> tradeMessage(Action action) => MostroMessage<Order>(
         action: action,
         id: orderId,
-        requestId: action == Action.newOrder ? 1234 : null,
         payload: action == Action.newOrder
             ? Order(
                 kind: OrderType.sell,
