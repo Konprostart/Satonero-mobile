@@ -606,6 +606,13 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
         cashuMintUrl = cashuMintUrl.trim();
       }
 
+      // Captured before any await in this block: the catch branches below
+      // read them across the async gap, and the analyzer rejects reading
+      // `context` that way unless the very same object was captured first.
+      final navigator = Navigator.of(context);
+      final errorTitle = l10n.error;
+      final colors = AppTheme.colors(context);
+
       try {
         final uuid = const Uuid();
         final tempOrderId = uuid.v4();
@@ -658,11 +665,6 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
         // Awaited so the publish failure is caught here rather than being
         // lost in an unawaited future. `publishOrder` throws before anything is
         // sent when the node runs Cashu escrow.
-        // Captured before the await: analyzer rejects reading `context`
-        // across an async gap unless the very same object was captured first.
-        final navigator = Navigator.of(context);
-        final errorTitle = l10n.error;
-        final colors = AppTheme.colors(context);
         await notifier.submitOrder(order);
       } on CashuEscrowUnsupportedException {
         // Refused up front: nothing was published, so there is no dead trade
