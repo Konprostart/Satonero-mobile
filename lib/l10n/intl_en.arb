@@ -1969,5 +1969,6 @@
     "telegramLinking": "Linking…",
     "telegramLinkTimeout": "No response from your server. Check that it is online and try again.",
     "telegramLinkRateLimited": "Too many attempts. Wait a moment and try again.",
-    "telegramLinkUnavailable": "Telegram is not enabled on your Satonero server."
+    "telegramLinkUnavailable": "Telegram is not enabled on your Satonero server.",
+    "cashuEscrowUnsupported": "This node settles trades with Cashu escrow, which this app does not support yet. Pick a Lightning node to trade."
 }

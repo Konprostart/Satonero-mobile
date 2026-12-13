@@ -1887,5 +1887,6 @@
     "telegramLinking": "Vinculando…",
     "telegramLinkTimeout": "No hubo respuesta de tu servidor. Verifica que esté en línea e inténtalo de nuevo.",
     "telegramLinkRateLimited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
-    "telegramLinkUnavailable": "Telegram no está habilitado en tu servidor Satonero."
+    "telegramLinkUnavailable": "Telegram no está habilitado en tu servidor Satonero.",
+    "cashuEscrowUnsupported": "Este nodo liquida las operaciones con escrow Cashu, que esta app aún no admite. Elige un nodo Lightning para operar."
 }

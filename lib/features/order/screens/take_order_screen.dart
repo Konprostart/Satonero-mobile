@@ -24,6 +24,9 @@ import 'package:satonero_mobile/shared/widgets/custom_card.dart';
 import 'package:satonero_mobile/shared/providers/time_provider.dart';
 import 'package:satonero_mobile/shared/widgets/dynamic_countdown_widget.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/services/mostro_service.dart'
+    show CashuEscrowUnsupportedException;
+import 'package:satonero_mobile/shared/utils/snack_bar_helper.dart';
 
 class TakeOrderScreen extends ConsumerStatefulWidget {
   final String orderId;
@@ -39,6 +42,33 @@ class TakeOrderScreen extends ConsumerStatefulWidget {
 }
 
 class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
+  /// Surface a failed take to the user.
+  ///
+  /// A Cashu-escrow node refuses the trade before publishing anything, so the
+  /// only thing the user needs is the localized explanation. Any other failure
+  /// keeps the previous behaviour: it is logged by the caller and stays silent
+  /// here, as it was before this method existed.
+  ///
+  /// [messenger], [overlay] and the metrics are captured by the caller *before*
+  /// the await, because a [ScaffoldMessengerState] sits above the Navigator and
+  /// cannot reach an overlay once the frame has moved on.
+  void _showTakeFailure(
+    Object error, {
+    required ScaffoldMessengerState messenger,
+    required OverlayState? overlay,
+    required double screenHeight,
+    required double statusBarHeight,
+  }) {
+    if (error is! CashuEscrowUnsupportedException) return;
+    SnackBarHelper.showTopSnackBarAsync(
+      messenger: messenger,
+      screenHeight: screenHeight,
+      statusBarHeight: statusBarHeight,
+      overlay: overlay,
+      message: S.of(context)!.cashuEscrowUnsupported,
+    );
+  }
+
   bool _isSubmitting = false;
   dynamic _lastSeenAction;
 
@@ -422,6 +452,13 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
                       );
 
                       if (enteredAmount != null) {
+                        // Captured before the await: a ScaffoldMessengerState
+                        // sits above the Navigator and cannot reach an overlay
+                        // once the frame has moved on.
+                        final messenger = ScaffoldMessenger.of(context);
+                        final overlay =
+                            Overlay.maybeOf(context, rootOverlay: true);
+                        final mediaQuery = MediaQuery.of(context);
                         try {
                           if (widget.orderType == OrderType.buy) {
                             await orderDetailsNotifier.takeBuyOrder(
@@ -447,6 +484,13 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
                           setState(() {
                             _isSubmitting = false;
                           });
+                          _showTakeFailure(
+                            e,
+                            messenger: messenger,
+                            overlay: overlay,
+                            screenHeight: mediaQuery.size.height,
+                            statusBarHeight: mediaQuery.padding.top,
+                          );
                         }
                       } else {
                         // Dialog was dismissed without entering amount, reset loading state
@@ -460,6 +504,11 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
                       final fiatAmount = int.tryParse(
                         widget._fiatAmountController.text.trim(),
                       );
+                      // Captured before the await; see the range branch above.
+                      final messenger = ScaffoldMessenger.of(context);
+                      final overlay =
+                          Overlay.maybeOf(context, rootOverlay: true);
+                      final mediaQuery = MediaQuery.of(context);
                       try {
                         if (widget.orderType == OrderType.buy) {
                           await orderDetailsNotifier.takeBuyOrder(
@@ -485,6 +534,13 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
                         setState(() {
                           _isSubmitting = false;
                         });
+                        _showTakeFailure(
+                          e,
+                          messenger: messenger,
+                          overlay: overlay,
+                          screenHeight: mediaQuery.size.height,
+                          statusBarHeight: mediaQuery.padding.top,
+                        );
                       }
                     }
                   },

@@ -1912,5 +1912,6 @@
     "telegramLinking": "Association en cours…",
     "telegramLinkTimeout": "Aucune réponse de votre serveur. Vérifiez qu'il est en ligne et réessayez.",
     "telegramLinkRateLimited": "Trop de tentatives. Attendez un instant et réessayez.",
-    "telegramLinkUnavailable": "Telegram n'est pas activé sur votre serveur Satonero."
+    "telegramLinkUnavailable": "Telegram n'est pas activé sur votre serveur Satonero.",
+    "cashuEscrowUnsupported": "Ce nœud règle les échanges avec un escrow Cashu, que cette application ne prend pas encore en charge. Choisissez un nœud Lightning pour trader."
 }

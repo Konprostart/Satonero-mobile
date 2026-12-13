@@ -26,6 +26,8 @@ import 'package:satonero_mobile/features/cashu/cashu_mint_selector.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/services/mostro_service.dart'
+    show CashuEscrowUnsupportedException;
 import 'package:satonero_mobile/shared/utils/order_amount_limits.dart';
 import 'package:satonero_mobile/shared/utils/snack_bar_helper.dart';
 
@@ -653,7 +655,32 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
           cashuMintUrl: cashuMintUrl,
         );
 
-        notifier.submitOrder(order);
+        // Awaited so the publish failure is caught here rather than being
+        // lost in an unawaited future. `publishOrder` throws before anything is
+        // sent when the node runs Cashu escrow.
+        await notifier.submitOrder(order);
+      } on CashuEscrowUnsupportedException {
+        // Refused up front: nothing was published, so there is no dead trade
+        // to clean up — only the explanation to give.
+        if (context.mounted) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              backgroundColor: AppTheme.colors(context).cardBackground,
+              title:
+                  Text(l10n.error, style: TextStyle(color: AppTheme.colors(context).textPrimary)),
+              content: Text(S.of(context)!.cashuEscrowUnsupported,
+                  style: TextStyle(color: AppTheme.colors(context).textSecondary)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(S.of(context)!.ok,
+                      style: TextStyle(color: AppTheme.colors(context).accent)),
+                ),
+              ],
+            ),
+          );
+        }
       } catch (e) {
         if (context.mounted) {
           showDialog(

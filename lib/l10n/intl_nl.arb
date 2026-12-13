@@ -1957,5 +1957,6 @@
     "telegramLinking": "Koppelen…",
     "telegramLinkTimeout": "Geen reactie van je server. Controleer of deze online is en probeer het opnieuw.",
     "telegramLinkRateLimited": "Te veel pogingen. Wacht even en probeer het opnieuw.",
-    "telegramLinkUnavailable": "Telegram is niet ingeschakeld op je Satonero-server."
+    "telegramLinkUnavailable": "Telegram is niet ingeschakeld op je Satonero-server.",
+    "cashuEscrowUnsupported": "Deze node vereffent handelt via Cashu-escrow, wat deze app nog niet ondersteunt. Kies een Lightning-node om te handelen."
 }

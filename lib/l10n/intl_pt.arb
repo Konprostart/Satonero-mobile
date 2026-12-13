@@ -1957,5 +1957,6 @@
     "telegramLinking": "Vinculando…",
     "telegramLinkTimeout": "Sem resposta do seu servidor. Verifique se ele está online e tente novamente.",
     "telegramLinkRateLimited": "Muitas tentativas. Aguarde um momento e tente novamente.",
-    "telegramLinkUnavailable": "O Telegram não está ativado no seu servidor Satonero."
+    "telegramLinkUnavailable": "O Telegram não está ativado no seu servidor Satonero.",
+    "cashuEscrowUnsupported": "Este nó liquida as negociações com escrow Cashu, que este app ainda não suporta. Escolha um nó Lightning para negociar."
 }

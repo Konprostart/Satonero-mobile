@@ -1912,5 +1912,6 @@
     "telegramLinking": "Wird verknüpft…",
     "telegramLinkTimeout": "Keine Antwort von deinem Server. Prüfe, ob er online ist, und versuche es erneut.",
     "telegramLinkRateLimited": "Zu viele Versuche. Warte einen Moment und versuche es erneut.",
-    "telegramLinkUnavailable": "Telegram ist auf deinem Satonero-Server nicht aktiviert."
+    "telegramLinkUnavailable": "Telegram ist auf deinem Satonero-Server nicht aktiviert.",
+    "cashuEscrowUnsupported": "Dieser Knoten wickelt Trades über Cashu-Escrow ab, das diese App noch nicht unterstützt. Wähle einen Lightning-Knoten zum Handeln."
 }

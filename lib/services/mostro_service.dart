@@ -469,6 +469,16 @@ class MostroService {
     );
   }
 
+  /// Actions that open or answer a trade, i.e. the ones that make the node
+  /// create or settle an escrow. On a node whose escrow backend is Cashu these
+  /// cannot be served by the Lightning hold-invoice flow this client speaks,
+  /// and the daemon fails at hold-invoice creation instead of at the door.
+  static const Set<Action> _escrowTradeActions = {
+    Action.newOrder,
+    Action.takeSell,
+    Action.takeBuy,
+  };
+
   Future<void> publishOrder(MostroMessage order) async {
     final session = await _getSession(order);
 
@@ -478,6 +488,23 @@ class MostroService {
     // is dropped silently and never retried.
     final mostroInstance =
         await ref.read(orderRepositoryProvider).awaitMostroInstance();
+
+    // Cashu trade-mode guard. Cashu escrow is not supported by this client:
+    // creating or taking an order on a Cashu-escrow node would park a trade
+    // that cannot be completed, because every escrow step below is a Lightning
+    // hold-invoice operation. Refuse before publishing, so the user gets a
+    // clear message instead of a dead trade. A missing info event resolves to
+    // `null` here and is allowed through: the node default is Lightning.
+    if (mostroInstance != null &&
+        mostroInstance.escrowMode == EscrowMode.cashu &&
+        _escrowTradeActions.contains(order.action)) {
+      logger.w(
+        'Refusing ${order.action.name}: node ${mostroInstance.pubKey} '
+        'runs Cashu escrow, which this client does not support',
+      );
+      throw const CashuEscrowUnsupportedException();
+    }
+
     final difficulty = mostroInstance?.pow ?? 0;
     if (mostroInstance == null) {
       logger.w(
@@ -525,4 +552,16 @@ class MostroService {
   void updateSettings(Settings settings) {
     _settings = settings.copyWith();
   }
+}
+
+/// Thrown when the connected node's escrow backend is Cashu and the caller is
+/// about to create or take a trade. Cashu escrow is a future optional
+/// extension: this client only settles Lightning hold-invoice escrow, so the
+/// trade is refused up front with a localized message rather than started and
+/// left stranded. The Cashu mint wallet is unaffected by this guard.
+class CashuEscrowUnsupportedException implements Exception {
+  const CashuEscrowUnsupportedException();
+
+  @override
+  String toString() => 'CashuEscrowUnsupportedException';
 }
