@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Paths the updater's FileProvider may expose to the package installer.
+
+  Only the app cache's updater directory is shared, and only for the duration
+  of the install intent (FLAG_GRANT_READ_URI_PERMISSION). Nothing else in app
+  private storage becomes reachable.
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path
+        name="updater_apk"
+        path="." />
+    <external-cache-path
+        name="updater_apk_external"
+        path="." />
+</paths>

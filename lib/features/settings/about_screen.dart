@@ -9,6 +9,7 @@ import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
 import 'package:satonero_mobile/shared/providers/order_repository_provider.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/features/updater/updater_dialog.dart';
 import 'package:satonero_mobile/shared/utils/snack_bar_helper.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -122,10 +123,13 @@ class AboutScreen extends ConsumerWidget {
             const SizedBox(height: 20),
 
             // Version
-            _buildInfoRow(
+            _buildClickableInfoRow(
               context,
               S.of(context)!.version,
-              appVersion,
+              '$appVersion — ${S.of(context)!.updaterCheckForUpdates}',
+              '',
+              Icons.system_update,
+              onTap: () => UpdaterDialog.show(context),
             ),
             const SizedBox(height: 12),
 
@@ -827,7 +831,7 @@ class AboutScreen extends ConsumerWidget {
   }
 
   Widget _buildClickableInfoRow(BuildContext context, String label,
-      String value, String url, IconData icon) {
+      String value, String url, IconData icon, {VoidCallback? onTap}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -851,7 +855,7 @@ class AboutScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               InkWell(
-                onTap: () => _launchUrl(url, context),
+                onTap: onTap ?? () => _launchUrl(url, context),
                 borderRadius: BorderRadius.circular(4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

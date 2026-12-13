@@ -254,7 +254,16 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=${{ steps.version.outputs.tag }}
-          BUILD=$(git rev-list --count HEAD)
+          # versionCode comes from the versioning source of truth - the build
+          # number in pubspec.yaml (the +N suffix) - NOT the commit count. The
+          # commit count drifted from what a release was approved with (v1.5.5
+          # shipped versionCode 104 while pubspec said 1185) and it couples the
+          # store-visible identity to repository history.
+          BUILD=$(grep -E '^version:' pubspec.yaml | sed -E 's/.*\+([0-9]+).*/\1/')
+          if ! printf '%s' "$BUILD" | grep -Eq '^[0-9]+$'; then
+            echo "::error::pubspec.yaml version must carry a numeric +build suffix"
+            exit 1
+          fi
 
           # Monotonic versionCode guard. versionCode is derived from the commit
           # count, so tagging a commit older than an already published release
@@ -272,9 +281,14 @@ jobs:
             if [ "$t" = "$CURRENT_TAG" ]; then
               continue
             fi
-            c=$(git rev-list --count "refs/tags/${t}^{commit}")
-            if [ "$c" -gt "$MAX_PREV" ]; then
-              MAX_PREV="$c"; MAX_PREV_TAG="$t"
+            c=$(gh release view "$t" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '[.assets[] | select(.name|endswith(".apk"))] | .[0].name // empty' 2>/dev/null || true)
+            [ -n "$c" ] || continue
+            VC=$(gh release download "$t" --repo "$GITHUB_REPOSITORY" -p "$c" -O /dev/stdout 2>/dev/null \
+              | aapt2 dump badging /dev/stdin 2>/dev/null \
+              | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" | head -1 || true)
+            if [ -n "${VC:-}" ] && [ "$VC" -gt "$MAX_PREV" ]; then
+              MAX_PREV="$VC"; MAX_PREV_TAG="$t"
             fi
           done < <(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
 
@@ -420,7 +434,9 @@ jobs:
 
           git checkout -b "$BRANCH"
 
-          BUILD=$(git rev-list --count HEAD)
+          # Same source of truth as the build: the build number already in
+          # pubspec.yaml, never the commit count.
+          BUILD=$(grep -E '^version:' pubspec.yaml | sed -E 's/.*\+([0-9]+).*/\1/')
           sed -i "s/^version: .*/version: ${VERSION}+${BUILD}/" pubspec.yaml
 
           FEATURES=$(sed -n '/### ✨/,/^###\|^$/p' RELEASE_NOTES.md | grep "^-" || true)
@@ -460,11 +476,19 @@ jobs:
           printf 'Automated changelog and version bump for `%s`.\n\n- Updates `CHANGELOG.md` with commits since the previous tag\n- Bumps `version:` in `pubspec.yaml` to `%s+%s`\n\n**Merge this after the release is published.**\n' \
             "$TAG" "$VERSION" "$BUILD" > PR_BODY.md
 
-          gh pr create \
+          # The repository setting "Allow GitHub Actions to create and approve
+          # pull requests" is currently off, so `gh pr create` with the default
+          # GITHUB_TOKEN is refused by GitHub. Opening the PR is a convenience,
+          # not part of publishing: the release artifacts are already out by the
+          # time this step runs. Do not weaken the repository setting to make
+          # this step green - report the branch and continue.
+          if ! gh pr create \
             --title "chore: update changelog and version for ${TAG}" \
             --body-file PR_BODY.md \
             --base main \
-            --head "$BRANCH"
+            --head "$BRANCH"; then
+            echo "::warning::Changelog branch ${BRANCH} was pushed but the PR could not be opened (GitHub Actions PR creation is disabled for this repository). Open it manually from the branch."
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
