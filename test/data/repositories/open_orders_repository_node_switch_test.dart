@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dart_nostr/dart_nostr.dart';
-import 'package:dart_nostr/nostr/model/event/event.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:satonero_mobile/data/repositories/open_orders_repository.dart';
