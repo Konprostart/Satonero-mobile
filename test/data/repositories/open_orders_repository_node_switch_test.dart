@@ -96,8 +96,11 @@ void main() {
     expect(requestedAuthors().length, 2);
   });
 
-  test('orders from the previous node do not leak into the new book',
+  test('the stream delivering both authors only books the selected one',
       () async {
+    // The REQ filters on `authors`, but one broadcast stream serves every
+    // resubscription: after a switch a relay can still push the previous
+    // author's events down the same funnel. The repository drops them.
     final seen = <List<NostrEvent>>[];
     final sub = repo.eventsStream.skip(1).listen(seen.add);
     addTearDown(sub.cancel);
@@ -125,17 +128,20 @@ void main() {
   });
 
   test('switching to the same node does not resubscribe', () async {
-    final before = requestedAuthors().length;
+    // Constructor issues one REQ; an identical settings snapshot must not.
+    final before = requestedAuthors();
+    expect(before.length, 1);
 
     repo.updateSettings(settings(nodeA));
 
-    expect(requestedAuthors().length, before);
+    expect(requestedAuthors().length, before.length);
   });
 
   test('switching back re-targets the original node', () async {
     repo.updateSettings(settings(nodeB));
     repo.updateSettings(settings(nodeA));
 
+    // One REQ per settings change: constructor, A->B, B->A.
     final authors = requestedAuthors();
     expect(authors.length, 3);
     expect(authors.last, [nodeA]);

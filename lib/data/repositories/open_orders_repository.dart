@@ -181,6 +181,14 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
         _nostrService.subscribeToEvents(request, onEose: _onEose).listen((event) {
       _recordEventTime(event);
       if (event.type == 'order') {
+        // The REQ filters on `authors`, but a subscription is not a promise:
+        // a relay may replay buffered events outside the filter, and after a
+        // node switch the same stream keeps delivering for the previous
+        // author (the switch resubscribes, it does not replace the stream).
+        // Without this guard a stale order lands in the new node's book.
+        if (event.pubkey != _settings.mostroPublicKey) {
+          return;
+        }
         final orderId = event.orderId!;
         // Drop duplicate/stale relay copies: kind 38383 is addressable, only
         // the surviving replacement per order id matters.

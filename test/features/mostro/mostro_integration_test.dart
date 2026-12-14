@@ -82,7 +82,8 @@ void main() {
     }
 
     group('Node switching flows', () {
-      test('switch to custom node updates settings with relay reset', () async {
+      test('switch to a custom node keeps user relays and clears the blacklist',
+          () async {
         final notifier = createNotifier();
         await notifier.init();
 
@@ -98,16 +99,24 @@ void main() {
         await notifier.addCustomNode(customPubkeyA, name: 'Custom A');
         await notifier.selectNode(customPubkeyA);
 
-        // Verify settings updated: pubkey changed, relays reset
+        // Verify settings updated: pubkey changed, blacklist cleared, and the
+        // relays the user configured survive. They describe this device's
+        // route to Nostr, not which daemon it talks to.
         expect(
           mockSettingsNotifier.state.mostroPublicKey,
           customPubkeyA,
         );
         expect(mockSettingsNotifier.state.blacklistedRelays, isEmpty);
-        expect(mockSettingsNotifier.state.userRelays, isEmpty);
+        expect(
+          mockSettingsNotifier.state.userRelays,
+          [
+            {'url': 'wss://myrelay.example.com'}
+          ],
+        );
       });
 
-      test('switch between trusted and custom nodes resets relays', () async {
+      test('switch between trusted and custom nodes keeps user relays',
+          () async {
         final notifier = createNotifier();
         await notifier.init();
         await notifier.addCustomNode(customPubkeyA, name: 'Custom A');
@@ -133,8 +142,14 @@ void main() {
           mockSettingsNotifier.state.mostroPublicKey,
           trustedPubkey,
         );
+        // The blacklist is per-daemon and resets; user relays do not.
         expect(mockSettingsNotifier.state.blacklistedRelays, isEmpty);
-        expect(mockSettingsNotifier.state.userRelays, isEmpty);
+        expect(
+          mockSettingsNotifier.state.userRelays,
+          [
+            {'url': 'wss://custom-user.example.com'}
+          ],
+        );
       });
 
       test('switch to same node does not reset relays', () async {
@@ -395,7 +410,7 @@ void main() {
         expect(mockSettingsNotifier.state.blacklistedRelays, isEmpty);
       });
 
-      test('user relays cleared on switch to different node', () async {
+      test('user relays survive a switch to a different node', () async {
         final notifier = createNotifier();
         await notifier.init();
         await notifier.addCustomNode(customPubkeyA, name: 'Node A');
@@ -411,7 +426,15 @@ void main() {
         // Switch to custom node
         await notifier.selectNode(customPubkeyA);
 
-        expect(mockSettingsNotifier.state.userRelays, isEmpty);
+        // Relays the user typed in describe this device's route to Nostr, not
+        // the daemon it talks to: switching nodes must not drop them.
+        expect(
+          mockSettingsNotifier.state.userRelays,
+          [
+            {'url': 'wss://myrelay1.example.com'},
+            {'url': 'wss://myrelay2.example.com'},
+          ],
+        );
       });
 
       test('main relays list preserved on node switch', () async {
