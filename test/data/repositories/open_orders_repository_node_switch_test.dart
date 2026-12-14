@@ -128,13 +128,16 @@ void main() {
   });
 
   test('switching to the same node does not resubscribe', () async {
-    // Constructor issues one REQ; an identical settings snapshot must not.
-    final before = requestedAuthors();
-    expect(before.length, 1);
+    // The constructor issues exactly one REQ for the configured node.
+    expect(requestedAuthors(), [
+      [nodeA],
+    ]);
 
     repo.updateSettings(settings(nodeA));
 
-    expect(requestedAuthors().length, before.length);
+    // Mockito consumes recorded calls on `verify`, so this is a fresh
+    // assertion: an identical settings snapshot must not issue another REQ.
+    verifyNever(nostr.subscribeToEvents(any, onEose: anyNamed('onEose')));
   });
 
   test('switching back re-targets the original node', () async {
