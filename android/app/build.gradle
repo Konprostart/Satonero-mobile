@@ -89,16 +89,9 @@ android {
         // build keeps `com.konprostart.satonero` / `Satonero` unchanged.
         def testApp = (project.findProperty("satoneroTestApp") ?: "false").toString().toBoolean()
         applicationId = testApp ? "com.konprostart.satonero.test" : "com.konprostart.satonero"
-        // The launcher label and icon are manifest placeholders: the
-        // production build keeps `Satonero` / the production icons, the test
-        // build gets `Satonero TEST` and the TEST icon (unique resource names,
-        // so both can live in the same `main` resource set without merging
-        // duplicates).
-        manifestPlaceholders = [
-            appLabel     : testApp ? "Satonero TEST" : "Satonero",
-            appIcon      : testApp ? "ic_satonero_test_launcher" : "launcher_icon",
-            appRoundIcon : testApp ? "ic_satonero_test_round" : "ic_launcher_round",
-        ]
+        // The launcher label and icon are manifest placeholders (the values
+        // are added in `afterEvaluate` below, so the Flutter plugin's own
+        // `${applicationName}` placeholder is never clobbered).
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Required by flutter_secure_storage (needs API 23+)
@@ -152,6 +145,19 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// Add the launcher label/icon placeholders AFTER the Flutter Gradle plugin has
+// set its own (`applicationName`): assigning `manifestPlaceholders` in
+// `defaultConfig` would replace the whole map and break the manifest merge.
+// `putAll` keeps whatever the plugin set.
+afterEvaluate {
+    def testApp = (project.findProperty("satoneroTestApp") ?: "false").toString().toBoolean()
+    android.defaultConfig.manifestPlaceholders.putAll([
+        appLabel     : testApp ? "Satonero TEST" : "Satonero",
+        appIcon      : testApp ? "ic_satonero_test_launcher" : "launcher_icon",
+        appRoundIcon : testApp ? "ic_satonero_test_round" : "ic_launcher_round",
+    ])
 }
 
 // Minimal AndroidX conflict resolution - only fix the specific build error
