@@ -41,10 +41,20 @@ void main() {
   });
 
   group('RelaysNotifier.normalizeRelayUrl wiring', () {
-    testWidgets('rejects ws:// when insecure relays are not allowed (release)',
+    testWidgets(
+        'accepts ws:// on loopback but rejects other plain-text hosts when insecure relays are not allowed (release)',
         (tester) async {
       await withNotifier(tester, allowInsecure: false, body: (notifier) async {
-        expect(notifier.normalizeRelayUrl('ws://localhost:7000'), isNull);
+        // Loopback only: an SSH tunnel to a relay on the phone's own
+        // loopback is safe over plain ws:// in any build.
+        expect(notifier.normalizeRelayUrl('ws://localhost:7000'),
+            'ws://localhost:7000');
+        expect(notifier.normalizeRelayUrl('ws://127.0.0.1:7500'),
+            'ws://127.0.0.1:7500');
+        // Not loopback: plain text to a LAN host is still refused in release,
+        // and a local host over wss:// stays refused (IP hosts are not valid
+        // relay hosts here).
+        expect(notifier.normalizeRelayUrl('ws://10.0.2.2:7000'), isNull);
         expect(notifier.normalizeRelayUrl('wss://127.0.0.1:7000'), isNull);
       });
     });

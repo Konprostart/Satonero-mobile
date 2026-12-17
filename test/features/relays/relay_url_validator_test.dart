@@ -23,12 +23,21 @@ void main() {
       expect(secure.normalize('wss://relay.example.com:65536'), isNull);
     });
 
-    test('rejects ws:// URLs', () {
+    test('rejects ws:// URLs to public hosts', () {
       expect(secure.normalize('ws://relay.example.com'), isNull);
     });
 
-    test('rejects ws://localhost with port', () {
-      expect(secure.normalize('ws://localhost:7000'), isNull);
+    test('accepts ws:// on loopback in every build', () {
+      // A loopback socket never leaves the device, so plain ws:// to it is
+      // allowed even in a secure (release) build.
+      expect(secure.normalize('ws://localhost:7000'), 'ws://localhost:7000');
+      expect(secure.normalize('ws://127.0.0.1:7500'), 'ws://127.0.0.1:7500');
+      expect(secure.normalize('ws://127.0.0.1'), 'ws://127.0.0.1');
+    });
+
+    test('still rejects ws:// on non-loopback LAN hosts in secure mode', () {
+      expect(secure.normalize('ws://10.0.2.2:7000'), isNull);
+      expect(secure.normalize('ws://192.168.1.5:7000'), isNull);
     });
 
     test('rejects local hosts even over wss://', () {
@@ -164,8 +173,14 @@ void main() {
     RelayUrlRejection? reasonOf(RelayUrlValidator v, String input) =>
         v.validate(input).rejection;
 
-    test('ws:// in secure mode is insecureScheme', () {
-      expect(reasonOf(secure, 'ws://localhost:7000'),
+    test('ws:// to loopback is accepted in secure mode', () {
+      expect(reasonOf(secure, 'ws://localhost:7000'), isNull);
+      expect(reasonOf(secure, 'ws://127.0.0.1:7500'), isNull);
+    });
+
+    test('ws:// to non-loopback local host in secure mode is insecureScheme',
+        () {
+      expect(reasonOf(secure, 'ws://10.0.2.2:7000'),
           RelayUrlRejection.insecureScheme);
     });
 

@@ -36,6 +36,11 @@ class RelayUrlValidation {
 ///   as defined in [_isPrivateIPv4], optional `:port`) are accepted too, and
 ///   plain `ws://` is accepted **only** towards those local hosts. Neither a
 ///   public IPv4 address nor plain text to a public relay is ever accepted.
+/// - Plain `ws://` to **loopback** (`localhost` or `127.0.0.1`, optional
+///   `:port`) is accepted in every build, independent of [allowInsecure]: a
+///   loopback socket never leaves the device, so it is the one plain-text
+///   relay a release build can safely allow (an SSH tunnel to a private relay
+///   on the phone's own loopback).
 /// - `http(s)://` is always rejected.
 ///
 /// Callers decide when [allowInsecure] is acceptable: see
@@ -100,7 +105,14 @@ class RelayUrlValidator {
         }
         return RelayUrlValidation.accepted('wss://$host');
       case 'ws':
-        // Plain text only ever towards a local host, and only when allowed.
+        // Plain text to loopback never leaves the device, so it is accepted
+        // in every build: this is the SSH-tunnel path to a local relay.
+        if (_isLoopbackHost(host)) {
+          return RelayUrlValidation.accepted('ws://$host');
+        }
+        // Any other plain-text host is only ever allowed in an insecure
+        // build (see `Config.allowInsecureRelays`) and only towards a local
+        // host: never plain text to a public relay.
         if (!allowInsecure) {
           return const RelayUrlValidation.rejected(
               RelayUrlRejection.insecureScheme);
@@ -132,6 +144,24 @@ class RelayUrlValidator {
     if (match == null) return false;
     return match.namedGroup('host')!.contains('.') &&
         _isValidPort(match.namedGroup('port'));
+  }
+
+  /// `localhost` or an IPv4 loopback address (`127.0.0.0/8`) with an optional
+  /// port in 1-65535. A loopback socket never leaves the device, so a relay
+  /// on it is safe to reach over plain `ws://` in any build (the SSH-tunnel
+  /// path to a private relay). Anything else — a LAN or public host — is not
+  /// loopback and must not use plain text in a release build.
+  static bool _isLoopbackHost(String host) {
+    final match = _localHostRegex.firstMatch(host);
+    if (match == null) return false;
+
+    final name = match.namedGroup('host')!;
+    if (name != 'localhost') {
+      final octets = name.split('.').map(int.parse).toList();
+      if (octets.any((octet) => octet > _maxOctet)) return false;
+      if (octets[0] != 127) return false;
+    }
+    return _isValidPort(match.namedGroup('port'));
   }
 
   /// `localhost` or a private IPv4 address with octets in 0-255 and, if

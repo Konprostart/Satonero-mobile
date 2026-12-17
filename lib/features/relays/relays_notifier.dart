@@ -696,9 +696,15 @@ class RelaysNotifier extends StateNotifier<List<Relay>> {
       // is empty. Idempotent, so the resync path re-running it is harmless.
       _subscriptionManager.unsubscribeFromMostroRelayList();
 
-      // Clear the whole list. Bootstrap relays (NostrService level) keep
-      // connectivity while the new instance's relay list is discovered.
-      state = [];
+      // Clear the discovered relays but KEEP the user's own relays: they
+      // describe how this device reaches Nostr (e.g. an SSH tunnel to a
+      // local relay), not which daemon it talks to. The previous instance's
+      // discovered relays are dropped and re-learned from the new daemon's
+      // kind 10002. Bootstrap relays (NostrService level) keep connectivity
+      // while that discovery runs.
+      final userRelays =
+          state.where((relay) => relay.source == RelaySource.user).toList();
+      state = [...userRelays];
       await _saveRelays();
 
       // Ensure bootstrap connectivity so the new instance's kind 10002 can be
