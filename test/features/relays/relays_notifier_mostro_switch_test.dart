@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:satonero_mobile/core/models/relay_list_event.dart';
+import 'package:satonero_mobile/features/relays/relay.dart';
 import 'package:satonero_mobile/features/relays/relays_provider.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/features/subscriptions/subscription_manager_provider.dart';
@@ -107,6 +108,52 @@ void main() {
           'leak the previous Mostro instance across the switch',
     );
     verify(nostrService.ensureBootstrapConnectivity()).called(1);
+
+    await tearDownContainer(tester);
+  });
+
+  testWidgets(
+      'a Mostro pubkey change keeps the user relays and clears the instance relays',
+      (tester) async {
+    // Arrange: the current instance published a relay list, and the user
+    // added one of their own (e.g. an SSH tunnel to a local relay).
+    await seedCurrentInstanceRelay(tester);
+    await container.read(relaysProvider.notifier).addRelay(
+          Relay(url: 'ws://127.0.0.1:7500', source: RelaySource.user),
+        );
+    await tester.pump();
+    expect(
+      container.read(relaysProvider).where(
+            (r) => r.url == 'ws://127.0.0.1:7500',
+          ),
+      hasLength(1),
+      reason: 'precondition: the user relay is in the list before the switch',
+    );
+
+    // Act: switch node, exactly as MostroNodesNotifier.selectNode does.
+    await container
+        .read(settingsProvider.notifier)
+        .updateMostroInstance(otherMostro);
+    await tester.pump();
+
+    // Assert: the user relay describes how this device reaches Nostr, not
+    // which daemon it talks to, so the switch must keep it.
+    expect(
+      container.read(relaysProvider).where(
+            (r) => r.url == 'ws://127.0.0.1:7500',
+          ),
+      hasLength(1),
+      reason: 'the user relay must survive a Mostro node switch',
+    );
+    // The previous instance's discovered relay is still cleared: the new
+    // instance never published it, and keeping it would leak the old daemon.
+    expect(
+      container.read(relaysProvider).where(
+            (r) => r.url == 'wss://relay.old-mostro.test',
+          ),
+      isEmpty,
+      reason: 'the previous instance relay must be dropped on the switch',
+    );
 
     await tearDownContainer(tester);
   });
