@@ -89,9 +89,16 @@ android {
         // build keeps `com.konprostart.satonero` / `Satonero` unchanged.
         def testApp = (project.findProperty("satoneroTestApp") ?: "false").toString().toBoolean()
         applicationId = testApp ? "com.konprostart.satonero.test" : "com.konprostart.satonero"
-        // The launcher label is a manifest placeholder: `Satonero` for the
-        // production build, `Satonero TEST` for the test build.
-        manifestPlaceholders = [appLabel: testApp ? "Satonero TEST" : "Satonero"]
+        // The launcher label and icon are manifest placeholders: the
+        // production build keeps `Satonero` / the production icons, the test
+        // build gets `Satonero TEST` and the TEST icon (unique resource names,
+        // so both can live in the same `main` resource set without merging
+        // duplicates).
+        manifestPlaceholders = [
+            appLabel     : testApp ? "Satonero TEST" : "Satonero",
+            appIcon      : testApp ? "ic_satonero_test_launcher" : "launcher_icon",
+            appRoundIcon : testApp ? "ic_satonero_test_round" : "ic_launcher_round",
+        ]
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Required by flutter_secure_storage (needs API 23+)
