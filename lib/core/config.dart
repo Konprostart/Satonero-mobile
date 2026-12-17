@@ -124,6 +124,17 @@ class Config {
   );
 
   static bool get telegramConfigured => telegramBotUsername.isNotEmpty;
+
+  // Satonero TEST app build flag. `--dart-define=SATONERO_TEST_APP=true` marks
+  // the build as the separate TEST app (applicationId `...satonero.test`): it
+  // hides the community selector and the updater, so a test build can only
+  // talk to the pinned F1.2 daemon and never installs a production APK over
+  // itself. Absent from the production build, so its behaviour is unchanged.
+  static const bool satoneroTestApp = bool.fromEnvironment(
+    'SATONERO_TEST_APP',
+    defaultValue: false,
+  );
+
   // Logger configuration
   static const int logMaxEntries = 1000;
   static const int logBatchDeleteSize = 100;

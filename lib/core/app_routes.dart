@@ -32,6 +32,7 @@ import 'package:satonero_mobile/features/logs/screens/logs_screen.dart';
 import 'package:satonero_mobile/features/logs/widgets/logs_recording_indicator.dart';
 
 import 'package:satonero_mobile/core/app.dart';
+import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/features/community/providers/community_selector_provider.dart';
 import 'package:satonero_mobile/features/community/screens/community_selector_screen.dart';
 import 'package:satonero_mobile/features/walkthrough/providers/first_run_provider.dart';
@@ -54,6 +55,13 @@ GoRouter createRouter(WidgetRef ref) {
               state.uri.scheme.isNotEmpty)) {
         return '/';
       }
+      // The Satonero TEST app is pinned to the F1.2 daemon: the community
+      // selector would let it leave for a third-party Mostro node, so it is
+      // unreachable there (the daemon is fixed by --dart-define=MOSTRO_PUB_KEY).
+      if (Config.satoneroTestApp &&
+          state.matchedLocation == '/community_selector') {
+        return '/';
+      }
       final firstRunState = ref.read(firstRunProvider);
       final selectedLanguage = ref.read(settingsProvider).selectedLanguage;
 
@@ -73,8 +81,11 @@ GoRouter createRouter(WidgetRef ref) {
             return '/walkthrough';
           }
 
-          // After walkthrough, check if community was selected
+          // After walkthrough, check if community was selected. The Satonero
+          // TEST app has no community to pick (its daemon is pinned), so it
+          // never routes to the selector.
           if (!isFirstRun &&
+              !Config.satoneroTestApp &&
               state.matchedLocation != '/community_selector' &&
               state.matchedLocation != '/walkthrough') {
             final communityState = ref.read(communitySelectedProvider);

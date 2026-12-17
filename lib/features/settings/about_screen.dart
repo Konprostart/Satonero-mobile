@@ -6,6 +6,7 @@ import 'package:heroicons/heroicons.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
+import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
 import 'package:satonero_mobile/shared/providers/order_repository_provider.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
@@ -122,15 +123,20 @@ class AboutScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
 
-            // Version
-            _buildClickableInfoRow(
-              context,
-              S.of(context)!.version,
-              '$appVersion — ${S.of(context)!.updaterCheckForUpdates}',
-              '',
-              Icons.system_update,
-              onTap: () => UpdaterDialog.show(context),
-            ),
+            // Version. The Satonero TEST app hides the updater: the updater
+            // installs the production APK, which must never be pulled into
+            // (or over) a pinned test build.
+            if (Config.satoneroTestApp)
+              _buildInfoRow(context, S.of(context)!.version, appVersion)
+            else
+              _buildClickableInfoRow(
+                context,
+                S.of(context)!.version,
+                '$appVersion — ${S.of(context)!.updaterCheckForUpdates}',
+                '',
+                Icons.system_update,
+                onTap: () => UpdaterDialog.show(context),
+              ),
             const SizedBox(height: 12),
 
             // GitHub Repository

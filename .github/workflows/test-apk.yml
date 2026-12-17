@@ -1,0 +1,102 @@
+# Satonero TEST app (com.konprostart.satonero.test) — a separate, clearly
+# labelled TEST build that installs next to the production app.
+#
+# It is pinned to the F1.2 regtest daemon and relay via --dart-define, and the
+# build sets SATONERO_TEST_APP=true so the app hides the community selector and
+# the updater (it can never leave for a third-party daemon or install a
+# production APK over itself). The Gradle property `satoneroTestApp=true` gives
+# it its own applicationId and launcher label ("Satonero TEST").
+#
+# This workflow never creates a GitHub Release: it only uploads the APK as a
+# workflow artifact. It does not touch the production release workflow or the
+# production signing key: the test APK is debug-signed (ALLOW_DEBUG_SIGNING),
+# which is safe only because its package id differs from production.
+name: Test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'test-app/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-apk:
+    name: Build Satonero TEST APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.32.5'
+          channel: stable
+          cache: true
+
+      - name: Disable Flutter analytics
+        run: flutter config --no-analytics
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Generated files (*.g.dart, *.mocks.dart, lib/generated/l10n.dart) are
+      # gitignored and must be regenerated before building.
+      - name: Generate required files
+        run: dart run build_runner build -d
+
+      - name: Generate localizations
+        run: flutter gen-l10n
+
+      # The test build is debug-signed on purpose (ALLOW_DEBUG_SIGNING): it is
+      # not a production artifact and its package id is not the production one.
+      - name: Build Satonero TEST APK
+        env:
+          ALLOW_DEBUG_SIGNING: 'true'
+          F12_DAEMON_PUBKEY: 'ea6e962db5e58ded3ac40083df77378e73d5672c44ccf9122d217bc1d8cbe539'
+          F12_RELAY_URL: 'ws://127.0.0.1:7500'
+        run: |
+          set -euo pipefail
+          flutter build apk --release \
+            -P satoneroTestApp=true \
+            -t lib/main_mortsom.dart \
+            --dart-define=SATONERO_TEST_APP=true \
+            --dart-define=MORTSOM_TEST_ENV=true \
+            --dart-define=MOSTRO_PUB_KEY="${F12_DAEMON_PUBKEY}" \
+            --dart-define=MORTSOM_RELAYS="${F12_RELAY_URL}"
+
+      - name: Verify the test app identity
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          test -f "$APK"
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -n1)
+          if [ -x "$BT/aapt" ]; then AAPT="$BT/aapt"; else AAPT="$BT/aapt2"; fi
+
+          "$AAPT" dump badging "$APK" | tee /tmp/badging.txt
+          # It must NOT be the production package id — that is what lets the
+          # test app install next to the production app.
+          ! grep -q "package: name='com.konprostart.satonero'" /tmp/badging.txt
+          grep -q "package: name='com.konprostart.satonero.test'" /tmp/badging.txt
+          grep -q "application-label:'Satonero TEST'" /tmp/badging.txt
+          echo "verified: com.konprostart.satonero.test / Satonero TEST"
+
+      - name: Upload Satonero TEST APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: satonero-test-apk-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14

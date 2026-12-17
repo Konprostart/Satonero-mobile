@@ -83,7 +83,15 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.konprostart.satonero"
+        // The `test` build is a separate Satonero TEST app: `-P satoneroTestApp=true`
+        // gives it its own applicationId (`...satonero.test`) and launcher label
+        // (`Satonero TEST`) so it installs next to production, while the default
+        // build keeps `com.konprostart.satonero` / `Satonero` unchanged.
+        def testApp = (project.findProperty("satoneroTestApp") ?: "false").toString().toBoolean()
+        applicationId = testApp ? "com.konprostart.satonero.test" : "com.konprostart.satonero"
+        // The launcher label is a manifest placeholder: `Satonero` for the
+        // production build, `Satonero TEST` for the test build.
+        manifestPlaceholders = [appLabel: testApp ? "Satonero TEST" : "Satonero"]
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Required by flutter_secure_storage (needs API 23+)
@@ -96,6 +104,29 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // The Satonero TEST build is a separate, clearly-labelled app that can be
+    // installed next to the production app (different applicationId). It is
+    // pinned to the F1.2 regtest daemon and relay by the build workflow's
+    // --dart-define values, and hides the community selector and the updater.
+    //
+    // Kept as a Gradle property (not a productFlavor) so the existing
+    // release/debug builds stay byte-for-byte unchanged: a flavor would force
+    // every existing `flutter build apk` call to pass `--flavor`.
+    // Build the test app with:
+    //   flutter build apk --release -P satoneroTestApp=true
+    // which sets applicationId to `com.konprostart.satonero.test` and the
+    // launcher label to `Satonero TEST`.
+    //
+    // The TEST icon lives in its own resource folder, picked up only for the
+    // test build, so the production icons are untouched.
+    if ((project.findProperty("satoneroTestApp") ?: "false").toString().toBoolean()) {
+        sourceSets {
+            main {
+                res.srcDirs += 'src/testApp/res'
+            }
+        }
     }
 
     buildTypes {
