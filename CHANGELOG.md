@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.5.8] - 2026-12-18
+
+### Fixed
+- fix(order): drop the Cashu mint field from the ordinary create-order form (69b4798)
+
+### Changed
+- chore(release): bump version to 1.5.8+1188 (95ca61c)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
