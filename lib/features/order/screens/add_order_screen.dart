@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
+import 'package:satonero_mobile/core/tunnel_relay.dart';
 import 'package:satonero_mobile/core/automation/automation_id.dart';
 import 'package:satonero_mobile/core/automation/automation_ids.dart';
 import 'package:satonero_mobile/data/models/enums/order_type.dart';
@@ -28,6 +29,7 @@ import 'package:uuid/uuid.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/utils/order_amount_limits.dart';
 import 'package:satonero_mobile/shared/utils/snack_bar_helper.dart';
+import 'package:satonero_mobile/shared/widgets/tunnel_notice.dart';
 
 class AddOrderScreen extends ConsumerStatefulWidget {
   const AddOrderScreen({super.key});
@@ -334,6 +336,11 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
           Column(
             children: [
               OrderTypeHeader(orderType: _orderType),
+              // Test-only guidance: with the TEST app pinned to a loopback
+              // relay the node is unreachable until the user opens the
+              // tunnel, and the form would fail with "node information is
+              // not available yet" without saying why.
+              const TunnelNotice(),
               Expanded(
                 child: SingleChildScrollView(
                   controller: _scrollController,
@@ -578,9 +585,13 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
         SnackBarHelper.showTopSnackBar(
           context,
           mostroInstance == null
-              ? l10n.mostroInstanceNotAvailable
+              // In the test app the node lives on the VPS loopback: if the
+              // info event never arrives the cause is almost always the
+              // missing tunnel, so say so instead of only "wait or check
+              // your connection".
+              ? (tunnelHint ?? l10n.mostroInstanceNotAvailable)
               : l10n.exchangeRateNotAvailable,
-          duration: const Duration(seconds: 3),
+          duration: Duration(seconds: tunnelHint == null ? 3 : 8),
         );
         return;
       }

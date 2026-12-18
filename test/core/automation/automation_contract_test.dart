@@ -23,6 +23,7 @@ import 'package:satonero_mobile/shared/widgets/test_environment_banner.dart';
 /// Every static identifier declared on [AutomationIds].
 const List<String> staticIds = [
   AutomationIds.envMarker,
+  AutomationIds.tunnelNotice,
   AutomationIds.appBarDrawer,
   AutomationIds.appBarBack,
   AutomationIds.navOrderBook,

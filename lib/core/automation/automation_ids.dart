@@ -16,6 +16,10 @@ class AutomationIds {
   // Environment
   static const String envMarker = 'env.marker';
 
+  /// Test-only: the tunnel guidance shown while the TEST app is pinned to a
+  /// loopback relay (see `lib/core/tunnel_relay.dart`).
+  static const String tunnelNotice = 'env.tunnel_notice';
+
   // App bar / navigation
   static const String appBarDrawer = 'appbar.drawer';
   static const String appBarBack = 'appbar.back';
