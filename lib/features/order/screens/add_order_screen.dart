@@ -21,8 +21,9 @@ import 'package:satonero_mobile/features/order/widgets/price_type_section.dart';
 import 'package:satonero_mobile/features/order/widgets/form_section.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/order_repository_provider.dart';
+// Provides the MostroInstanceExtensions on NostrEvent (minOrderAmount /
+// maxOrderAmount) the sats-range validation reads.
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
-import 'package:satonero_mobile/features/cashu/cashu_mint_selector.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
@@ -59,9 +60,6 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
 
   /// Custom payment methods committed via the "Add" button (unlimited).
   List<String> _customPaymentMethods = [];
-
-  /// The Cashu mint the maker chose for this order's escrow (Cashu nodes only).
-  String? _cashuMintUrl;
 
   @override
   void initState() {
@@ -380,18 +378,6 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
                           onRemoveCustomMethod: _onRemoveCustomPaymentMethod,
                         ),
                         const SizedBox(height: 16),
-                        // Cashu escrow: only rendered when the connected node
-                        // runs Cashu. The maker names the mint that will hold
-                        // the escrow before the order is published.
-                        CashuMintSelector(
-                          selectedMintUrl: _cashuMintUrl,
-                          onChanged: (mint) {
-                            setState(() {
-                              _cashuMintUrl = mint;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 16),
                         PriceTypeSection(
                           isMarketRate: _marketRate,
                           errorMessage: _fixedPriceRangeError,
@@ -585,25 +571,6 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
         return;
       }
 
-      // Cashu escrow: the maker must name the mint that will hold the escrow.
-      // A node with exactly one advertised mint defaults to it; an open node
-      // (no advertised mints) still requires an explicit choice.
-      String? cashuMintUrl;
-      if (mostroInstance.escrowMode == EscrowMode.cashu) {
-        final advertised = mostroInstance.cashuMintUrls;
-        cashuMintUrl =
-            _cashuMintUrl ?? (advertised.length == 1 ? advertised.first : null);
-        if (cashuMintUrl == null || cashuMintUrl.trim().isEmpty) {
-          SnackBarHelper.showTopSnackBar(
-            context,
-            l10n.cashuMintNotSelected,
-            duration: const Duration(seconds: 3),
-          );
-          return;
-        }
-        cashuMintUrl = cashuMintUrl.trim();
-      }
-
       try {
         final uuid = const Uuid();
         final tempOrderId = uuid.v4();
@@ -650,7 +617,6 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
           amount: _marketRate ? 0 : satsAmount,
           premium: _marketRate ? _premiumValue.toInt() : 0,
           buyerInvoice: buyerInvoice,
-          cashuMintUrl: cashuMintUrl,
         );
 
         notifier.submitOrder(order);
