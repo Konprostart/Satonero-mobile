@@ -167,14 +167,27 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
     final filterTime =
         (resume != null && resume.isAfter(coldStart)) ? resume : coldStart;
 
-    final filter = NostrFilter(
-      kinds: [orderEventKind, infoEventKind],
+    final orderFilter = NostrFilter(
+      kinds: [orderEventKind],
       since: filterTime,
       authors: [_settings.mostroPublicKey],
     );
 
+    // The kind-38385 info event carries the node's order limits, pow and
+    // protocol_version, and the add-order form needs its `min_order_amount` /
+    // `max_order_amount` before it will accept an amount. It is a single
+    // addressable event per node, republished on the node's own relays every
+    // `publish_mostro_info_interval`, so asking for it with the order lookback
+    // window drops it whenever the last publish predates that window — or when
+    // a bootstrap relay only holds an old copy. Ask for it without `since` in
+    // its own filter so it is always delivered; orders keep the lookback.
+    final infoFilter = NostrFilter(
+      kinds: [infoEventKind],
+      authors: [_settings.mostroPublicKey],
+    );
+
     final request = NostrRequest(
-      filters: [filter],
+      filters: [orderFilter, infoFilter],
     );
 
     _subscription =

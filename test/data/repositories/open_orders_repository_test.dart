@@ -324,4 +324,31 @@ void main() {
     expect(seen, hasLength(2));
     expect(seen.last.pow, 4);
   });
+
+  test('asks for the node info event without the order lookback window',
+      () async {
+    // The add-order form cannot validate an amount until the kind-38385 info
+    // event arrives, and a node whose last publish predates the 48 h order
+    // lookback would be invisible to a filter that applied `since` to it.
+    // The info REQ must therefore be unpinned in time and separate from the
+    // orders filter, whose lookback stays.
+    final captured = verify(nostr.subscribeToEvents(captureAny,
+            onEose: anyNamed('onEose')))
+        .captured
+        .cast<NostrRequest>();
+    final filters = captured.last.filters;
+
+    final infoFilter =
+        filters.firstWhere((f) => f.kinds?.contains(38385) ?? false);
+    expect(infoFilter.since, isNull,
+        reason: 'the info event must be requested without a since bound');
+    expect(infoFilter.authors, [mostroPubkey]);
+
+    final orderFilter =
+        filters.firstWhere((f) => f.kinds?.contains(38383) ?? false);
+    expect(infoFilter.kinds, isNot(contains(38383)),
+        reason: 'the orders window must not leak onto the info filter');
+    expect(orderFilter.since, isNotNull,
+        reason: 'orders keep the cold-start lookback');
+  });
 }
