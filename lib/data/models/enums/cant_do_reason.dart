@@ -24,7 +24,17 @@ enum CantDoReason {
   invalidAction('invalid_action'),
   invalidFiatCurrency('invalid_fiat_currency'),
   pendingOrderExists('pending_order_exists'),
-  tooManyRequests('too_many_requests');
+  tooManyRequests('too_many_requests'),
+
+  // The Cashu-escrow refusals a daemon can return. They are absent from
+  // earlier protocol lists, so an incoming `cant-do` carrying one of these
+  // failed to deserialize and the whole order message was dropped. Every
+  // value here matches the daemon's snake_case wire name.
+  invalidCashuToken('invalid_cashu_token'),
+  cashuMintUnavailable('cashu_mint_unavailable'),
+  invalidMintUrl('invalid_mint_url'),
+  cashuEscrowNotLocked('cashu_escrow_not_locked'),
+  cashuSignatureMissing('cashu_signature_missing');
 
   final String value;
 

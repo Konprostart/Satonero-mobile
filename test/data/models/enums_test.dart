@@ -154,6 +154,23 @@ void main() {
           CantDoReason.tooManyRequests);
     });
 
+    test('maps the Cashu-escrow refusals a daemon can return', () {
+      // These were absent from the enum, so a Cashu node's refusal of a new
+      // order (invalid mint, unreachable mint, unsettled escrow) threw while
+      // decoding and the whole mostro message was dropped instead of being
+      // shown as a cant-do. Each wire name is the daemon's snake_case value.
+      expect(CantDoReason.fromString('invalid_mint_url'),
+          CantDoReason.invalidMintUrl);
+      expect(CantDoReason.fromString('cashu_mint_unavailable'),
+          CantDoReason.cashuMintUnavailable);
+      expect(CantDoReason.fromString('invalid_cashu_token'),
+          CantDoReason.invalidCashuToken);
+      expect(CantDoReason.fromString('cashu_escrow_not_locked'),
+          CantDoReason.cashuEscrowNotLocked);
+      expect(CantDoReason.fromString('cashu_signature_missing'),
+          CantDoReason.cashuSignatureMissing);
+    });
+
     test('throws ArgumentError for an unknown value', () {
       expect(() => CantDoReason.fromString('whatever'), throwsArgumentError);
     });
