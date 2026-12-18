@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.5.7] - 2026-12-18
+
+### Fixed
+- fix(order): deliver the node info event and decode Cashu cant-do (779a2f8)
+- fix(ci): stop publishing the debug-signed APK as a release (9d51f3f)
+
+### Changed
+- chore(release): bump version to 1.5.7+1187 (381d449)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
