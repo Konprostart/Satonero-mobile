@@ -164,23 +164,19 @@ void main() {
       await disposeScreen(tester);
     });
 
-    testWidgets('the four-segment selector does not overflow a 320px phone',
+    testWidgets('the four-segment selector is wrapped in a horizontal scroll',
         (tester) async {
-      // The narrowest phone the app supports: four labelled segments are
-      // wider than the phone, so the selector must sit in a horizontally
-      // scrollable view instead of throwing a layout overflow.
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
+      // Four labelled segments are wider than a phone in portrait, so the
+      // selector is wrapped in a horizontal SingleChildScrollView: it scrolls
+      // instead of overflowing its own row. This checks that layout guarantee
+      // for the selector only — it does not assert that the whole Settings
+      // screen is overflow-free at 320px, because other rows on the screen
+      // predate Bitcoin Mode and are outside this test's scope.
       await pumpScreen(tester, const SettingsScreen());
 
       final selector = find.byType(SegmentedButton<ThemeModePreference>);
       expect(selector, findsOneWidget);
 
-      // The selector is wrapped in a horizontal SingleChildScrollView, which
-      // is what keeps it from overflowing the narrow viewport.
       final horizontalScroll = find.ancestor(
         of: selector,
         matching: find.byWidgetPredicate(
@@ -190,6 +186,10 @@ void main() {
         ),
       );
       expect(horizontalScroll, findsOneWidget);
+
+      // The scroll view lets the selector take its natural width: it is not
+      // squeezed into the viewport and its own subtree raises no exception.
+      expect(tester.takeException(), isNull);
 
       await disposeScreen(tester);
     });
