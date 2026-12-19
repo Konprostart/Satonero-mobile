@@ -161,7 +161,7 @@ class _MostroReactiveButtonState extends ConsumerState<MostroReactiveButton> {
               (_loading || widget.onPressed == null) ? null : _startOperation,
           style:
               (widget.backgroundColor != null || widget.foregroundColor != null)
-                  ? AppTheme.theme.elevatedButtonTheme.style?.copyWith(
+                  ? Theme.of(context).elevatedButtonTheme.style?.copyWith(
                       backgroundColor: widget.backgroundColor != null
                           ? WidgetStateProperty.resolveWith(
                               (_) => widget.backgroundColor!)
@@ -171,7 +171,7 @@ class _MostroReactiveButtonState extends ConsumerState<MostroReactiveButton> {
                               (_) => widget.foregroundColor!)
                           : null,
                     )
-                  : AppTheme.theme.elevatedButtonTheme.style,
+                  : Theme.of(context).elevatedButtonTheme.style,
           child: childWidget,
         );
         break;
@@ -180,12 +180,12 @@ class _MostroReactiveButtonState extends ConsumerState<MostroReactiveButton> {
           onPressed:
               (_loading || widget.onPressed == null) ? null : _startOperation,
           style: widget.backgroundColor != null
-              ? AppTheme.theme.outlinedButtonTheme.style?.copyWith(
+              ? Theme.of(context).outlinedButtonTheme.style?.copyWith(
                   backgroundColor: WidgetStateProperty.resolveWith(
                     (_) => widget.backgroundColor!,
                   ),
                 )
-              : AppTheme.theme.outlinedButtonTheme.style,
+              : Theme.of(context).outlinedButtonTheme.style,
           child: childWidget,
         );
         break;
@@ -194,12 +194,12 @@ class _MostroReactiveButtonState extends ConsumerState<MostroReactiveButton> {
           onPressed:
               (_loading || widget.onPressed == null) ? null : _startOperation,
           style: widget.backgroundColor != null
-              ? AppTheme.theme.textButtonTheme.style?.copyWith(
+              ? Theme.of(context).textButtonTheme.style?.copyWith(
                   backgroundColor: WidgetStateProperty.resolveWith(
                     (_) => widget.backgroundColor!,
                   ),
                 )
-              : AppTheme.theme.textButtonTheme.style,
+              : Theme.of(context).textButtonTheme.style,
           child: childWidget,
         );
         break;

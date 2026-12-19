@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/data/models/currency.dart';
 import 'package:satonero_mobile/features/settings/notification_settings_screen.dart';
+import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_screen.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
@@ -134,6 +135,60 @@ void main() {
 
       // The add-server dialog surfaces the npub input (labelled "Public Key").
       expect(find.text('Public Key'), findsOneWidget);
+
+      await disposeScreen(tester);
+    });
+
+    testWidgets('offers Bitcoin as a fourth theme mode', (tester) async {
+      await pumpScreen(tester, const SettingsScreen());
+
+      await tester.scrollUntilVisible(
+        find.byType(SegmentedButton<ThemeModePreference>),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+
+      final selector = tester.widget<SegmentedButton<ThemeModePreference>>(
+        find.byType(SegmentedButton<ThemeModePreference>),
+      );
+      expect(
+        selector.segments.length,
+        4,
+        reason: 'System, Light, Dark and Bitcoin',
+      );
+
+      final values = selector.segments.map((segment) => segment.value).toList();
+      expect(values, [
+        ThemeModePreference.system,
+        ThemeModePreference.light,
+        ThemeModePreference.dark,
+        ThemeModePreference.bitcoin,
+      ]);
+
+      await disposeScreen(tester);
+    });
+
+    testWidgets('the four-segment selector does not overflow a 320px phone',
+        (tester) async {
+      // The narrowest phone the app supports: four labelled segments must
+      // scroll horizontally instead of throwing a layout overflow.
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await pumpScreen(tester, const SettingsScreen());
+
+      await tester.scrollUntilVisible(
+        find.byType(SegmentedButton<ThemeModePreference>),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SegmentedButton<ThemeModePreference>), findsOneWidget);
 
       await disposeScreen(tester);
     });

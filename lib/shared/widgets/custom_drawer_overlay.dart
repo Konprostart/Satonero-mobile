@@ -152,7 +152,7 @@ class CustomDrawerOverlay extends ConsumerWidget {
       ),
       title: Text(
         title,
-        style: AppTheme.theme.textTheme.bodyLarge?.copyWith(
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
           color: AppTheme.colors(context).textPrimary,
           fontWeight: FontWeight.w500,
         ),

@@ -264,7 +264,7 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
         Expanded(
           child: OutlinedButton(
             onPressed: () => context.pop(),
-            style: AppTheme.theme.outlinedButtonTheme.style,
+            style: Theme.of(context).outlinedButtonTheme.style,
             child: Text(S.of(context)!.close),
           ).withAutomationId(AutomationIds.orderTakeClose),
         ),

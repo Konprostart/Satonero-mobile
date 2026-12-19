@@ -374,7 +374,7 @@ class _DisputeMessagesListState extends ConsumerState<DisputeMessagesList> {
         color: AppTheme.colors(context).cardBackground,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Colors.grey[700]!,
+          color: AppTheme.colors(context).subtleBorder,
           width: 1,
         ),
       ),

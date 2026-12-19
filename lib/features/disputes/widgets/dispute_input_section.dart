@@ -49,7 +49,7 @@ class _DisputeInputSectionState extends State<DisputeInputSection> {
                   maxHeight: 120,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.grey[850],
+                  color: AppTheme.colors(context).subtleFillBackground,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1),

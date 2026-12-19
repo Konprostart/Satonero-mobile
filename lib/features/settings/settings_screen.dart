@@ -205,31 +205,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: SegmentedButton<ThemeModePreference>(
-                segments: [
-                  ButtonSegment(
-                    value: ThemeModePreference.system,
-                    label: Text(S.of(context)!.themeSystem),
-                    icon: const Icon(LucideIcons.monitor, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: ThemeModePreference.light,
-                    label: Text(S.of(context)!.themeLight),
-                    icon: const Icon(LucideIcons.sun, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: ThemeModePreference.dark,
-                    label: Text(S.of(context)!.themeDark),
-                    icon: const Icon(LucideIcons.moon, size: 16),
-                  ),
-                ],
-                selected: {themeMode},
-                showSelectedIcon: false,
-                onSelectionChanged: (selection) {
-                  ref
-                      .read(settingsProvider.notifier)
-                      .updateThemeMode(selection.first);
-                },
+              // Four segments are too wide for a phone in portrait at the
+              // default label size: the button scrolls horizontally instead of
+              // overflowing, and the labels stay readable at any width.
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<ThemeModePreference>(
+                  segments: [
+                    ButtonSegment(
+                      value: ThemeModePreference.system,
+                      label: Text(S.of(context)!.themeSystem),
+                      icon: const Icon(LucideIcons.monitor, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: ThemeModePreference.light,
+                      label: Text(S.of(context)!.themeLight),
+                      icon: const Icon(LucideIcons.sun, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: ThemeModePreference.dark,
+                      label: Text(S.of(context)!.themeDark),
+                      icon: const Icon(LucideIcons.moon, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: ThemeModePreference.bitcoin,
+                      label: Text(S.of(context)!.themeBitcoin),
+                      icon: const Icon(LucideIcons.bitcoin, size: 16),
+                    ),
+                  ],
+                  selected: {themeMode},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) {
+                    ref
+                        .read(settingsProvider.notifier)
+                        .updateThemeMode(selection.first);
+                  },
+                ),
               ),
             ),
           ],

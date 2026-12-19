@@ -52,6 +52,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.takenByYouChip,
     required this.premiumPositiveChip,
     required this.premiumNegativeChip,
+    this.subtleFillBackground = const Color(0xFF303030),
+    this.subtleBorder = const Color(0xFF616161),
   });
 
   /// Main screen background. Deep OLED black in dark mode.
@@ -135,6 +137,18 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color takenByYouChip;
   final Color premiumPositiveChip;
   final Color premiumNegativeChip;
+
+  /// Subtle fill for embedded inputs (e.g. the dispute composer).
+  ///
+  /// Defaults to the raw `Colors.grey[850]` the dark UI has always used, so
+  /// the dark and light palettes render exactly as before; Bitcoin Mode
+  /// overrides it with a warm tint that sits on its cream surface.
+  final Color subtleFillBackground;
+
+  /// Hairline border for muted surfaces (e.g. a closed dispute card).
+  ///
+  /// Defaults to `Colors.grey[700]`, matching the previous hardcoded value.
+  final Color subtleBorder;
 
   /// High-contrast light palette. Strictly monochrome: pure white surfaces,
   /// pure black text and accents, and neutral grey for secondary emphasis.
@@ -224,6 +238,61 @@ class AppColors extends ThemeExtension<AppColors> {
     premiumNegativeChip: Color(0xFFFFFFFF),
   );
 
+  /// Bitcoin Mode palette.
+  ///
+  /// Derived from the Satonero Bitcoin promo artwork: a dominant Bitcoin
+  /// orange (`#FD8402`), a deeper burnt orange (`#D95103`), a gold highlight
+  /// (`#EEAB01`), near-black ink (`#1A1817`) and warm white for contrast
+  /// text. The surfaces stay warm and light rather than saturated orange so
+  /// body text and order rows remain readable; the orange identity is
+  /// carried by [accent], [statusSuccess] and the divider hairlines.
+  ///
+  /// QR tokens stay pure white/black, exactly as in the other two palettes,
+  /// so codes remain scannable.
+  static const AppColors bitcoin = AppColors(
+    scaffoldBackground: Color(0xFFFFF6E8),
+    cardBackground: Color(0xFFFFFDF7),
+    inputBackground: Color(0xFFFFEBD1),
+    navBarBackground: Color(0xFFFFFDF7),
+    textPrimary: Color(0xFF1A1817),
+    textSecondary: Color(0xFF4A3B2E),
+    textInactive: Color(0xFF8A7561),
+    textSubtle: Color(0x8A1A1817),
+    divider: Color(0xFFF0D6B0),
+    accent: Color(0xFFFD8402),
+    lightningBlue: Color(0xFFEEAB01),
+    sell: Color(0xFFD95103),
+    danger: Color(0xFFB3261E),
+    info: Color(0xFF1A1817),
+    purple: Color(0xFFFD8402),
+    warning: Color(0xFFEEAB01),
+    onAccent: Color(0xFF1A1817),
+    onDanger: Color(0xFFFFFFFF),
+    success: Color(0xFFD95103),
+    qrBackground: Color(0xFFFFFFFF),
+    qrForeground: Color(0xFF000000),
+    statusPendingBackground: Color(0xFFFFEBD1),
+    statusPendingText: Color(0xFF1A1817),
+    statusWaitingBackground: Color(0xFFFFEBD1),
+    statusWaitingText: Color(0xFF4A3B2E),
+    statusActiveBackground: Color(0xFFFD8402),
+    statusActiveText: Color(0xFF1A1817),
+    statusSuccessBackground: Color(0xFFFFEBD1),
+    statusSuccessText: Color(0xFF1A1817),
+    statusDisputeBackground: Color(0xFFD95103),
+    statusDisputeText: Color(0xFFFFFFFF),
+    statusSettledBackground: Color(0xFFEEAB01),
+    statusSettledText: Color(0xFF1A1817),
+    statusInactiveBackground: Color(0xFFF5E7D2),
+    statusInactiveText: Color(0xFF8A7561),
+    createdByYouChip: Color(0xFFD95103),
+    takenByYouChip: Color(0xFF1A1817),
+    premiumPositiveChip: Color(0xFFFD8402),
+    premiumNegativeChip: Color(0xFFD95103),
+    subtleFillBackground: Color(0xFFFFEBD1),
+    subtleBorder: Color(0xFFF0D6B0),
+  );
+
   @override
   AppColors copyWith({
     Color? scaffoldBackground,
@@ -265,6 +334,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? takenByYouChip,
     Color? premiumPositiveChip,
     Color? premiumNegativeChip,
+    Color? subtleFillBackground,
+    Color? subtleBorder,
   }) {
     return AppColors(
       scaffoldBackground: scaffoldBackground ?? this.scaffoldBackground,
@@ -313,6 +384,9 @@ class AppColors extends ThemeExtension<AppColors> {
       takenByYouChip: takenByYouChip ?? this.takenByYouChip,
       premiumPositiveChip: premiumPositiveChip ?? this.premiumPositiveChip,
       premiumNegativeChip: premiumNegativeChip ?? this.premiumNegativeChip,
+      subtleFillBackground:
+          subtleFillBackground ?? this.subtleFillBackground,
+      subtleBorder: subtleBorder ?? this.subtleBorder,
     );
   }
 
@@ -378,6 +452,9 @@ class AppColors extends ThemeExtension<AppColors> {
           Color.lerp(premiumPositiveChip, other.premiumPositiveChip, t)!,
       premiumNegativeChip:
           Color.lerp(premiumNegativeChip, other.premiumNegativeChip, t)!,
+      subtleFillBackground:
+          Color.lerp(subtleFillBackground, other.subtleFillBackground, t)!,
+      subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
     );
   }
 }
@@ -481,6 +558,12 @@ class AppTheme {
   static final ThemeData darkTheme = _buildDarkTheme();
   static final ThemeData lightTheme = _buildLightTheme();
 
+  /// Bitcoin Mode theme. Built once like the other two; `brightness` stays
+  /// [Brightness.light] because the surfaces are warm and light, so text and
+  /// icons resolve dark against them. The orange identity comes from
+  /// [AppColors.bitcoin] rather than a brightness flip.
+  static final ThemeData bitcoinTheme = _buildBitcoinTheme();
+
   /// Backward-compatible alias: the app's default (dark) theme.
   static final ThemeData theme = darkTheme;
 
@@ -505,10 +588,54 @@ class AppTheme {
     );
   }
 
+  static ThemeData _buildBitcoinTheme() {
+    return _buildThemeData(
+      brightness: Brightness.light,
+      colors: AppColors.bitcoin,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      colorSchemeOverride: _buildBitcoinColorScheme(),
+    );
+  }
+
+  /// Warm [ColorScheme] for Bitcoin Mode.
+  ///
+  /// The shared builder keys its containers off `brightness` and hardcodes
+  /// neutral greys; Bitcoin Mode keeps the light brightness but wants warm
+  /// amber containers, so it supplies its own scheme instead.
+  static ColorScheme _buildBitcoinColorScheme() {
+    return ColorScheme.light(
+      primary: AppColors.bitcoin.accent,
+      onPrimary: AppColors.bitcoin.onAccent,
+      primaryContainer: const Color(0xFFFFEBD1),
+      onPrimaryContainer: const Color(0xFF1A1817),
+      secondary: AppColors.bitcoin.accent,
+      onSecondary: AppColors.bitcoin.onAccent,
+      secondaryContainer: const Color(0xFFFFEBD1),
+      onSecondaryContainer: const Color(0xFF1A1817),
+      tertiary: AppColors.bitcoin.textSecondary,
+      onTertiary: const Color(0xFFFFFFFF),
+      tertiaryContainer: const Color(0xFFFFEBD1),
+      onTertiaryContainer: const Color(0xFF1A1817),
+      error: AppColors.bitcoin.danger,
+      onError: AppColors.bitcoin.onDanger,
+      errorContainer: const Color(0xFFFFEBD1),
+      onErrorContainer: const Color(0xFF1A1817),
+      surface: AppColors.bitcoin.scaffoldBackground,
+      onSurface: AppColors.bitcoin.textPrimary,
+      outline: const Color(0xFFF0D6B0),
+      outlineVariant: const Color(0xFFFFEBD1),
+      inversePrimary: const Color(0xFFFFFFFF),
+      inverseSurface: const Color(0xFF1A1817),
+      onInverseSurface: const Color(0xFFFD8402),
+      surfaceTint: Colors.transparent,
+    );
+  }
+
   static ThemeData _buildThemeData({
     required Brightness brightness,
     required AppColors colors,
     required SystemUiOverlayStyle systemOverlayStyle,
+    ColorScheme? colorSchemeOverride,
   }) {
     final isDark = brightness == Brightness.dark;
     return ThemeData(
@@ -516,7 +643,8 @@ class AppTheme {
       extensions: [colors],
       hoverColor: isDark ? dark1 : Colors.black12,
       primaryColor: colors.accent,
-      colorScheme: _buildColorScheme(brightness: brightness, colors: colors),
+      colorScheme: colorSchemeOverride ??
+          _buildColorScheme(brightness: brightness, colors: colors),
       scaffoldBackgroundColor: colors.scaffoldBackground,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,

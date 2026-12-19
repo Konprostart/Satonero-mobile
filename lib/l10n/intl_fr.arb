@@ -1802,6 +1802,7 @@
     "themeSystem": "Système",
     "themeLight": "Clair",
     "themeDark": "Sombre",
+    "themeBitcoin": "Bitcoin",
     "cashuMint": "Mint Cashu",
     "cashuMintDescription": "Choisissez le mint Cashu qui conservera le séquestre (escrow) de cette commande.",
     "selectCashuMint": "Sélectionner le mint",
