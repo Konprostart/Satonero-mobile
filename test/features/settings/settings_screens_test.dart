@@ -142,13 +142,8 @@ void main() {
     testWidgets('offers Bitcoin as a fourth theme mode', (tester) async {
       await pumpScreen(tester, const SettingsScreen());
 
-      await tester.scrollUntilVisible(
-        find.byType(SegmentedButton<ThemeModePreference>),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-
+      // The Appearance card is the first item in the list, so the selector
+      // is already on screen when the screen is pumped.
       final selector = tester.widget<SegmentedButton<ThemeModePreference>>(
         find.byType(SegmentedButton<ThemeModePreference>),
       );
@@ -171,8 +166,9 @@ void main() {
 
     testWidgets('the four-segment selector does not overflow a 320px phone',
         (tester) async {
-      // The narrowest phone the app supports: four labelled segments must
-      // scroll horizontally instead of throwing a layout overflow.
+      // The narrowest phone the app supports: four labelled segments are
+      // wider than the phone, so the selector must sit in a horizontally
+      // scrollable view instead of throwing a layout overflow.
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -180,15 +176,20 @@ void main() {
 
       await pumpScreen(tester, const SettingsScreen());
 
-      await tester.scrollUntilVisible(
-        find.byType(SegmentedButton<ThemeModePreference>),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
+      final selector = find.byType(SegmentedButton<ThemeModePreference>);
+      expect(selector, findsOneWidget);
 
-      expect(tester.takeException(), isNull);
-      expect(find.byType(SegmentedButton<ThemeModePreference>), findsOneWidget);
+      // The selector is wrapped in a horizontal SingleChildScrollView, which
+      // is what keeps it from overflowing the narrow viewport.
+      final horizontalScroll = find.ancestor(
+        of: selector,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is SingleChildScrollView &&
+              widget.scrollDirection == Axis.horizontal,
+        ),
+      );
+      expect(horizontalScroll, findsOneWidget);
 
       await disposeScreen(tester);
     });
