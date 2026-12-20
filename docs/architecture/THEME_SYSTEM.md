@@ -1,12 +1,13 @@
-# Theme System (Light / Dark + OLED + Lightning identity)
+# Theme System (Light / Dark / Bitcoin + OLED + Lightning identity)
 
 **Status:** Active
 **Scope:** `lib/core/app_theme.dart`, `lib/core/app.dart`, `lib/features/settings/settings.dart`
 
-Satonero ships two full `ThemeData` instances — a deep **OLED dark** theme and a
-**high-contrast light** theme — switched through a persisted `ThemeMode`
-(`system` / `light` / `dark`). The visual identity is built from Bitcoin orange
-and Lightning electric blue/yellow accents.
+Satonero ships three full `ThemeData` instances — a deep **OLED dark** theme, a
+**high-contrast light** theme, and **Bitcoin Mode** — switched through a
+persisted `ThemeModePreference` (`system` / `light` / `dark` / `bitcoin`).
+The visual identity is built from Bitcoin orange and Lightning electric
+blue/yellow accents.
 
 ## Brand palette
 
@@ -26,20 +27,43 @@ mechanical rename.
 
 ## Architecture
 
-### `AppTheme` (dual `ThemeData`)
+### `AppTheme` (three `ThemeData` instances)
 
 - `AppTheme.darkTheme` — OLED black scaffold, built once (`static final`).
 - `AppTheme.lightTheme` — high-contrast light scaffold, built once.
+- `AppTheme.bitcoinTheme` — Bitcoin Mode, built once. Warm light surfaces with
+  the Bitcoin orange accent (`#FD8402`), a deeper orange for SELL (`#C04600`),
+  gold `#EEAB01` and near-black ink `#1A1817`, taken from the Satonero Bitcoin
+  artwork. Its brightness stays `Brightness.light` (the surfaces are warm and
+  light), and it supplies its own warm `ColorScheme` through the
+  `colorSchemeOverride` hook on `_buildThemeData`.
+  The bright `accent` is a fill colour — as text it only reaches 2.44:1 — so
+  text and icons use `accentText` (`#A84E00`, ≥4.5:1 on every surface) and the
+  SELL label uses `onSell` (white on `#C04600`, 5.1:1).
 - `AppTheme.theme` — backward-compatible alias of `AppTheme.darkTheme`.
 
-Both are memoized; the old test (`test/core/app_theme_test.dart`) still asserts
-the shared-instance invariant via `AppTheme.theme`.
+All three are memoized; the old test (`test/core/app_theme_test.dart`) still
+asserts the shared-instance invariant via `AppTheme.theme`, and
+`test/core/bitcoin_theme_test.dart` pins the Bitcoin palette, the
+`copyWith` / `lerp` round-trips, the QR tokens and the untouched light/dark
+values.
+
+Flutter has only two theme slots, so `SatoneroApp` puts `bitcoinTheme` in the
+`darkTheme` slot and forces `ThemeMode.dark` while the preference is
+`bitcoin`; light and dark keep using the slots exactly as before.
+
+### Widgets that read theme styles
+
+Use the live `Theme.of(context)` for `textTheme` and the button theme styles —
+never the static `AppTheme.theme` alias, which is the dark theme and would
+paint dark-mode colours in Bitcoin Mode. The reactive buttons, the Take Order
+close button and the drawer list tiles follow this rule.
 
 ### `AppColors` (`ThemeExtension`)
 
-Semantic tokens live in `AppColors` with `AppColors.dark` and `AppColors.light`
-variants, registered on both themes via `ThemeData.extensions`. A widget
-resolves the active palette with:
+Semantic tokens live in `AppColors` with `AppColors.dark`, `AppColors.light`
+and `AppColors.bitcoin` variants, registered on the themes via
+`ThemeData.extensions`. A widget resolves the active palette with:
 
 ```dart
 final colors = AppTheme.colors(context);
@@ -49,17 +73,28 @@ This is the recommended pattern for new widgets (the Cashu mint selector uses
 it). The legacy `AppTheme.*` constants remain as the dark palette values and
 stay correct in the default dark mode.
 
+`subtleFillBackground` and `subtleBorder` were added for Bitcoin Mode; they
+default to the exact greys the dark/light UI already hardcoded (`#303030`,
+`#616161`), so the light and dark palettes are unchanged and only Bitcoin
+overrides them with warm tints.
+
+`accentText` and `onSell` are getters that fall back to `accent` / `onAccent`
+when the palette sets no override, so the light and dark palettes — and every
+widget that reads them — are unchanged. Use `accentText` for text and icons and
+`onSell` for a label on a `sell` fill.
+
 ### `ThemeMode` persistence
 
 `Settings` gains a `ThemeModePreference` field (a `material`-free enum:
-`system` / `light` / `dark`), serialized as `themeMode` in the settings JSON.
-`SettingsNotifier.updateThemeMode` persists it, and `SatoneroApp` maps the
-preference to Flutter's `ThemeMode` on the root `MaterialApp.router`:
+`system` / `light` / `dark` / `bitcoin`), serialized as `themeMode` in the
+settings JSON. `SettingsNotifier.updateThemeMode` persists it, and
+`SatoneroApp` maps the preference to Flutter's `ThemeMode` on the root
+`MaterialApp.router`:
 
 ```dart
 theme: AppTheme.lightTheme,
-darkTheme: AppTheme.darkTheme,
-themeMode: switch (themePreference) { ... },
+darkTheme: isBitcoinMode ? AppTheme.bitcoinTheme : AppTheme.darkTheme,
+themeMode: isBitcoinMode ? ThemeMode.dark : switch (themePreference) { ... },
 ```
 
 The default is `ThemeModePreference.dark`, preserving the app's historical
@@ -69,7 +104,7 @@ dark-only appearance for existing installs.
 
 The app originally shipped dark-only. All `AppTheme.*` colour references have
 now been migrated to `AppTheme.colors(context).<token>`, so every screen reads
-the semantic palette and renders correctly in both light and dark mode:
+the semantic palette and renders correctly in light, dark and Bitcoin Mode:
 
 - **Migrated** — all `AppTheme.*` colour constants, plus the muted text colours
   (`Colors.white` / `Colors.white70` / `Colors.white60` / `Colors.white38` /
@@ -94,9 +129,11 @@ and drop `const` where the expression is no longer compile-time constant.
 ## Settings UI
 
 The Settings screen exposes an **Appearance** card with a `SegmentedButton`
-(System / Light / Dark). New user-facing strings live in `lib/l10n/`
-(`appearance`, `appearanceDescription`, `themeSystem`, `themeLight`,
-`themeDark`).
+(System / Light / Dark / Bitcoin). New user-facing strings live in
+`lib/l10n/` (`appearance`, `appearanceDescription`, `themeSystem`,
+`themeLight`, `themeDark`, `themeBitcoin`). With four segments the button
+sits inside a horizontal `SingleChildScrollView`, so it scrolls instead of
+overflowing on narrow phones.
 
 ## License note
 

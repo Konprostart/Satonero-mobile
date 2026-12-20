@@ -1802,6 +1802,7 @@
     "themeSystem": "System",
     "themeLight": "Hell",
     "themeDark": "Dunkel",
+    "themeBitcoin": "Bitcoin",
     "cashuMint": "Cashu-Mint",
     "cashuMintDescription": "Wähle das Cashu-Mint, das den Escrow dieser Order verwahrt.",
     "selectCashuMint": "Mint auswählen",

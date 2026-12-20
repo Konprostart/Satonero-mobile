@@ -82,7 +82,7 @@ class _CurrencySelectionDialogWidgetState
                 decoration: InputDecoration(
                   hintText: S.of(context)!.searchCurrencies,
                   hintStyle:
-                      TextStyle(color: AppTheme.colors(context).textInactive),
+                      TextStyle(color: AppTheme.colors(context).hintText),
                   prefixIcon: Icon(Icons.search,
                       color: AppTheme.colors(context).textInactive, size: 20),
                   filled: false,

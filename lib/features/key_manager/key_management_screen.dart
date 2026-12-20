@@ -355,7 +355,7 @@ class _KeyManagementScreenState extends ConsumerState<KeyManagementScreen> {
                               ? S.of(context)!.hide
                               : S.of(context)!.show,
                           style: TextStyle(
-                            color: AppTheme.colors(context).accent,
+                            color: AppTheme.colors(context).accentText,
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
@@ -608,7 +608,7 @@ class _KeyManagementScreenState extends ConsumerState<KeyManagementScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
-                color: AppTheme.colors(context).accent,
+                color: AppTheme.colors(context).accentText,
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -745,7 +745,7 @@ class _KeyManagementScreenState extends ConsumerState<KeyManagementScreen> {
               child: Text(
                 S.of(context)!.ok,
                 style: TextStyle(
-                  color: AppTheme.colors(context).accent,
+                  color: AppTheme.colors(context).accentText,
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),

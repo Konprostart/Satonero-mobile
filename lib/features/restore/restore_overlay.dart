@@ -109,7 +109,7 @@ class RestoreOverlay extends ConsumerWidget {
         break;
       default:
         iconData = Icons.sync;
-        iconColor = AppTheme.colors(context).accent;
+        iconColor = AppTheme.colors(context).accentText;
     }
 
     return Icon(

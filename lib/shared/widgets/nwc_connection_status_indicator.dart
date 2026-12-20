@@ -45,12 +45,12 @@ class NwcConnectionStatusIndicator extends ConsumerWidget {
           statusText = S.of(context)!.walletConnected;
           icon = LucideIcons.wallet;
         } else {
-          dotColor = AppTheme.colors(context).accent;
+          dotColor = AppTheme.colors(context).accentText;
           statusText = S.of(context)!.nwcConnectionUnstable;
           icon = LucideIcons.wifiOff;
         }
       case NwcStatus.connecting:
-        dotColor = AppTheme.colors(context).accent;
+        dotColor = AppTheme.colors(context).accentText;
         statusText = S.of(context)!.nwcReconnecting;
         icon = LucideIcons.refreshCw;
       case NwcStatus.error:

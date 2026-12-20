@@ -1843,6 +1843,7 @@
     "themeSystem": "Sistema",
     "themeLight": "Chiaro",
     "themeDark": "Scuro",
+    "themeBitcoin": "Bitcoin",
     "cashuMint": "Mint Cashu",
     "cashuMintDescription": "Scegli il mint Cashu che custodirà l'escrow di questo ordine.",
     "selectCashuMint": "Seleziona mint",

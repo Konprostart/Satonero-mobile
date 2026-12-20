@@ -218,7 +218,7 @@ class _LogsScreenState extends ConsumerState<LogsScreen> with WidgetsBindingObse
                           : S.of(context)!.captureDisabled,
                       style: TextStyle(
                         color: isLoggingEnabled
-                            ? AppTheme.colors(context).accent
+                            ? AppTheme.colors(context).accentText
                             : AppTheme.colors(context).textInactive,
                         fontSize: 12,
                       ),

@@ -189,7 +189,7 @@ class _UpdaterDialogState extends State<UpdaterDialog> {
           TextButton(
             onPressed: _downloadAndInstall,
             child: Text(s.updaterDownloadAndInstall,
-                style: TextStyle(color: colors.accent)),
+                style: TextStyle(color: colors.accentText)),
           ),
       ],
     );

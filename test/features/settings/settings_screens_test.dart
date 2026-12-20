@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/data/models/currency.dart';
 import 'package:satonero_mobile/features/settings/notification_settings_screen.dart';
+import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_screen.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
@@ -134,6 +135,61 @@ void main() {
 
       // The add-server dialog surfaces the npub input (labelled "Public Key").
       expect(find.text('Public Key'), findsOneWidget);
+
+      await disposeScreen(tester);
+    });
+
+    testWidgets('offers Bitcoin as a fourth theme mode', (tester) async {
+      await pumpScreen(tester, const SettingsScreen());
+
+      // The Appearance card is the first item in the list, so the selector
+      // is already on screen when the screen is pumped.
+      final selector = tester.widget<SegmentedButton<ThemeModePreference>>(
+        find.byType(SegmentedButton<ThemeModePreference>),
+      );
+      expect(
+        selector.segments.length,
+        4,
+        reason: 'System, Light, Dark and Bitcoin',
+      );
+
+      final values = selector.segments.map((segment) => segment.value).toList();
+      expect(values, [
+        ThemeModePreference.system,
+        ThemeModePreference.light,
+        ThemeModePreference.dark,
+        ThemeModePreference.bitcoin,
+      ]);
+
+      await disposeScreen(tester);
+    });
+
+    testWidgets('the four-segment selector is wrapped in a horizontal scroll',
+        (tester) async {
+      // Four labelled segments are wider than a phone in portrait, so the
+      // selector is wrapped in a horizontal SingleChildScrollView: it scrolls
+      // instead of overflowing its own row. This checks that layout guarantee
+      // for the selector only — it does not assert that the whole Settings
+      // screen is overflow-free at 320px, because other rows on the screen
+      // predate Bitcoin Mode and are outside this test's scope.
+      await pumpScreen(tester, const SettingsScreen());
+
+      final selector = find.byType(SegmentedButton<ThemeModePreference>);
+      expect(selector, findsOneWidget);
+
+      final horizontalScroll = find.ancestor(
+        of: selector,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is SingleChildScrollView &&
+              widget.scrollDirection == Axis.horizontal,
+        ),
+      );
+      expect(horizontalScroll, findsOneWidget);
+
+      // The scroll view lets the selector take its natural width: it is not
+      // squeezed into the viewport and its own subtree raises no exception.
+      expect(tester.takeException(), isNull);
 
       await disposeScreen(tester);
     });

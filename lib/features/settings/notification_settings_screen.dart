@@ -148,7 +148,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                             ? S.of(context)!.pushNotificationsNotConfigured
                             : S.of(context)!.pushNotificationsNotSupported,
                         style:  TextStyle(
-                          color: AppTheme.colors(context).accent,
+                          color: AppTheme.colors(context).accentText,
                           fontSize: 13,
                         ),
                       ),

@@ -135,7 +135,7 @@ class FormSection extends StatelessWidget {
               child: Text(
                 S.of(context)!.ok,
                 style: TextStyle(
-                  color: AppTheme.colors(context).accent,
+                  color: AppTheme.colors(context).accentText,
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),

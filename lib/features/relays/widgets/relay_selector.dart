@@ -237,7 +237,7 @@ class RelaySelector extends ConsumerWidget {
               onPressed: () => Navigator.of(context).pop(true),
               child: Text(
                 S.of(context)!.deleteUserRelayConfirm,
-                style: TextStyle(color: AppTheme.colors(context).accent),
+                style: TextStyle(color: AppTheme.colors(context).accentText),
               ),
             ),
           ],

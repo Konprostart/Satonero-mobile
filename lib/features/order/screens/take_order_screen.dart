@@ -264,7 +264,7 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
         Expanded(
           child: OutlinedButton(
             onPressed: () => context.pop(),
-            style: AppTheme.theme.outlinedButtonTheme.style,
+            style: Theme.of(context).outlinedButtonTheme.style,
             child: Text(S.of(context)!.close),
           ).withAutomationId(AutomationIds.orderTakeClose),
         ),
@@ -492,12 +492,14 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
               backgroundColor: AppTheme.colors(context).accent,
             ),
             child: _isSubmitting
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppTheme.colors(context).onAccent,
+                      ),
                     ),
                   )
                 : Text(buttonText),

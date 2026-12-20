@@ -159,7 +159,7 @@ class _ConnectWalletScreenState extends ConsumerState<ConnectWalletScreen> {
                           suffixIcon: IconButton(
                             icon: Icon(
                               LucideIcons.scanLine,
-                              color: AppTheme.colors(context).accent,
+                              color: AppTheme.colors(context).accentText,
                             ),
                             onPressed: () => _openQrScanner(context),
                             tooltip: S.of(context)!.scanQrCode,

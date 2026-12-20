@@ -57,7 +57,7 @@ class NwcPaymentReceiptWidget extends StatelessWidget {
           Text(
             S.of(context)!.nwcPaymentSuccess,
             style: TextStyle(
-              color: AppTheme.colors(context).accent,
+              color: AppTheme.colors(context).accentText,
               fontSize: 20,
               fontWeight: FontWeight.w700,
             ),

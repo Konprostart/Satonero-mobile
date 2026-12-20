@@ -111,7 +111,7 @@ class TradeHistorySelector extends ConsumerWidget {
             },
             child: Text(
               S.of(context)!.confirm,
-              style: TextStyle(color: AppTheme.colors(context).accent),
+              style: TextStyle(color: AppTheme.colors(context).accentText),
             ),
           ),
         ],

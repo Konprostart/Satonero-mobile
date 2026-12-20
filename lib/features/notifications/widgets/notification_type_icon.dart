@@ -89,7 +89,7 @@ class NotificationTypeIcon extends StatelessWidget {
   Color _getColorForType(BuildContext context) {
     switch (type) {
       case NotificationType.orderUpdate:
-        return AppTheme.colors(context).accent;
+        return AppTheme.colors(context).accentText;
       
       case NotificationType.tradeUpdate:
         switch (action) {
@@ -98,7 +98,7 @@ class NotificationTypeIcon extends StatelessWidget {
           case actions.Action.rateReceived:
             return AppTheme.colors(context).warning;
           default:
-            return AppTheme.colors(context).accent;
+            return AppTheme.colors(context).accentText;
         }
       
       case NotificationType.payment:
@@ -107,7 +107,7 @@ class NotificationTypeIcon extends StatelessWidget {
           case actions.Action.released:
           case actions.Action.purchaseCompleted:
           case actions.Action.fiatSentOk:
-            return AppTheme.colors(context).accent;
+            return AppTheme.colors(context).accentText;
           case actions.Action.paymentFailed:
             return AppTheme.colors(context).danger;
           default:

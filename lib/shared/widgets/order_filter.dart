@@ -151,7 +151,7 @@ class MultiSelectAutocompleteState extends State<MultiSelectAutocomplete> {
                 ),
                 hintText: S.of(context)!.typeToAdd,
                 hintStyle: TextStyle(
-                  color: AppTheme.colors(context).textInactive,
+                  color: AppTheme.colors(context).hintText,
                   fontSize: 14,
                 ),
                 contentPadding: const EdgeInsets.symmetric(
@@ -545,7 +545,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       textAlign: TextAlign.end,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -625,7 +625,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       textAlign: TextAlign.end,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -710,7 +710,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),

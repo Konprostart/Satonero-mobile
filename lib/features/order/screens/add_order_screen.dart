@@ -425,7 +425,7 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
                                 hintText: S.of(context)!.enterSatsAmount,
                                 hintStyle: TextStyle(
                                     color:
-                                        AppTheme.colors(context).textInactive),
+                                        AppTheme.colors(context).hintText),
                               ),
                               keyboardType: TextInputType.number,
                               validator: (value) {
@@ -634,7 +634,7 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(S.of(context)!.ok,
-                      style: TextStyle(color: AppTheme.colors(context).accent)),
+                      style: TextStyle(color: AppTheme.colors(context).accentText)),
                 ),
               ],
             ),

@@ -195,15 +195,26 @@ class _SatoneroAppState extends ConsumerState<SatoneroApp> {
           });
         }
 
+        // Bitcoin Mode is a third, fully separate ThemeData. Flutter only has
+        // two theme slots (`theme` / `darkTheme`), so it rides `darkTheme`
+        // while the app is forced into `ThemeMode.dark` — the choice is made
+        // here, not by the platform brightness. Light and Dark keep using the
+        // slots exactly as before.
+        final isBitcoinMode = themePreference == ThemeModePreference.bitcoin;
         return MaterialApp.router(
           title: 'Satonero',
           theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: switch (themePreference) {
-            ThemeModePreference.light => ThemeMode.light,
-            ThemeModePreference.dark => ThemeMode.dark,
-            ThemeModePreference.system => ThemeMode.system,
-          },
+          darkTheme: isBitcoinMode ? AppTheme.bitcoinTheme : AppTheme.darkTheme,
+          themeMode: isBitcoinMode
+              ? ThemeMode.dark
+              : switch (themePreference) {
+                  ThemeModePreference.light => ThemeMode.light,
+                  ThemeModePreference.dark => ThemeMode.dark,
+                  ThemeModePreference.system => ThemeMode.system,
+                  // Handled above; a theme preference that is not a valid
+                  // ThemeMode falls back to the platform default.
+                  ThemeModePreference.bitcoin => ThemeMode.system,
+                },
           routerConfig: _router!,
           builder: (context, child) {
             return NwcNotificationListener(
