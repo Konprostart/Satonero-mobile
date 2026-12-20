@@ -48,8 +48,17 @@ jobs:
             FULL_TAG=${GITHUB_REF#refs/tags/}
             TAG=$(echo "${FULL_TAG#v}" | cut -d'+' -f1)
           else
-            # workflow_dispatch / verification branch: never published
-            TAG="0.0.0-verify"
+            # workflow_dispatch / verification branch: never published.
+            # Carry the real version from pubspec.yaml so an approved private
+            # build is identifiable (the previous hardcoded "0.0.0-verify"
+            # leaked into the artifact's versionName). IS_RELEASE_REF is
+            # untouched, so no publishing step can run from a non-tag ref.
+            TAG=$(grep -E '^version:' pubspec.yaml \
+              | sed -E 's/^version: *([^+]+).*/\1/' | tr -d ' ')
+            if [ -z "$TAG" ]; then
+              echo "::error::could not read version from pubspec.yaml"
+              exit 1
+            fi
             FULL_TAG="v${TAG}"
           fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
