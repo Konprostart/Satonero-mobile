@@ -444,6 +444,48 @@ void main() {
       await disposeWidget(tester);
     });
 
+    testWidgets('spans -100% to +100% with 1% steps', (tester) async {
+      await pump(tester, PremiumSection(value: 0, onChanged: (_) {}));
+
+      final slider = tester.widget<Slider>(find.byKey(const Key('premiumSlider')));
+      expect(slider.min, -100);
+      expect(slider.max, 100);
+      // 200 divisions over the 200-point range keeps a 1% step, so irregular
+      // values (+53%, -47%, +81%) stay selectable exactly as before.
+      expect(slider.divisions, 200);
+      await disposeWidget(tester);
+    });
+
+    testWidgets('accepts the extreme and irregular premiums', (tester) async {
+      for (final value in [-100.0, -47.0, 53.0, 81.0, 100.0]) {
+        await pump(tester, PremiumSection(value: value, onChanged: (_) {}));
+        final slider =
+            tester.widget<Slider>(find.byKey(const Key('premiumSlider')));
+        expect(slider.value, value);
+        expect(tester.takeException(), isNull);
+        await disposeWidget(tester);
+      }
+    });
+
+    testWidgets('clamps a typed premium to the -100..100 bounds',
+        (tester) async {
+      final reported = <double>[];
+      await pump(tester, PremiumSection(value: 0, onChanged: reported.add));
+
+      final fields = find.byType(TextField);
+      expect(fields, findsOneWidget);
+      // Values past the limit are clamped, not accepted.
+      await tester.enterText(fields.first, '150');
+      await tester.pump(const Duration(seconds: 2));
+      expect(reported.last, 100);
+
+      await tester.enterText(fields.first, '-150');
+      await tester.pump(const Duration(seconds: 2));
+      expect(reported.last, -100);
+
+      await disposeWidget(tester);
+    });
+
     testWidgets('reports a typed premium after the debounce', (tester) async {
       final reported = <double>[];
       await pump(tester, PremiumSection(value: 0, onChanged: reported.add));

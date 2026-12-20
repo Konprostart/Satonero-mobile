@@ -26,8 +26,8 @@ class _PremiumSectionState extends State<PremiumSection> {
   Timer? _debounceTimer;
   bool _isEditing = false;
 
-  static const double _defaultMin = -10;
-  static const double _defaultMax = 10;
+  static const double _defaultMin = -100;
+  static const double _defaultMax = 100;
   static const double _absoluteMin = -100;
   static const double _absoluteMax = 100;
 
