@@ -31,15 +31,21 @@ mechanical rename.
 
 - `AppTheme.darkTheme` — OLED black scaffold, built once (`static final`).
 - `AppTheme.lightTheme` — high-contrast light scaffold, built once.
-- `AppTheme.bitcoinTheme` — Bitcoin Mode, built once. Warm light surfaces with
-  the Bitcoin orange accent (`#FD8402`), a deeper orange for SELL (`#C04600`),
-  gold `#EEAB01` and near-black ink `#1A1817`, taken from the Satonero Bitcoin
-  artwork. Its brightness stays `Brightness.light` (the surfaces are warm and
-  light), and it supplies its own warm `ColorScheme` through the
-  `colorSchemeOverride` hook on `_buildThemeData`.
-  The bright `accent` is a fill colour — as text it only reaches 2.44:1 — so
-  text and icons use `accentText` (`#A84E00`, ≥4.5:1 on every surface) and the
-  SELL label uses `onSell` (white on `#C04600`, 5.1:1).
+- `AppTheme.bitcoinTheme` — **Bitcoin Mode**, built once: the "Bitcoin night"
+  identity from the Satonero artwork. Its brightness is `Brightness.dark` and
+  it supplies its own warm `ColorScheme` through the `colorSchemeOverride`
+  hook on `_buildThemeData`.
+  - canvas: the logo's black, warmed — scaffold `#16110B`, cards `#211809`,
+    inputs `#2C1F0F`, warm-bronze hairlines `#5F462B` (~2:1, clearly visible
+    where light/dark sit at ~1.3:1)
+  - primary accent: the intense Bitcoin orange `#F7931A` (fills); text and
+    icons use the lighter `accentText` `#FFB257`
+  - secondary accent: the coin gold `#F2C230` — the SELL fill, with the
+    near-black ink `#171002` as its label so BUY (orange) and SELL (gold) stay
+    clearly distinguishable
+  - type: pure white `textPrimary`, warm `#EBD9BF` secondary
+  - every surface is fully opaque and every text pair clears WCAG AA
+    (≥ 4.5:1; focus borders ≥ 3:1), and the QR tokens stay pure white/black
 - `AppTheme.theme` — backward-compatible alias of `AppTheme.darkTheme`.
 
 All three are memoized; the old test (`test/core/app_theme_test.dart`) still
