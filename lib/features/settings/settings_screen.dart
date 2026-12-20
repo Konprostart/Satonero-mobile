@@ -30,6 +30,7 @@ import 'package:satonero_mobile/shared/widgets/trade_history_selector.dart';
 import 'package:satonero_mobile/shared/utils/snack_bar_helper.dart';
 import 'package:satonero_mobile/features/wallet/widgets/wallet_status_card.dart';
 import 'package:satonero_mobile/features/cashu/widgets/cashu_wallet_card.dart';
+import 'package:satonero_mobile/features/updater/updater_dialog.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -145,6 +146,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
                   // Telegram Notifications Card
                   _buildTelegramNotificationsCard(context),
+                  const SizedBox(height: 16),
+
+                  // Update Card (GitHub Releases)
+                  _buildUpdateCard(context),
                   const SizedBox(height: 16),
 
                   // Trade History Card
@@ -646,6 +651,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       case TelegramLinkFailure.unexpected:
         return S.of(context)!.telegramLinkFailed;
     }
+  }
+
+  Widget _buildUpdateCard(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.divider),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => UpdaterDialog.show(context),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.download,
+                  color: colors.accentText,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.of(context)!.updaterMenuTitle,
+                        style: TextStyle(
+                          color: colors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        S.of(context)!.updaterMenuDescription,
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  LucideIcons.chevronRight,
+                  color: colors.textInactive,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildTradeHistoryCard(BuildContext context) {

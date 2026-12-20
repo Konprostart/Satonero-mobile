@@ -78,7 +78,13 @@ class UpdateService {
     final abi = abiSuffixFor(await supportedAbis());
 
     try {
-      final releases = await _releases.fetchReleases();
+      // The documented endpoint is `/releases/latest`; when it reports no
+      // stable release, fall back to the list so an older-but-newer-than-us
+      // release is still offered.
+      final latest = await _releases.fetchLatest();
+      final releases = latest != null
+          ? <ReleaseInfo>[latest, ...await _releases.fetchReleases()]
+          : await _releases.fetchReleases();
       return _evaluator.evaluate(
         currentVersion: currentVersion,
         currentBuild: currentBuild,

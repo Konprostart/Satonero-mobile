@@ -1978,6 +1978,8 @@
     "updaterVersionTransition": "Version {current} → {nextVersion}",
     "@updaterVersionTransition": {"placeholders": {"current": {"type": "String"}, "nextVersion": {"type": "String"}}},
     "updaterDownloadAndInstall": "Download and install",
+    "updaterMenuTitle": "Update",
+    "updaterMenuDescription": "Check for a new version and install it",
     "updaterProgress": "Downloading… {percent}%",
     "@updaterProgress": {"placeholders": {"percent": {"type": "int"}}},
     "updaterVerifying": "Verifying download…",

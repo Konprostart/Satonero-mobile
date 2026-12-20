@@ -413,6 +413,40 @@ class GitHubReleaseClient {
   final String apiBase;
   final http.Client _client;
 
+  /// Fetches the newest stable release from `/releases/latest`.
+  ///
+  /// GitHub already skips drafts and prereleases for this endpoint, but the
+  /// response is checked anyway so a change on their side can never surface a
+  /// prerelease as an update. Returns `null` when there is no stable release.
+  Future<ReleaseInfo?> fetchLatest() async {
+    final uri = Uri.parse('$apiBase/repos/$repository/releases/latest');
+    final http.Response response;
+    try {
+      response = await _client.get(
+        uri,
+        headers: const {
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      );
+    } on Exception catch (e) {
+      throw UpdateException(UpdateErrorKind.network, e.toString());
+    }
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw UpdateException(
+        UpdateErrorKind.httpStatus,
+        '${response.statusCode}',
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const UpdateException(UpdateErrorKind.httpStatus, 'not-an-object');
+    }
+    if (decoded['draft'] == true || decoded['prerelease'] == true) return null;
+    return ReleaseInfo.fromGitHubJson(decoded);
+  }
+
   Future<List<ReleaseInfo>> fetchReleases({int perPage = 15}) async {
     final uri = Uri.parse('$apiBase/repos/$repository/releases?per_page=$perPage');
     final http.Response response;
@@ -441,6 +475,7 @@ class GitHubReleaseClient {
     for (final raw in decoded) {
       if (raw is! Map<String, dynamic>) continue;
       if (raw['draft'] == true) continue;
+      if (raw['prerelease'] == true) continue;
       final info = ReleaseInfo.fromGitHubJson(raw);
       if (info != null) out.add(info);
     }

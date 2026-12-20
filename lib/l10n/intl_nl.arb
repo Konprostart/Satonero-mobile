@@ -1966,6 +1966,8 @@
     "updaterVersionTransition": "Versie {current} → {nextVersion}",
     "@updaterVersionTransition": {"placeholders": {"current": {"type": "String"}, "nextVersion": {"type": "String"}}},
     "updaterDownloadAndInstall": "Downloaden en installeren",
+    "updaterMenuTitle": "Bijwerken",
+    "updaterMenuDescription": "Zoek naar een nieuwe versie en installeer deze",
     "updaterProgress": "Downloaden… {percent}%",
     "@updaterProgress": {"placeholders": {"percent": {"type": "int"}}},
     "updaterVerifying": "Download verifiëren…",

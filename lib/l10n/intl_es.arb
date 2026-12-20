@@ -1896,6 +1896,8 @@
     "updaterVersionTransition": "Versión {current} → {nextVersion}",
     "@updaterVersionTransition": {"placeholders": {"current": {"type": "String"}, "nextVersion": {"type": "String"}}},
     "updaterDownloadAndInstall": "Descargar e instalar",
+    "updaterMenuTitle": "Actualizar",
+    "updaterMenuDescription": "Buscar una versión nueva e instalarla",
     "updaterProgress": "Descargando… {percent}%",
     "@updaterProgress": {"placeholders": {"percent": {"type": "int"}}},
     "updaterVerifying": "Verificando descarga…",

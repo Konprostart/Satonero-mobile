@@ -235,6 +235,96 @@ void main() {
         throwsA(isA<UpdateException>()),
       );
     });
+
+    test('drops prereleases from the releases list', () async {
+      final pre = Map<String, dynamic>.from(releaseJson(tag: 'v1.6.0-rc1'))
+        ..['prerelease'] = true;
+      final client = MockClient((_) async => http.Response(
+            jsonEncode([pre, releaseJson(tag: 'v1.5.6')]),
+            200,
+          ));
+      final releases = await GitHubReleaseClient(
+        repository: 'x/y',
+        client: client,
+      ).fetchReleases();
+      expect(releases.map((r) => r.tagName), ['v1.5.6']);
+    });
+
+    test('fetchLatest reads /releases/latest', () async {
+      final client = MockClient((request) async {
+        expect(request.url.path,
+            endsWith('/repos/Konprostart/Satonero-mobile/releases/latest'));
+        return http.Response(jsonEncode(releaseJson(tag: 'v1.6.0')), 200);
+      });
+      final latest = await GitHubReleaseClient(
+        repository: 'Konprostart/Satonero-mobile',
+        client: client,
+      ).fetchLatest();
+      expect(latest?.tagName, 'v1.6.0');
+      expect(latest?.versionName, '1.6.0');
+    });
+
+    test('fetchLatest returns null when there is no stable release', () async {
+      final notFound = MockClient((_) async => http.Response('{}', 404));
+      expect(
+        await GitHubReleaseClient(repository: 'x/y', client: notFound)
+            .fetchLatest(),
+        isNull,
+      );
+    });
+
+    test('fetchLatest ignores a prerelease or draft payload', () async {
+      for (final flag in ['prerelease', 'draft']) {
+        final body = Map<String, dynamic>.from(releaseJson(tag: 'v1.6.0'))
+          ..[flag] = true;
+        final client =
+            MockClient((_) async => http.Response(jsonEncode(body), 200));
+        expect(
+          await GitHubReleaseClient(repository: 'x/y', client: client)
+              .fetchLatest(),
+          isNull,
+          reason: 'a $flag payload must never be offered as an update',
+        );
+      }
+    });
+
+    test('the real published tag is recognised as newer than an older build',
+        () async {
+      // Guards the format the updater compares against: tags are `vX.Y.Z` and
+      // APK assets are `satonero-vX.Y.Z-<abi>.apk`.
+      final client = MockClient((_) async => http.Response(
+            jsonEncode(releaseJson(
+              tag: 'v1.10.0',
+              apks: [
+                'satonero-v1.10.0-arm64-v8a.apk',
+                'satonero-v1.10.0-armeabi-v7a.apk',
+              ],
+            )),
+            200,
+          ));
+      final latest = await GitHubReleaseClient(
+        repository: 'Konprostart/Satonero-mobile',
+        client: client,
+      ).fetchLatest();
+      final result = const UpdateEvaluator().evaluate(
+        currentVersion: '1.10.0',
+        currentBuild: 1194,
+        releases: [latest!],
+        abi: 'arm64-v8a',
+      );
+      // Same version -> up to date; the asset for this ABI is still resolved.
+      expect(result.decision, UpdateDecision.upToDate);
+      expect(result.asset?.name, 'satonero-v1.10.0-arm64-v8a.apk');
+
+      final newer = const UpdateEvaluator().evaluate(
+        currentVersion: '1.9.0',
+        currentBuild: 1193,
+        releases: [latest],
+        abi: 'arm64-v8a',
+      );
+      expect(newer.decision, UpdateDecision.updateAvailable);
+      expect(newer.asset?.name, 'satonero-v1.10.0-arm64-v8a.apk');
+    });
   });
 
   group('download verification', () {

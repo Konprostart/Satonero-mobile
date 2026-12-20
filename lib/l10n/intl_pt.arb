@@ -1966,6 +1966,8 @@
     "updaterVersionTransition": "Versão {current} → {nextVersion}",
     "@updaterVersionTransition": {"placeholders": {"current": {"type": "String"}, "nextVersion": {"type": "String"}}},
     "updaterDownloadAndInstall": "Transferir e instalar",
+    "updaterMenuTitle": "Atualizar",
+    "updaterMenuDescription": "Procurar uma nova versão e instalá-la",
     "updaterProgress": "A transferir… {percent}%",
     "@updaterProgress": {"placeholders": {"percent": {"type": "int"}}},
     "updaterVerifying": "A verificar a transferência…",

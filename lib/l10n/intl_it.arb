@@ -1962,6 +1962,8 @@
     "updaterVersionTransition": "Versione {current} → {nextVersion}",
     "@updaterVersionTransition": {"placeholders": {"current": {"type": "String"}, "nextVersion": {"type": "String"}}},
     "updaterDownloadAndInstall": "Scarica e installa",
+    "updaterMenuTitle": "Aggiorna",
+    "updaterMenuDescription": "Cerca una nuova versione e installala",
     "updaterProgress": "Download… {percent}%",
     "@updaterProgress": {"placeholders": {"percent": {"type": "int"}}},
     "updaterVerifying": "Verifica del download…",

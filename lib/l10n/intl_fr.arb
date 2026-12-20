@@ -1921,6 +1921,8 @@
     "updaterVersionTransition": "Version {current} → {nextVersion}",
     "@updaterVersionTransition": {"placeholders": {"current": {"type": "String"}, "nextVersion": {"type": "String"}}},
     "updaterDownloadAndInstall": "Télécharger et installer",
+    "updaterMenuTitle": "Mettre à jour",
+    "updaterMenuDescription": "Rechercher une nouvelle version et l'installer",
     "updaterProgress": "Téléchargement… {percent}%",
     "@updaterProgress": {"placeholders": {"percent": {"type": "int"}}},
     "updaterVerifying": "Vérification du téléchargement…",
