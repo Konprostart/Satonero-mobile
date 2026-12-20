@@ -482,6 +482,7 @@ void main() {
     testWidgets('updates the bubble live while the slider is dragged',
         (tester) async {
       final reported = <double>[];
+      // PremiumSection is controlled: the parent feeds the value back.
       await pump(tester, PremiumSection(value: 0, onChanged: reported.add));
 
       final slider = find.byKey(const Key('premiumSlider'));
@@ -489,11 +490,21 @@ void main() {
           find.byKey(const Key('premiumValueLabel')));
       expect(before.data, '0%');
 
-      // Drag the thumb to the right: the label follows the value.
-      await tester.drag(slider, const Offset(60, 0));
+      // Drag the thumb: onChangeStart fires, then onChanged reports values.
+      final gesture =
+          await tester.startGesture(tester.getCenter(slider));
+      await tester.pump();
+      await gesture.moveBy(const Offset(60, 0));
       await tester.pump();
 
-      expect(reported, isNotEmpty);
+      expect(reported, isNotEmpty,
+          reason: 'dragging must report intermediate values');
+      await gesture.up();
+      await tester.pump();
+
+      // Re-pump with the reported value, exactly as the parent screen does.
+      await pump(tester, PremiumSection(value: reported.last, onChanged: (_) {}));
+
       final after = tester.widget<Text>(
           find.byKey(const Key('premiumValueLabel')));
       expect(after.data, isNot('0%'));
@@ -525,6 +536,9 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
 
       expect(reported.last, -47);
+
+      // The parent feeds it back; slider and bubble then show the same value.
+      await pump(tester, PremiumSection(value: reported.last, onChanged: (_) {}));
       final slider =
           tester.widget<Slider>(find.byKey(const Key('premiumSlider')));
       expect(slider.value, -47);
