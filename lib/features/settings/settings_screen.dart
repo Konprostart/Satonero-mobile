@@ -148,6 +148,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _buildTelegramNotificationsCard(context),
                   const SizedBox(height: 16),
 
+                  // Share Satonero Card
+                  _buildShareCard(context),
+                  const SizedBox(height: 16),
+
                   // Update Card (GitHub Releases)
                   _buildUpdateCard(context),
                   const SizedBox(height: 16),
@@ -651,6 +655,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       case TelegramLinkFailure.unexpected:
         return S.of(context)!.telegramLinkFailed;
     }
+  }
+
+  Widget _buildShareCard(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.divider),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => context.push('/share_satonero'),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Icon(LucideIcons.share2, color: colors.accentText, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.of(context)!.shareSatoneroTitle,
+                        style: TextStyle(
+                          color: colors.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        S.of(context)!.shareSatoneroCardDescription,
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(LucideIcons.chevronRight,
+                    color: colors.textInactive, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildUpdateCard(BuildContext context) {

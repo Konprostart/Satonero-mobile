@@ -10,6 +10,7 @@ import 'package:satonero_mobile/features/home/screens/home_screen.dart';
 import 'package:satonero_mobile/features/key_manager/key_management_screen.dart';
 import 'package:satonero_mobile/features/rate/rate_counterpart_screen.dart';
 import 'package:satonero_mobile/features/settings/about_screen.dart';
+import 'package:satonero_mobile/features/settings/share_satonero_screen.dart';
 import 'package:satonero_mobile/features/settings/settings_screen.dart';
 import 'package:satonero_mobile/features/settings/notification_settings_screen.dart';
 import 'package:satonero_mobile/features/trades/screens/trade_detail_screen.dart';
@@ -217,6 +218,15 @@ GoRouter createRouter(WidgetRef ref) {
                   context: context,
                   state: state,
                   child: const SettingsScreen(),
+                ),
+          ),
+          GoRoute(
+            path: '/share_satonero',
+            pageBuilder: (context, state) =>
+                buildPageWithDefaultTransition<void>(
+                  context: context,
+                  state: state,
+                  child: const ShareSatoneroScreen(),
                 ),
           ),
           GoRoute(
