@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_links/app_links.dart';
 import 'package:satonero_mobile/core/app_routes.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
+import 'package:satonero_mobile/shared/widgets/bitcoin_backdrop.dart';
 import 'package:satonero_mobile/core/deep_link_handler.dart';
 import 'package:satonero_mobile/core/deep_link_interceptor.dart';
 import 'package:satonero_mobile/features/auth/providers/auth_notifier_provider.dart';
@@ -221,6 +222,10 @@ class _SatoneroAppState extends ConsumerState<SatoneroApp> {
               child: TestEnvironmentBanner(
                 child: Stack(
                   children: [
+                    // Bitcoin Mode paints its OLED artwork behind every
+                    // screen (the scaffold is transparent for that theme).
+                    if (isBitcoinMode)
+                      const Positioned.fill(child: BitcoinBackdrop()),
                     if (child != null) child,
                     const RestoreOverlay(),
                   ],

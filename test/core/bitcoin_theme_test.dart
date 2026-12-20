@@ -46,37 +46,37 @@ void main() {
     });
 
     test('carries the Bitcoin identity from the reference artwork', () {
-      // The canvas is the artwork's vivid Bitcoin orange.
-      expect(bitcoin.scaffoldBackground, const Color(0xFFF7931A));
-      // Cards are the coin gold; fields are pale gold.
-      expect(bitcoin.cardBackground, const Color(0xFFFFC93D));
-      expect(bitcoin.inputBackground, const Color(0xFFFFF3D6));
-      expect(bitcoin.navBarBackground, const Color(0xFFFFE7B0));
-      // Near-black ink, exactly the artwork's black-on-orange contrast.
-      expect(bitcoin.textPrimary, const Color(0xFF1A1000));
-      expect(bitcoin.textSecondary, const Color(0xFF4A3000));
-      // The bright orange fill (BUY) and the gold fill (SELL).
-      expect(bitcoin.accent, const Color(0xFFFFB02E));
-      expect(bitcoin.sell, const Color(0xFFFFD24A));
+      // The OLED black canvas is painted by the BitcoinBackdrop; the scaffold
+      // itself is transparent so the artwork shows through.
+      expect(bitcoin.scaffoldBackground, const Color(0x00000000));
+      // Opaque dark cards and fields, OLED-black chrome.
+      expect(bitcoin.cardBackground, const Color(0xFF14110C));
+      expect(bitcoin.inputBackground, const Color(0xFF1C180F));
+      expect(bitcoin.navBarBackground, const Color(0xFF0A0A0A));
+      expect(bitcoin.appBarBackground, const Color(0xFF0A0A0A));
+      expect(bitcoin.appBarForeground, const Color(0xFFFFD24A));
+      // White type on the black, warm secondary.
+      expect(bitcoin.textPrimary, const Color(0xFFFFFFFF));
+      expect(bitcoin.textSecondary, const Color(0xFFEAD8BC));
+      // Vivid Bitcoin orange (BUY) and gold (SELL), both with ink labels.
+      expect(bitcoin.accent, const Color(0xFFF7931A));
+      expect(bitcoin.sell, const Color(0xFFF2C230));
       expect(bitcoin.onAccent, const Color(0xFF1A1000));
       expect(bitcoin.onSell, const Color(0xFF1A1000));
-      // Dark brand bar that carries the Satonero logo and the bitcoin mark.
-      expect(bitcoin.appBarBackground, const Color(0xFF1A1000));
-      expect(bitcoin.appBarForeground, const Color(0xFFFFF3D6));
+      expect(bitcoin.accentText, const Color(0xFFFFB257));
     });
 
-    test('every surface is fully opaque', () {
-      // Opaque == the alpha channel is 0xFF, which an exact-match against a
-      // 0xFF-prefixed Color proves.
-      expect(bitcoin.scaffoldBackground, const Color(0xFFF7931A));
-      expect(bitcoin.cardBackground, const Color(0xFFFFC93D));
-      expect(bitcoin.inputBackground, const Color(0xFFFFF3D6));
-      expect(bitcoin.navBarBackground, const Color(0xFFFFE7B0));
-      expect(bitcoin.appBarBackground, const Color(0xFF1A1000));
-      expect(bitcoin.statusPendingBackground, const Color(0xFFFFE7B0));
-      expect(bitcoin.statusWaitingBackground, const Color(0xFFFFF3D6));
-      expect(bitcoin.statusInactiveBackground, const Color(0xFFFFDD8F));
-      expect(bitcoin.subtleFillBackground, const Color(0xFFFFF3D6));
+    test('every content surface is fully opaque', () {
+      // The scaffold is transparent by design (the backdrop paints the OLED
+      // black); every surface that holds text is opaque.
+      expect(bitcoin.cardBackground, const Color(0xFF14110C));
+      expect(bitcoin.inputBackground, const Color(0xFF1C180F));
+      expect(bitcoin.navBarBackground, const Color(0xFF0A0A0A));
+      expect(bitcoin.appBarBackground, const Color(0xFF0A0A0A));
+      expect(bitcoin.statusPendingBackground, const Color(0xFF1C180F));
+      expect(bitcoin.statusWaitingBackground, const Color(0xFF1C180F));
+      expect(bitcoin.statusInactiveBackground, const Color(0xFF241E14));
+      expect(bitcoin.subtleFillBackground, const Color(0xFF1C180F));
     });
 
     test('keeps every QR token white-on-black', () {
@@ -128,10 +128,11 @@ void main() {
       expect(identical(bitcoin, AppTheme.darkTheme), isFalse);
     });
 
-    test('is a light theme over vivid orange surfaces', () {
-      expect(AppTheme.bitcoinTheme.brightness, Brightness.light);
+    test('is a dark OLED theme', () {
+      expect(AppTheme.bitcoinTheme.brightness, Brightness.dark);
+      // Transparent scaffold: the BitcoinBackdrop supplies the black.
       expect(AppTheme.bitcoinTheme.scaffoldBackgroundColor,
-          const Color(0xFFF7931A));
+          const Color(0x00000000));
     });
 
     test('keeps the light and dark themes untouched', () {
@@ -213,7 +214,7 @@ void main() {
 
     test('the gold SELL fill keeps its label readable', () {
       expect(contrast(bitcoin.onSell, bitcoin.sell), greaterThanOrEqualTo(4.5));
-      expect(bitcoin.sell, const Color(0xFFFFD24A));
+      expect(bitcoin.sell, const Color(0xFFF2C230));
       // Gold is a fill: as text on the gold cards it would be unreadable, so
       // sell labels use sellText instead.
       expect(bitcoin.sellText, isNot(bitcoin.sell));
