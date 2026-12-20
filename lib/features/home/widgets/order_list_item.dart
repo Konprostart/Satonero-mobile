@@ -32,7 +32,7 @@ class OrderListItem extends ConsumerWidget {
         order.premium != null ? double.tryParse(order.premium!) ?? 0.0 : 0.0;
     final isPremiumPositive = premiumValue >= 0;
     final premiumColor =
-        isPremiumPositive ? AppTheme.colors(context).accentText : AppTheme.colors(context).sell;
+        isPremiumPositive ? AppTheme.colors(context).accentText : AppTheme.colors(context).sellText;
     final premiumText = premiumValue == 0
         ? "(0%)"
         : isPremiumPositive

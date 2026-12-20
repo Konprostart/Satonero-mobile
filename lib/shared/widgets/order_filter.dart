@@ -532,7 +532,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       "${S.of(context)!.discount}: ${premiumMin.toInt()}%",
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).sell,
+                        color: AppTheme.colors(context).sellText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -612,7 +612,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       "${S.of(context)!.min}: ${ratingMin.toInt()}",
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).sell,
+                        color: AppTheme.colors(context).sellText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -692,7 +692,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       "${S.of(context)!.days}: 0",
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).sell,
+                        color: AppTheme.colors(context).sellText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),

@@ -59,6 +59,7 @@ class AppColors extends ThemeExtension<AppColors> {
     this.hintTextOverride,
     this.appBarBackground,
     this.appBarForeground,
+    this.sellTextOverride,
   });
 
   /// Main screen background. Deep OLED black in dark mode.
@@ -106,6 +107,14 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Readable foreground on a [sell] fill. Falls back to [onAccent].
   Color get onSell => onSellOverride ?? onAccent;
+
+  /// [sell] for text, when the sell fill is too light to read as a colour on
+  /// the surfaces (Bitcoin Mode's gold). Null in light and dark, where text
+  /// keeps using [sell] as before.
+  final Color? sellTextOverride;
+
+  /// Readable sell colour for text and icons. Falls back to [sell].
+  Color get sellText => sellTextOverride ?? sell;
 
   /// Readable placeholder colour for input fields. Falls back to
   /// [textInactive].
@@ -310,6 +319,9 @@ class AppColors extends ThemeExtension<AppColors> {
     lightningBlue: Color(0xFF6B2B00),
     sell: Color(0xFFFFD24A),
     onSellOverride: Color(0xFF1A1000),
+    // Gold is a fill; as text on the gold cards it is unreadable, so
+    // sell labels use a deep amber that clears 4.5:1 on every surface.
+    sellTextOverride: Color(0xFF6B2B00),
     hintTextOverride: Color(0xFF553706),
     // Near-black brand bar: the Satonero logo (gold with a white bolt)
     // needs a dark ground, and the bar icons flip to warm cream.
@@ -394,6 +406,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? hintTextOverride,
     Color? appBarBackground,
     Color? appBarForeground,
+    Color? sellTextOverride,
   }) {
     return AppColors(
       scaffoldBackground: scaffoldBackground ?? this.scaffoldBackground,
@@ -450,6 +463,7 @@ class AppColors extends ThemeExtension<AppColors> {
       hintTextOverride: hintTextOverride ?? this.hintTextOverride,
       appBarBackground: appBarBackground ?? this.appBarBackground,
       appBarForeground: appBarForeground ?? this.appBarForeground,
+      sellTextOverride: sellTextOverride ?? this.sellTextOverride,
     );
   }
 
@@ -529,6 +543,7 @@ class AppColors extends ThemeExtension<AppColors> {
           Color.lerp(appBarBackground, other.appBarBackground, t),
       appBarForeground:
           Color.lerp(appBarForeground, other.appBarForeground, t),
+      sellTextOverride: Color.lerp(sellText, other.sellText, t),
     );
   }
 }

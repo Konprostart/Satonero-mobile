@@ -214,10 +214,12 @@ void main() {
     test('the gold SELL fill keeps its label readable', () {
       expect(contrast(bitcoin.onSell, bitcoin.sell), greaterThanOrEqualTo(4.5));
       expect(bitcoin.sell, const Color(0xFFFFD24A));
-      // Gold also reads as text (premium/discount labels).
-      expect(contrast(bitcoin.sell, bitcoin.cardBackground),
+      // Gold is a fill: as text on the gold cards it would be unreadable, so
+      // sell labels use sellText instead.
+      expect(bitcoin.sellText, isNot(bitcoin.sell));
+      expect(contrast(bitcoin.sellText, bitcoin.cardBackground),
           greaterThanOrEqualTo(4.5));
-      expect(contrast(bitcoin.sell, bitcoin.scaffoldBackground),
+      expect(contrast(bitcoin.sellText, bitcoin.scaffoldBackground),
           greaterThanOrEqualTo(4.5));
     });
 
@@ -318,6 +320,9 @@ void main() {
       expect(AppColors.dark.accentText, AppColors.dark.accent);
       expect(AppColors.light.onSell, AppColors.light.onAccent);
       expect(AppColors.dark.onSell, AppColors.dark.onAccent);
+      // sellText falls back to sell, so light/dark labels are unchanged.
+      expect(AppColors.light.sellText, AppColors.light.sell);
+      expect(AppColors.dark.sellText, AppColors.dark.sell);
       expect(contrast(AppColors.light.onSell, AppColors.light.sell),
           greaterThanOrEqualTo(4.5));
       expect(contrast(AppColors.dark.onSell, AppColors.dark.sell),

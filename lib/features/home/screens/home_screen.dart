@@ -102,7 +102,7 @@ class HomeScreen extends ConsumerWidget {
             S.of(context)!.sellBtc,
             orderType == OrderType.buy,
             OrderType.buy,
-            AppTheme.colors(context).sell,
+            AppTheme.colors(context).sellText,
             AutomationIds.orderBookTabSell,
           ),
         ],
