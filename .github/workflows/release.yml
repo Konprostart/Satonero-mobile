@@ -306,7 +306,7 @@ jobs:
           echo "Building with version: ${VERSION}+${BUILD}"
 
       - name: Build APK (split per ABI)
-        run: flutter build apk --split-per-abi --dart-define=APP_VERSION=${{ steps.version.outputs.tag }} --dart-define=GIT_COMMIT=${{ github.sha }}
+        run: flutter build apk --split-per-abi --dart-define=APP_VERSION=${{ steps.version.outputs.tag }} --dart-define=GIT_COMMIT=${{ github.sha }} --dart-define=TELEGRAM_BOT_USERNAME=${{ secrets.TELEGRAM_BOT_USERNAME }}
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -314,7 +314,7 @@ jobs:
           ANDROID_KEYSTORE_FILE: upload-keystore.jks
 
       - name: Build appBundle
-        run: flutter build appbundle --release --dart-define=APP_VERSION=${{ steps.version.outputs.tag }} --dart-define=GIT_COMMIT=${{ github.sha }}
+        run: flutter build appbundle --release --dart-define=APP_VERSION=${{ steps.version.outputs.tag }} --dart-define=GIT_COMMIT=${{ github.sha }} --dart-define=TELEGRAM_BOT_USERNAME=${{ secrets.TELEGRAM_BOT_USERNAME }}
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

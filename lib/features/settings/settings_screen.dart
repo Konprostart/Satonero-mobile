@@ -515,8 +515,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 MostroSwitch(
                   value: settings.telegramNotificationsEnabled,
-                  onChanged:
-                      Config.telegramConfigured ? _handleTelegramToggle : null,
+                  onChanged: _handleTelegramToggle,
                 ),
               ],
             ),
@@ -581,9 +580,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
-    // The switch is disabled when Telegram is not configured, so this is a
-    // defensive guard only.
+    // The two failure modes are reported instead of leaving the switch
+    // silently dead: a build without a bot username, and none is a reason to
+    // keep the preference disabled forever.
     if (!Config.telegramConfigured) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(S.of(context)!.telegramBotNotConfigured),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
       return;
     }
 
