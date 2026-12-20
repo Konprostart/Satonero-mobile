@@ -215,9 +215,9 @@ void main() {
     test('the gold SELL fill keeps its label readable', () {
       expect(contrast(bitcoin.onSell, bitcoin.sell), greaterThanOrEqualTo(4.5));
       expect(bitcoin.sell, const Color(0xFFF2C230));
-      // Gold is a fill: as text on the gold cards it would be unreadable, so
-      // sell labels use sellText instead.
-      expect(bitcoin.sellText, isNot(bitcoin.sell));
+      // On the OLED surfaces gold reads as text too, so sellText resolves to
+      // the same gold — the important part is that it clears 4.5:1.
+      expect(bitcoin.sellText, bitcoin.sell);
       expect(contrast(bitcoin.sellText, bitcoin.cardBackground),
           greaterThanOrEqualTo(4.5));
       expect(contrast(bitcoin.sellText, bitcoin.scaffoldBackground),
