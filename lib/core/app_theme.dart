@@ -56,6 +56,7 @@ class AppColors extends ThemeExtension<AppColors> {
     this.subtleBorder = const Color(0xFF616161),
     this.accentTextOverride,
     this.onSellOverride,
+    this.hintTextOverride,
   });
 
   /// Main screen background. Deep OLED black in dark mode.
@@ -93,11 +94,20 @@ class AppColors extends ThemeExtension<AppColors> {
   /// means "same as [onAccent]", so light and dark are unchanged.
   final Color? onSellOverride;
 
+  /// [textInactive] for input placeholders, when that tone is too faint on
+  /// the input fill (Bitcoin Mode). Unset means "same as [textInactive]", so
+  /// light and dark are unchanged.
+  final Color? hintTextOverride;
+
   /// Readable accent for text and icons. Falls back to [accent].
   Color get accentText => accentTextOverride ?? accent;
 
   /// Readable foreground on a [sell] fill. Falls back to [onAccent].
   Color get onSell => onSellOverride ?? onAccent;
+
+  /// Readable placeholder colour for input fields. Falls back to
+  /// [textInactive].
+  Color get hintText => hintTextOverride ?? textInactive;
 
   /// Lightning accent, unified with [accent] in the monochrome identity.
   final Color lightningBlue;
@@ -287,6 +297,9 @@ class AppColors extends ThemeExtension<AppColors> {
     sell: Color(0xFFC04600),
     // White on the deepened sell fill.
     onSellOverride: Color(0xFFFFFFFF),
+    // `textInactive` (#8A7561) is only 3.76:1 as a placeholder on the warm
+    // input fill. A slightly deeper tone clears 4.5:1 on every surface.
+    hintTextOverride: Color(0xFF7A6553),
     danger: Color(0xFFB3261E),
     info: Color(0xFF1A1817),
     purple: Color(0xFFFD8402),
@@ -363,6 +376,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? subtleBorder,
     Color? accentTextOverride,
     Color? onSellOverride,
+    Color? hintTextOverride,
   }) {
     return AppColors(
       scaffoldBackground: scaffoldBackground ?? this.scaffoldBackground,
@@ -416,6 +430,7 @@ class AppColors extends ThemeExtension<AppColors> {
       subtleBorder: subtleBorder ?? this.subtleBorder,
       accentTextOverride: accentTextOverride ?? this.accentTextOverride,
       onSellOverride: onSellOverride ?? this.onSellOverride,
+      hintTextOverride: hintTextOverride ?? this.hintTextOverride,
     );
   }
 
@@ -490,6 +505,7 @@ class AppColors extends ThemeExtension<AppColors> {
       accentTextOverride:
           Color.lerp(accentText, other.accentText, t)!,
       onSellOverride: Color.lerp(onSell, other.onSell, t)!,
+      hintTextOverride: Color.lerp(hintText, other.hintText, t)!,
     );
   }
 }
@@ -752,14 +768,23 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         labelStyle: TextStyle(color: colors.textSecondary),
-        hintStyle: TextStyle(color: colors.textInactive),
+        hintStyle: TextStyle(color: colors.hintText),
         enabledBorder: UnderlineInputBorder(
           borderSide: BorderSide(color: colors.textSecondary),
         ),
         focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: colors.accent),
+          borderSide: BorderSide(color: colors.accentText),
         ),
       ),
+      // Only Bitcoin Mode sets an accentText override; every other palette
+      // keeps Flutter's default selection colours untouched.
+      textSelectionTheme: colors.accentTextOverride == null
+          ? null
+          : TextSelectionThemeData(
+              cursorColor: colors.accentText,
+              selectionColor: colors.accentText.withValues(alpha: 0.32),
+              selectionHandleColor: colors.accentText,
+            ),
       cardTheme: CardThemeData(
         color: colors.cardBackground,
         margin: EdgeInsets.zero,

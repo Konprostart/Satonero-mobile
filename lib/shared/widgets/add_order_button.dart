@@ -131,10 +131,11 @@ class _AddOrderButtonState extends State<AddOrderButton>
                                     fontWeight: FontWeight.bold)),
                           ).withAutomationId(AutomationIds.orderAddSell),
                           if (_isMenuOpen)
-                            const Positioned(
+                            Positioned(
                               left: 12,
                               child: Icon(Icons.arrow_upward,
-                                  size: 16, color: Colors.black),
+                                  size: 16,
+                                  color: AppTheme.colors(context).onSell),
                             ),
                         ],
                       ),

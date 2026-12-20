@@ -185,7 +185,7 @@ class _AmountSectionState extends State<AmountSection> {
                         ? S.of(context)!.minAmount
                         : S.of(context)!.enterAmountHint,
                     hintStyle:
-                        TextStyle(color: AppTheme.colors(context).textInactive),
+                        TextStyle(color: AppTheme.colors(context).hintText),
                   ),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -213,7 +213,7 @@ class _AmountSectionState extends State<AmountSection> {
                       border: InputBorder.none,
                       hintText: S.of(context)!.maxAmount,
                       hintStyle: TextStyle(
-                          color: AppTheme.colors(context).textInactive),
+                          color: AppTheme.colors(context).hintText),
                     ),
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],

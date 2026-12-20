@@ -151,7 +151,7 @@ class MultiSelectAutocompleteState extends State<MultiSelectAutocomplete> {
                 ),
                 hintText: S.of(context)!.typeToAdd,
                 hintStyle: TextStyle(
-                  color: AppTheme.colors(context).textInactive,
+                  color: AppTheme.colors(context).hintText,
                   fontSize: 14,
                 ),
                 contentPadding: const EdgeInsets.symmetric(

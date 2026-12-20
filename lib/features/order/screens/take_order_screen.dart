@@ -492,12 +492,14 @@ class _TakeOrderScreenState extends ConsumerState<TakeOrderScreen> {
               backgroundColor: AppTheme.colors(context).accent,
             ),
             child: _isSubmitting
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppTheme.colors(context).onAccent,
+                      ),
                     ),
                   )
                 : Text(buttonText),

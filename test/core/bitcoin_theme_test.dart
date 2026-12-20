@@ -234,6 +234,74 @@ void main() {
       expect(contrast(AppColors.dark.onSell, AppColors.dark.sell),
           greaterThanOrEqualTo(4.5));
     });
+
+    test('hintText clears 4.5:1 on the Bitcoin input fill and card', () {
+      const bitcoin = AppColors.bitcoin;
+      expect(contrast(bitcoin.hintText, bitcoin.inputBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(bitcoin.hintText, bitcoin.cardBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(bitcoin.hintText, bitcoin.scaffoldBackground),
+          greaterThanOrEqualTo(4.5));
+      // Deeper than the old placeholder tone, which fell short.
+      expect(bitcoin.hintText, isNot(bitcoin.textInactive));
+      expect(contrast(bitcoin.textInactive, bitcoin.inputBackground),
+          lessThan(4.5),
+          reason: 'the old textInactive placeholder was too faint');
+    });
+
+    test('hintText falls back to textInactive in light & dark', () {
+      expect(AppColors.light.hintText, AppColors.light.textInactive);
+      expect(AppColors.dark.hintText, AppColors.dark.textInactive);
+    });
+
+    test('the focused input border meets 3:1 against the input fill', () {
+      const bitcoin = AppColors.bitcoin;
+      // focusedBorder uses accentText; a UI component boundary needs 3:1.
+      expect(contrast(bitcoin.accentText, bitcoin.inputBackground),
+          greaterThanOrEqualTo(3.0));
+      expect(contrast(bitcoin.accentText, bitcoin.cardBackground),
+          greaterThanOrEqualTo(3.0));
+    });
+
+    test('the SELL arrow reads on the sell fill', () {
+      const bitcoin = AppColors.bitcoin;
+      // add_order_button draws the arrow in onSell (not a hardcoded black).
+      expect(contrast(bitcoin.onSell, bitcoin.sell), greaterThanOrEqualTo(4.5));
+    });
+
+    test('the accent icon reads on its own 10% tint', () {
+      const bitcoin = AppColors.bitcoin;
+      // The notification icon and send button draw accentText on a 10% tint
+      // of that same colour.
+      Color onTint(Color fg, Color surface) =>
+          Color.alphaBlend(fg.withValues(alpha: 0.1), surface);
+      final tint = onTint(bitcoin.accentText, bitcoin.cardBackground);
+      expect(contrast(bitcoin.accentText, tint), greaterThanOrEqualTo(4.5));
+    });
+
+    test('status chip text keeps the 4.5 bar on its own fill', () {
+      // Status text on its own status fill stays readable.
+      const bitcoin = AppColors.bitcoin;
+      expect(
+        contrast(bitcoin.statusPendingText, bitcoin.statusPendingBackground),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrast(bitcoin.statusWaitingText, bitcoin.statusWaitingBackground),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(contrast(bitcoin.statusActiveText, bitcoin.statusActiveBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(
+        contrast(bitcoin.statusSuccessText, bitcoin.statusSuccessBackground),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrast(bitcoin.statusSettledText, bitcoin.statusSettledBackground),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
   });
 
   group('ThemeModePreference.bitcoin', () {

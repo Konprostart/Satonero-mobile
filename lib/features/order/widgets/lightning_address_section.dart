@@ -25,7 +25,7 @@ class LightningAddressSection extends StatelessWidget {
         decoration: InputDecoration(
           border: InputBorder.none,
           hintText: S.of(context)!.enterLightningAddress,
-          hintStyle: TextStyle(color: AppTheme.colors(context).textInactive),
+          hintStyle: TextStyle(color: AppTheme.colors(context).hintText),
         ),
       ),
     );

@@ -77,7 +77,7 @@ class PaymentMethodsSection extends ConsumerWidget {
                       border: InputBorder.none,
                       hintText: S.of(context)!.enterCustomPaymentMethod,
                       hintStyle: TextStyle(
-                          color: AppTheme.colors(context).textInactive,
+                          color: AppTheme.colors(context).hintText,
                           fontSize: 13),
                     ),
                   ).withAutomationId(AutomationIds.orderCreatePaymentMethod),
@@ -88,7 +88,7 @@ class PaymentMethodsSection extends ConsumerWidget {
                   tooltip: S.of(context)!.add,
                   icon: Icon(
                     Icons.add_circle,
-                    color: AppTheme.colors(context).accent,
+                    color: AppTheme.colors(context).accentText,
                     size: 28,
                   ),
                 ),
