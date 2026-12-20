@@ -80,7 +80,7 @@ class _NotificationBellWidgetState extends ConsumerState<NotificationBellWidget>
                 icon: HeroIcon(
                   HeroIcons.bell,
                   style: HeroIconStyle.outline,
-                  color: AppTheme.colors(context).textPrimary,
+                  color: AppTheme.colors(context).appBarInk,
                   size: 28,
                 ),
                 onPressed: () => context.push('/notifications'),

@@ -57,6 +57,8 @@ class AppColors extends ThemeExtension<AppColors> {
     this.accentTextOverride,
     this.onSellOverride,
     this.hintTextOverride,
+    this.appBarBackground,
+    this.appBarForeground,
   });
 
   /// Main screen background. Deep OLED black in dark mode.
@@ -108,6 +110,22 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Readable placeholder colour for input fields. Falls back to
   /// [textInactive].
   Color get hintText => hintTextOverride ?? textInactive;
+
+  /// Brand app-bar background, when it differs from the scaffold (Bitcoin
+  /// Mode's near-black bar that carries the Satonero logo). Null in light and
+  /// dark, where the bar keeps using [scaffoldBackground] as before.
+  final Color? appBarBackground;
+
+  /// Foreground for the app bar (icons, action buttons) drawn on
+  /// [appBarBackground]. Null in light and dark -> falls back to
+  /// [textPrimary].
+  final Color? appBarForeground;
+
+  /// Resolves the app-bar background.
+  Color get appBarColor => appBarBackground ?? scaffoldBackground;
+
+  /// Resolves the app-bar foreground.
+  Color get appBarInk => appBarForeground ?? textPrimary;
 
   /// Lightning accent, unified with [accent] in the monochrome identity.
   final Color lightningBlue;
@@ -268,69 +286,64 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Bitcoin Mode palette.
   ///
-  /// "Bitcoin night" — the identity taken from the Satonero Bitcoin artwork.
+  /// The vivid "Bitcoin" identity from the Satonero artwork.
   ///
-  /// The artwork's black is the canvas, its intense Bitcoin orange
-  /// (`#F7931A`) is the primary accent, the gold of the coins (`#F2C230`,
-  /// `#EEAB01`) is the secondary, and the type is pure white. Surfaces are
-  /// warm near-black with amber hairlines, echoing the circuit traces.
-  ///
-  /// Every surface here is fully opaque and every text pair clears WCAG AA
-  /// (>= 4.5:1, borders >= 3:1). QR tokens stay pure white/black so codes
-  /// remain scannable.
+  /// The canvas is the artwork's intense orange (`#F7931A`), the cards are
+  /// its coin gold (`#FFC93D`), the fields are pale gold (`#FFF3D6`), and the
+  /// type is the near-black ink (`#1A1000`) used throughout the artwork — the
+  /// same black-on-orange contrast as the Bitcoin mark itself. Everything
+  /// sits on opaque surfaces and every text pair clears WCAG AA (>= 4.5:1,
+  /// focus borders >= 3:1). QR tokens stay pure white/black so codes remain
+  /// scannable.
   static const AppColors bitcoin = AppColors(
-    scaffoldBackground: Color(0xFF16110B),
-    cardBackground: Color(0xFF211809),
-    inputBackground: Color(0xFF2C1F0F),
-    navBarBackground: Color(0xFF16110B),
-    textPrimary: Color(0xFFFFFFFF),
-    textSecondary: Color(0xFFEBD9BF),
-    textInactive: Color(0xFFA98F6C),
-    textSubtle: Color(0x99FFFFFF),
-    // Warm bronze hairline: clearly visible card edges on the dark canvas
-    // (~2:1), where the light/dark themes sit at ~1.3:1.
-    divider: Color(0xFF5F462B),
-    // The Bitcoin orange: a fill colour, used for buttons and active states.
-    accent: Color(0xFFF7931A),
-    // A lighter orange is what reads as text/icons on the dark surfaces.
-    accentTextOverride: Color(0xFFFFB257),
-    // Gold highlight (the coin faces in the artwork).
-    lightningBlue: Color(0xFFFFCB3D),
-    // SELL is the artwork's gold, clearly distinct from the BUY orange.
-    sell: Color(0xFFF2C230),
-    onSellOverride: Color(0xFF171002),
-    hintTextOverride: Color(0xFFA98F6C),
-    danger: Color(0xFFFF6B5E),
-    info: Color(0xFFFFE0B8),
+    scaffoldBackground: Color(0xFFF7931A),
+    cardBackground: Color(0xFFFFC93D),
+    inputBackground: Color(0xFFFFF3D6),
+    navBarBackground: Color(0xFFFFE7B0),
+    textPrimary: Color(0xFF1A1000),
+    textSecondary: Color(0xFF4A3000),
+    textInactive: Color(0xFF553706),
+    textSubtle: Color(0x991A1000),
+    divider: Color(0xFFC15E00),
+    accent: Color(0xFFFFB02E),
+    accentTextOverride: Color(0xFF6B2B00),
+    lightningBlue: Color(0xFF6B2B00),
+    sell: Color(0xFFFFD24A),
+    onSellOverride: Color(0xFF1A1000),
+    hintTextOverride: Color(0xFF553706),
+    // Near-black brand bar: the Satonero logo (gold with a white bolt)
+    // needs a dark ground, and the bar icons flip to warm cream.
+    appBarBackground: Color(0xFF1A1000),
+    appBarForeground: Color(0xFFFFF3D6),
+    danger: Color(0xFF7A1510),
+    info: Color(0xFF4A3000),
     purple: Color(0xFFF7931A),
-    warning: Color(0xFFEEAB01),
-    onAccent: Color(0xFF171002),
-    onDanger: Color(0xFF240604),
-    success: Color(0xFFFFCB3D),
+    warning: Color(0xFF7A4200),
+    onAccent: Color(0xFF1A1000),
+    onDanger: Color(0xFFFFFFFF),
+    success: Color(0xFF185722),
     qrBackground: Color(0xFFFFFFFF),
     qrForeground: Color(0xFF000000),
-    statusPendingBackground: Color(0xFF2C1F0F),
-    statusPendingText: Color(0xFFFFE0B8),
-    statusWaitingBackground: Color(0xFF2C1F0F),
-    statusWaitingText: Color(0xFFEBD9BF),
-    statusActiveBackground: Color(0xFFF7931A),
-    statusActiveText: Color(0xFF171002),
-    statusSuccessBackground: Color(0xFFEEAB01),
-    statusSuccessText: Color(0xFF171002),
-    statusDisputeBackground: Color(0xFFC74A02),
+    statusPendingBackground: Color(0xFFFFE7B0),
+    statusPendingText: Color(0xFF1A1000),
+    statusWaitingBackground: Color(0xFFFFF3D6),
+    statusWaitingText: Color(0xFF4A3000),
+    statusActiveBackground: Color(0xFFFFB02E),
+    statusActiveText: Color(0xFF1A1000),
+    statusSuccessBackground: Color(0xFFFFD24A),
+    statusSuccessText: Color(0xFF1A1000),
+    statusDisputeBackground: Color(0xFFA83800),
     statusDisputeText: Color(0xFFFFFFFF),
-    statusSettledBackground: Color(0xFFFFCB3D),
-    statusSettledText: Color(0xFF171002),
-    statusInactiveBackground: Color(0xFF2A2118),
-    statusInactiveText: Color(0xFFA98F6C),
-    // Role/premium chip labels are drawn in textPrimary (white), so the chip
-    // fills stay deep enough to keep those labels readable.
-    createdByYouChip: Color(0xFFC2410C),
-    takenByYouChip: Color(0xFF4A3418),
-    premiumPositiveChip: Color(0xFFB45309),
-    premiumNegativeChip: Color(0xFF9A3412),
-    subtleFillBackground: Color(0xFF2C1F0F),
-    subtleBorder: Color(0xFF4A3520),
+    statusSettledBackground: Color(0xFFFFD24A),
+    statusSettledText: Color(0xFF1A1000),
+    statusInactiveBackground: Color(0xFFFFDD8F),
+    statusInactiveText: Color(0xFF553706),
+    createdByYouChip: Color(0xFFE06900),
+    takenByYouChip: Color(0xFFFFD24A),
+    premiumPositiveChip: Color(0xFFFFB02E),
+    premiumNegativeChip: Color(0xFFF7931A),
+    subtleFillBackground: Color(0xFFFFF3D6),
+    subtleBorder: Color(0xFFC15E00),
   );
 
   @override
@@ -379,6 +392,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accentTextOverride,
     Color? onSellOverride,
     Color? hintTextOverride,
+    Color? appBarBackground,
+    Color? appBarForeground,
   }) {
     return AppColors(
       scaffoldBackground: scaffoldBackground ?? this.scaffoldBackground,
@@ -433,6 +448,8 @@ class AppColors extends ThemeExtension<AppColors> {
       accentTextOverride: accentTextOverride ?? this.accentTextOverride,
       onSellOverride: onSellOverride ?? this.onSellOverride,
       hintTextOverride: hintTextOverride ?? this.hintTextOverride,
+      appBarBackground: appBarBackground ?? this.appBarBackground,
+      appBarForeground: appBarForeground ?? this.appBarForeground,
     );
   }
 
@@ -508,6 +525,10 @@ class AppColors extends ThemeExtension<AppColors> {
           Color.lerp(accentText, other.accentText, t)!,
       onSellOverride: Color.lerp(onSell, other.onSell, t)!,
       hintTextOverride: Color.lerp(hintText, other.hintText, t)!,
+      appBarBackground:
+          Color.lerp(appBarBackground, other.appBarBackground, t),
+      appBarForeground:
+          Color.lerp(appBarForeground, other.appBarForeground, t),
     );
   }
 }
@@ -643,45 +664,44 @@ class AppTheme {
 
   static ThemeData _buildBitcoinTheme() {
     return _buildThemeData(
-      brightness: Brightness.dark,
+      brightness: Brightness.light,
       colors: AppColors.bitcoin,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
       colorSchemeOverride: _buildBitcoinColorScheme(),
     );
   }
 
-  /// Warm dark [ColorScheme] for Bitcoin Mode.
+  /// Warm [ColorScheme] for Bitcoin Mode.
   ///
-  /// The shared builder hardcodes neutral greys (and picks its branch off
-  /// `brightness`), so a warm amber-on-black scheme is supplied instead. No
-  /// widget branches on `Theme.brightness`, so the light/dark palettes keep
-  /// rendering exactly as before.
+  /// The shared builder hardcodes neutral greys, so the orange/gold scheme is
+  /// supplied instead. No widget branches on `Theme.brightness`, so the
+  /// light and dark palettes keep rendering exactly as before.
   static ColorScheme _buildBitcoinColorScheme() {
     const bitcoin = AppColors.bitcoin;
-    return ColorScheme.dark(
+    return ColorScheme.light(
       primary: bitcoin.accent,
       onPrimary: bitcoin.onAccent,
-      primaryContainer: const Color(0xFF2C1F0F),
-      onPrimaryContainer: const Color(0xFFFFE0B8),
+      primaryContainer: const Color(0xFFFFE7B0),
+      onPrimaryContainer: const Color(0xFF1A1000),
       secondary: bitcoin.sell,
       onSecondary: bitcoin.onSell,
-      secondaryContainer: const Color(0xFF2C1F0F),
-      onSecondaryContainer: const Color(0xFFFFFFFF),
+      secondaryContainer: const Color(0xFFFFF3D6),
+      onSecondaryContainer: const Color(0xFF1A1000),
       tertiary: bitcoin.textSecondary,
-      onTertiary: const Color(0xFF171002),
-      tertiaryContainer: const Color(0xFF2C1F0F),
-      onTertiaryContainer: const Color(0xFFFFFFFF),
+      onTertiary: const Color(0xFFFFFFFF),
+      tertiaryContainer: const Color(0xFFFFE7B0),
+      onTertiaryContainer: const Color(0xFF1A1000),
       error: bitcoin.danger,
       onError: bitcoin.onDanger,
-      errorContainer: const Color(0xFF3A1512),
-      onErrorContainer: const Color(0xFFFFD9D4),
+      errorContainer: const Color(0xFFFFE7B0),
+      onErrorContainer: const Color(0xFF1A1000),
       surface: bitcoin.scaffoldBackground,
       onSurface: bitcoin.textPrimary,
-      outline: const Color(0xFF5A3F22),
-      outlineVariant: const Color(0xFF3D2A15),
-      inversePrimary: const Color(0xFF171002),
-      inverseSurface: const Color(0xFFFFE0B8),
-      onInverseSurface: const Color(0xFF171002),
+      outline: const Color(0xFFC15E00),
+      outlineVariant: const Color(0xFFE0A24A),
+      inversePrimary: const Color(0xFF1A1000),
+      inverseSurface: const Color(0xFF1A1000),
+      onInverseSurface: const Color(0xFFFFC93D),
       surfaceTint: Colors.transparent,
     );
   }
@@ -705,11 +725,11 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         elevation: 0,
         systemOverlayStyle: systemOverlayStyle,
-        iconTheme: IconThemeData(color: colors.textPrimary),
+        iconTheme: IconThemeData(color: colors.appBarInk),
         titleTextStyle: GoogleFonts.robotoCondensed(
           fontWeight: FontWeight.w600,
           fontSize: 20.0,
-          color: colors.textPrimary,
+          color: colors.appBarInk,
         ),
       ),
       dialogTheme: DialogThemeData(

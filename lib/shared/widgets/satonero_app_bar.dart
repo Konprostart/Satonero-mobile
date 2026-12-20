@@ -92,7 +92,7 @@ class SatoneroAppBar extends ConsumerWidget implements PreferredSizeWidget {
           icon: HeroIcon(
             HeroIcons.arrowLeft,
             style: HeroIconStyle.outline,
-            color: colors.textPrimary,
+            color: colors.appBarInk,
             size: 28,
           ),
           onPressed: () => context.pop(),
@@ -105,7 +105,7 @@ class SatoneroAppBar extends ConsumerWidget implements PreferredSizeWidget {
           icon: HeroIcon(
             HeroIcons.bars3,
             style: HeroIconStyle.outline,
-            color: colors.textPrimary,
+            color: colors.appBarInk,
             size: 28,
           ),
           onPressed: () => ref.read(drawerProvider.notifier).toggleDrawer(),
@@ -120,10 +120,49 @@ class SatoneroAppBar extends ConsumerWidget implements PreferredSizeWidget {
           const SizedBox(width: 16),
         ];
 
+    final brandBar = colors.appBarBackground != null;
+
     return AppBar(
-      backgroundColor: colors.scaffoldBackground,
+      backgroundColor: colors.appBarColor,
       elevation: 0,
       leadingWidth: 70,
+      // Bitcoin Mode only: a gold sheen and the Bitcoin mark behind the bar.
+      // Light and dark leave appBarBackground null, so their bar is exactly
+      // as before.
+      flexibleSpace: brandBar
+          ? IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      colors.appBarBackground!,
+                      const Color(0xFF3A1D00),
+                    ],
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: 76,
+                      top: 8,
+                      child: Text(
+                        '\u20BF',
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                          color: colors.appBarBackground == null
+                              ? Colors.transparent
+                              : const Color(0x33FFD24A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : null,
       title: title ?? const AnimatedSatoneroLogo(),
       centerTitle: true,
       // Add bottom border similar to bottom navbar
