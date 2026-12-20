@@ -233,7 +233,7 @@ class _NwcPaymentWidgetState extends ConsumerState<NwcPaymentWidget> {
                   child: Text(
                     S.of(context)!.nwcConnectionUnstable,
                     style:  TextStyle(
-                      color: AppTheme.colors(context).accent,
+                      color: AppTheme.colors(context).accentText,
                       fontSize: 12,
                     ),
                   ),

@@ -634,7 +634,7 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(S.of(context)!.ok,
-                      style: TextStyle(color: AppTheme.colors(context).accent)),
+                      style: TextStyle(color: AppTheme.colors(context).accentText)),
                 ),
               ],
             ),

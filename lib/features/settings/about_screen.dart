@@ -263,7 +263,7 @@ class AboutScreen extends ConsumerWidget {
             Text(
               S.of(context)!.generalInfo,
               style: TextStyle(
-                color: AppTheme.colors(context).accent,
+                color: AppTheme.colors(context).accentText,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -326,7 +326,7 @@ class AboutScreen extends ConsumerWidget {
             Text(
               S.of(context)!.technicalDetails,
               style: TextStyle(
-                color: AppTheme.colors(context).accent,
+                color: AppTheme.colors(context).accentText,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -409,7 +409,7 @@ class AboutScreen extends ConsumerWidget {
             Text(
               S.of(context)!.lightningNetwork,
               style: TextStyle(
-                color: AppTheme.colors(context).accent,
+                color: AppTheme.colors(context).accentText,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),
@@ -601,7 +601,7 @@ class AboutScreen extends ConsumerWidget {
         Text(
           title,
           style: TextStyle(
-            color: AppTheme.colors(context).accent,
+            color: AppTheme.colors(context).accentText,
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -818,7 +818,7 @@ class AboutScreen extends ConsumerWidget {
               child: Text(
                 S.of(context)!.ok,
                 style: TextStyle(
-                  color: AppTheme.colors(context).accent,
+                  color: AppTheme.colors(context).accentText,
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),
@@ -863,7 +863,7 @@ class AboutScreen extends ConsumerWidget {
                     Text(
                       value,
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -955,7 +955,7 @@ class AboutScreen extends ConsumerWidget {
                     Text(
                       'MIT',
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),

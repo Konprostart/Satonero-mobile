@@ -932,7 +932,7 @@ class TradeDetailScreen extends ConsumerWidget {
     return OutlinedButton(
       onPressed: () => context.go('/order_book'),
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppTheme.colors(context).accent,
+        foregroundColor: AppTheme.colors(context).accentText,
         side: BorderSide(color: AppTheme.colors(context).accent),
         padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 30),
         minimumSize: const Size(120, 48),
@@ -943,7 +943,7 @@ class TradeDetailScreen extends ConsumerWidget {
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.bold,
-          color: AppTheme.colors(context).accent,
+          color: AppTheme.colors(context).accentText,
         ),
       ),
     );

@@ -545,7 +545,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       textAlign: TextAlign.end,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -625,7 +625,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       textAlign: TextAlign.end,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -710,7 +710,7 @@ class OrderFilterState extends ConsumerState<OrderFilter> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppTheme.colors(context).accent,
+                        color: AppTheme.colors(context).accentText,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),

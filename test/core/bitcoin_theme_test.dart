@@ -41,8 +41,11 @@ void main() {
       const bitcoin = AppColors.bitcoin;
       // Dominant Bitcoin orange and the deeper/gold accents.
       expect(bitcoin.accent, const Color(0xFFFD8402));
-      expect(bitcoin.sell, const Color(0xFFD95103));
+      // Deepened from #D95103 so the SELL label clears 4.5:1.
+      expect(bitcoin.sell, const Color(0xFFC04600));
       expect(bitcoin.lightningBlue, const Color(0xFFEEAB01));
+      // Readable accent for text; the bright accent stays a fill.
+      expect(bitcoin.accentText, const Color(0xFFA84E00));
       // Near-black ink on a warm, light surface.
       expect(bitcoin.textPrimary, const Color(0xFF1A1817));
     });
@@ -154,6 +157,82 @@ void main() {
       expect(AppColors.light.subtleBorder, const Color(0xFF616161));
       expect(AppColors.dark.subtleFillBackground, const Color(0xFF303030));
       expect(AppColors.dark.subtleBorder, const Color(0xFF616161));
+    });
+  });
+
+  group('Bitcoin contrast', () {
+    // WCAG 2.x contrast ratio from Flutter's relative luminance.
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final hi = la > lb ? la : lb;
+      final lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    test('accentText reads at least 4.5:1 on every Bitcoin surface', () {
+      const bitcoin = AppColors.bitcoin;
+      expect(contrast(bitcoin.accentText, bitcoin.scaffoldBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(bitcoin.accentText, bitcoin.cardBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(bitcoin.accentText, bitcoin.inputBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(bitcoin.accentText, bitcoin.navBarBackground),
+          greaterThanOrEqualTo(4.5));
+    });
+
+    test('accentText is a readable orange, not the fill accent', () {
+      const bitcoin = AppColors.bitcoin;
+      // The fill accent (#FD8402) is far too light as text; accentText must
+      // be a different, darker colour that still reads as Bitcoin orange.
+      expect(bitcoin.accentText, isNot(bitcoin.accent));
+      expect(
+        contrast(bitcoin.accent, bitcoin.cardBackground),
+        lessThan(4.5),
+        reason: 'the fill accent is kept for surfaces, not text',
+      );
+      expect(bitcoin.accent, const Color(0xFFFD8402));
+    });
+
+    test('the SELL button label clears 4.5:1 on the sell fill', () {
+      const bitcoin = AppColors.bitcoin;
+      expect(contrast(bitcoin.onSell, bitcoin.sell),
+          greaterThanOrEqualTo(4.5));
+      expect(bitcoin.onSell, const Color(0xFFFFFFFF));
+    });
+
+    test('sale colour still reads as text on the Bitcoin surfaces', () {
+      const bitcoin = AppColors.bitcoin;
+      expect(contrast(bitcoin.sell, bitcoin.scaffoldBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(bitcoin.sell, bitcoin.cardBackground),
+          greaterThanOrEqualTo(4.5));
+    });
+
+    test('BUY and SELL stay visually distinct', () {
+      const bitcoin = AppColors.bitcoin;
+      // BUY uses the bright accent, SELL the deeper sell fill.
+      expect(bitcoin.accent, isNot(bitcoin.sell));
+      expect(contrast(bitcoin.onAccent, bitcoin.accent),
+          greaterThanOrEqualTo(4.5));
+    });
+
+    test('accentText and onSell fall back to accent/onAccent in light & dark', () {
+      // No overrides in the two existing palettes, so they render unchanged.
+      expect(AppColors.light.accentText, AppColors.light.accent);
+      expect(AppColors.dark.accentText, AppColors.dark.accent);
+      expect(AppColors.light.onSell, AppColors.light.onAccent);
+      expect(AppColors.dark.onSell, AppColors.dark.onAccent);
+      // And they still meet the bar they always did.
+      expect(contrast(AppColors.light.accentText, AppColors.light.cardBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(AppColors.dark.accentText, AppColors.dark.cardBackground),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(AppColors.light.onSell, AppColors.light.sell),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(AppColors.dark.onSell, AppColors.dark.sell),
+          greaterThanOrEqualTo(4.5));
     });
   });
 

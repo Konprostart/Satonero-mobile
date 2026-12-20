@@ -77,8 +77,8 @@ class BottomNavBar extends ConsumerWidget {
     bool isActive = _isActive(context, index);
     final colors = AppTheme.colors(context);
 
-    Color iconColor = isActive ? AppTheme.colors(context).accent : colors.textPrimary;
-    Color textColor = isActive ? AppTheme.colors(context).accent : colors.textPrimary;
+    Color iconColor = isActive ? AppTheme.colors(context).accentText : colors.textPrimary;
+    Color textColor = isActive ? AppTheme.colors(context).accentText : colors.textPrimary;
 
     return Expanded(
       child: Semantics(

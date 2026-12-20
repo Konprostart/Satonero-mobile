@@ -26,7 +26,7 @@ class CurrencySection extends ConsumerWidget {
           ? S.of(context)!.selectFiatCurrencyPay
           : S.of(context)!.selectFiatCurrencyReceive,
       icon: Text('\$',
-          style: TextStyle(color: AppTheme.colors(context).accent, fontSize: 18)),
+          style: TextStyle(color: AppTheme.colors(context).accentText, fontSize: 18)),
       iconBackgroundColor: AppTheme.colors(context).purple.withValues(alpha: 0.3),
       child: currenciesAsync.when(
         loading: () => Text(S.of(context)!.loadingCurrencies,

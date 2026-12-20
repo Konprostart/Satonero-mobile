@@ -32,11 +32,14 @@ mechanical rename.
 - `AppTheme.darkTheme` — OLED black scaffold, built once (`static final`).
 - `AppTheme.lightTheme` — high-contrast light scaffold, built once.
 - `AppTheme.bitcoinTheme` — Bitcoin Mode, built once. Warm light surfaces with
-  the Bitcoin orange accent (`#FD8402`), deeper orange `#D95103`, gold
-  `#EEAB01` and near-black ink `#1A1817`, taken from the Satonero Bitcoin
+  the Bitcoin orange accent (`#FD8402`), a deeper orange for SELL (`#C04600`),
+  gold `#EEAB01` and near-black ink `#1A1817`, taken from the Satonero Bitcoin
   artwork. Its brightness stays `Brightness.light` (the surfaces are warm and
   light), and it supplies its own warm `ColorScheme` through the
   `colorSchemeOverride` hook on `_buildThemeData`.
+  The bright `accent` is a fill colour — as text it only reaches 2.44:1 — so
+  text and icons use `accentText` (`#A84E00`, ≥4.5:1 on every surface) and the
+  SELL label uses `onSell` (white on `#C04600`, 5.1:1).
 - `AppTheme.theme` — backward-compatible alias of `AppTheme.darkTheme`.
 
 All three are memoized; the old test (`test/core/app_theme_test.dart`) still
@@ -74,6 +77,11 @@ stay correct in the default dark mode.
 default to the exact greys the dark/light UI already hardcoded (`#303030`,
 `#616161`), so the light and dark palettes are unchanged and only Bitcoin
 overrides them with warm tints.
+
+`accentText` and `onSell` are getters that fall back to `accent` / `onAccent`
+when the palette sets no override, so the light and dark palettes — and every
+widget that reads them — are unchanged. Use `accentText` for text and icons and
+`onSell` for a label on a `sell` fill.
 
 ### `ThemeMode` persistence
 

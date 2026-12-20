@@ -54,6 +54,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.premiumNegativeChip,
     this.subtleFillBackground = const Color(0xFF303030),
     this.subtleBorder = const Color(0xFF616161),
+    this.accentTextOverride,
+    this.onSellOverride,
   });
 
   /// Main screen background. Deep OLED black in dark mode.
@@ -80,6 +82,22 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Primary accent. Pure white on dark, pure black on light (Zen monochrome).
   final Color accent;
+
+  /// [accent] for text and icons, when the accent fill is too light to read
+  /// as a foreground (Bitcoin Mode). Unset means "same as [accent]", so the
+  /// light and dark palettes render exactly as before.
+  final Color? accentTextOverride;
+
+  /// [onAccent] for foregrounds drawn on a [sell] fill, when the accent
+  /// foreground does not contrast enough with [sell] (Bitcoin Mode). Unset
+  /// means "same as [onAccent]", so light and dark are unchanged.
+  final Color? onSellOverride;
+
+  /// Readable accent for text and icons. Falls back to [accent].
+  Color get accentText => accentTextOverride ?? accent;
+
+  /// Readable foreground on a [sell] fill. Falls back to [onAccent].
+  Color get onSell => onSellOverride ?? onAccent;
 
   /// Lightning accent, unified with [accent] in the monochrome identity.
   final Color lightningBlue;
@@ -260,8 +278,15 @@ class AppColors extends ThemeExtension<AppColors> {
     textSubtle: Color(0x8A1A1817),
     divider: Color(0xFFF0D6B0),
     accent: Color(0xFFFD8402),
+    // `accent` (#FD8402) is a fill colour: as text on the warm surfaces it
+    // only reaches 2.44:1. Readable accent for text and icons is a deeper
+    // orange (#A84E00), which clears 4.5:1 on every Bitcoin surface.
+    accentTextOverride: Color(0xFFA84E00),
     lightningBlue: Color(0xFFEEAB01),
-    sell: Color(0xFFD95103),
+    // Deepened from #D95103 so the white SELL label clears 4.5:1 (5.1:1).
+    sell: Color(0xFFC04600),
+    // White on the deepened sell fill.
+    onSellOverride: Color(0xFFFFFFFF),
     danger: Color(0xFFB3261E),
     info: Color(0xFF1A1817),
     purple: Color(0xFFFD8402),
@@ -336,6 +361,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? premiumNegativeChip,
     Color? subtleFillBackground,
     Color? subtleBorder,
+    Color? accentTextOverride,
+    Color? onSellOverride,
   }) {
     return AppColors(
       scaffoldBackground: scaffoldBackground ?? this.scaffoldBackground,
@@ -387,6 +414,8 @@ class AppColors extends ThemeExtension<AppColors> {
       subtleFillBackground:
           subtleFillBackground ?? this.subtleFillBackground,
       subtleBorder: subtleBorder ?? this.subtleBorder,
+      accentTextOverride: accentTextOverride ?? this.accentTextOverride,
+      onSellOverride: onSellOverride ?? this.onSellOverride,
     );
   }
 
@@ -455,6 +484,12 @@ class AppColors extends ThemeExtension<AppColors> {
       subtleFillBackground:
           Color.lerp(subtleFillBackground, other.subtleFillBackground, t)!,
       subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
+      // Lerp the resolved colours and store them as overrides, so a
+      // mid-animation palette blends towards the other theme's readable
+      // accent instead of snapping back to the fill accent.
+      accentTextOverride:
+          Color.lerp(accentText, other.accentText, t)!,
+      onSellOverride: Color.lerp(onSell, other.onSell, t)!,
     );
   }
 }
@@ -694,7 +729,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: colors.accent,
+          foregroundColor: colors.accentText,
           textStyle: GoogleFonts.robotoCondensed(
             fontWeight: FontWeight.w500,
             fontSize: 14.0,
@@ -703,8 +738,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: colors.accent,
-          side: BorderSide(color: colors.accent),
+          foregroundColor: colors.accentText,
+          side: BorderSide(color: colors.accentText),
           textStyle: GoogleFonts.robotoCondensed(
             fontWeight: FontWeight.w500,
             fontSize: 14.0,
@@ -788,7 +823,7 @@ class AppTheme {
         ),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: colors.accent,
+        labelColor: colors.accentText,
         unselectedLabelColor: colors.textInactive,
         indicatorColor: colors.accent,
         indicatorSize: TabBarIndicatorSize.tab,
@@ -821,7 +856,7 @@ class AppTheme {
         color: colors.accent,
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        selectedItemColor: colors.accent,
+        selectedItemColor: colors.accentText,
         unselectedItemColor: colors.textInactive,
         backgroundColor: colors.navBarBackground,
       ),

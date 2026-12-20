@@ -219,7 +219,7 @@ class OrderIdCard extends StatelessWidget {
                 child: Text(
                   orderId,
                   style: TextStyle(
-                    color: AppTheme.colors(context).accent,
+                    color: AppTheme.colors(context).accentText,
                     fontSize: 14,
                   ),
                 ).withAutomationId(AutomationIds.orderId),

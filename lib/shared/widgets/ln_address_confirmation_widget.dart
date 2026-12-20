@@ -48,7 +48,7 @@ class LnAddressConfirmationWidget extends StatelessWidget {
               Text(
                 S.of(context)!.lnAddressConfirmTitle,
                 style: TextStyle(
-                  color: AppTheme.colors(context).accent,
+                  color: AppTheme.colors(context).accentText,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),

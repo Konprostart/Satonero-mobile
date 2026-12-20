@@ -93,7 +93,7 @@ class HomeScreen extends ConsumerWidget {
             S.of(context)!.buyBtc,
             orderType == OrderType.sell,
             OrderType.sell,
-            AppTheme.colors(context).accent,
+            AppTheme.colors(context).accentText,
             AutomationIds.orderBookTabBuy,
           ),
           _buildTabButton(
@@ -161,7 +161,7 @@ class HomeScreen extends ConsumerWidget {
     // When filters are active the pill is highlighted so the user can tell at a
     // glance that the offers list is being narrowed down.
     final foregroundColor =
-        hasFilters ? AppTheme.colors(context).accent : AppTheme.colors(context).textSecondary;
+        hasFilters ? AppTheme.colors(context).accentText : AppTheme.colors(context).textSecondary;
     final dividerColor = hasFilters
         ? AppTheme.colors(context).accent.withValues(alpha: 0.4)
         : AppTheme.colors(context).textPrimary.withValues(alpha: 0.2);

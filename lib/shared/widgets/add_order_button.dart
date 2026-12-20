@@ -118,7 +118,7 @@ class _AddOrderButtonState extends State<AddOrderButton>
                                 : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.colors(context).sell,
-                              foregroundColor: AppTheme.colors(context).onAccent,
+                              foregroundColor: AppTheme.colors(context).onSell,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),

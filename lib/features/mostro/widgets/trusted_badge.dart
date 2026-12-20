@@ -17,7 +17,7 @@ class TrustedBadge extends StatelessWidget {
       child: Text(
         S.of(context)!.trusted,
         style: TextStyle(
-          color: AppTheme.colors(context).accent,
+          color: AppTheme.colors(context).accentText,
           fontSize: 10,
           fontWeight: FontWeight.w600,
         ),

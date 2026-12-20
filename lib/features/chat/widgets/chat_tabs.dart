@@ -54,7 +54,7 @@ class ChatTabs extends ConsumerWidget {
             text,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isActive ? AppTheme.colors(context).accent : AppTheme.colors(context).textInactive,
+              color: isActive ? AppTheme.colors(context).accentText : AppTheme.colors(context).textInactive,
               fontWeight: FontWeight.w600,
               fontSize: 15,
               letterSpacing: 0.5,

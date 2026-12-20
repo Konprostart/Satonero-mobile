@@ -523,7 +523,7 @@ class _WalletBalanceCard extends StatelessWidget {
 
     return _SectionCard(
       icon: LucideIcons.wallet,
-      iconColor: colors.accent,
+      iconColor: colors.accentText,
       title: S.of(context)!.cashuWalletBalance,
       trailing: IconButton(
         icon: snapshot.syncing
@@ -691,7 +691,7 @@ class _ActionsCard extends StatelessWidget {
 
     return _SectionCard(
       icon: LucideIcons.zap,
-      iconColor: colors.accent,
+      iconColor: colors.accentText,
       title: S.of(context)!.cashuWalletCapabilities,
       child: Row(
         children: [
@@ -699,7 +699,7 @@ class _ActionsCard extends StatelessWidget {
             child: _ActionButton(
               icon: LucideIcons.arrowDownCircle,
               label: S.of(context)!.cashuWalletReceive,
-              color: colors.accent,
+              color: colors.accentText,
               enabled: enabled,
               onTap: onReceive,
             ),
@@ -1022,7 +1022,7 @@ class _EscrowChip extends StatelessWidget {
       foreground = AppTheme.colors(context).textInactive;
     } else if (isCashu!) {
       label = l10n.escrowCashu;
-      foreground = AppTheme.colors(context).accent;
+      foreground = AppTheme.colors(context).accentText;
     } else {
       label = l10n.escrowLightning;
       foreground = AppTheme.colors(context).lightningBlue;

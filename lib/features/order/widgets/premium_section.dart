@@ -244,7 +244,7 @@ class _PremiumSectionState extends State<PremiumSection> {
                 Text(
                   maxLabel,
                   style: TextStyle(
-                      color: AppTheme.colors(context).accent, fontSize: 12),
+                      color: AppTheme.colors(context).accentText, fontSize: 12),
                 ),
               ],
             ),

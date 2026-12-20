@@ -1247,7 +1247,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Text(
                         S.of(context)!.addYourServer,
                         style: TextStyle(
-                          color: AppTheme.colors(context).accent,
+                          color: AppTheme.colors(context).accentText,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1471,7 +1471,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Text(
                 S.of(context)!.ok,
                 style: TextStyle(
-                  color: AppTheme.colors(context).accent,
+                  color: AppTheme.colors(context).accentText,
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                 ),

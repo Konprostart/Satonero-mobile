@@ -199,7 +199,7 @@ class CommunityCard extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: AppTheme.colors(context).accent,
+          color: AppTheme.colors(context).accentText,
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ),

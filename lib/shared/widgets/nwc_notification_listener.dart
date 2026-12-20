@@ -67,11 +67,11 @@ class _NwcNotificationListenerState
         message =
             S.of(context)!.nwcNotificationPaymentReceived(formattedAmount);
         icon = LucideIcons.arrowDownCircle;
-        color = AppTheme.colors(context).accent;
+        color = AppTheme.colors(context).accentText;
       case 'payment_sent':
         message = S.of(context)!.nwcNotificationPaymentSent(formattedAmount);
         icon = LucideIcons.arrowUpCircle;
-        color = AppTheme.colors(context).accent;
+        color = AppTheme.colors(context).accentText;
       default:
         return; // Ignore unknown notification types
     }

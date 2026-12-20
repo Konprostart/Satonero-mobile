@@ -29,7 +29,7 @@ class _WalkthroughScreenState extends ConsumerState<WalkthroughScreen> {
     final defaultStyle = TextStyle(fontSize: 16, color: AppTheme.colors(context).textSecondary);
     final highlightStyle = TextStyle(
       fontSize: 16,
-      color: AppTheme.colors(context).accent,
+      color: AppTheme.colors(context).accentText,
       fontWeight: FontWeight.w600,
     );
 

@@ -92,7 +92,7 @@ class DisputeStatusContent extends ConsumerWidget {
                   Text(
                     S.of(context)!.disputeResolvedTitle,
                     style: TextStyle(
-                      color: AppTheme.colors(context).accent,
+                      color: AppTheme.colors(context).accentText,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
