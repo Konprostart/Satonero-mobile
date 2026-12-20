@@ -26,6 +26,10 @@ class _PremiumSectionState extends State<PremiumSection> {
   Timer? _debounceTimer;
   bool _isEditing = false;
 
+  /// True while the user holds the slider thumb. The percentage bubble stays
+  /// visible after release too, so this only drives its emphasis.
+  bool _isDragging = false;
+
   static const double _defaultMin = -100;
   static const double _defaultMax = 100;
   static const double _absoluteMin = -100;
@@ -95,6 +99,15 @@ class _PremiumSectionState extends State<PremiumSection> {
 
   double get _sliderMin => _defaultMin < widget.value ? _defaultMin : widget.value;
   double get _sliderMax => _defaultMax > widget.value ? _defaultMax : widget.value;
+
+  /// The value as it is shown everywhere: an explicit `+` for positive, the
+  /// typographic minus (`−`, U+2212) for negative, and `0%` for zero.
+  static String formatPremium(double value) {
+    final rounded = value.round();
+    if (rounded == 0) return '0%';
+    if (rounded > 0) return '+$rounded%';
+    return '\u2212${rounded.abs()}%';
+  }
 
   int get _sliderDivisions {
     final range = _sliderMax - _sliderMin;
@@ -199,8 +212,8 @@ class _PremiumSectionState extends State<PremiumSection> {
       ],
     );
 
-    final minLabel = '${_sliderMin.round()}%';
-    final maxLabel = '+${_sliderMax.round()}%';
+    final minLabel = formatPremium(_sliderMin);
+    final maxLabel = formatPremium(_sliderMax);
 
     return FormSection(
       title: S.of(context)!.premiumTitle,
@@ -211,26 +224,7 @@ class _PremiumSectionState extends State<PremiumSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SliderTheme(
-            data: SliderThemeData(
-              activeTrackColor: AppTheme.colors(context).purple,
-              inactiveTrackColor: AppTheme.colors(context).divider,
-              thumbColor: AppTheme.colors(context).textPrimary,
-              overlayColor: AppTheme.colors(context).purple.withValues(alpha: 0.2),
-              trackHeight: 4,
-            ),
-            child: Slider(
-              key: const Key('premiumSlider'),
-              value: widget.value.clamp(_sliderMin, _sliderMax),
-              min: _sliderMin,
-              max: _sliderMax,
-              divisions: _sliderDivisions,
-              onChanged: (value) {
-                widget.onChanged(value.roundToDouble());
-                _controller.text = value.round().toString();
-              },
-            ),
-          ),
+          _buildSlider(context),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
@@ -251,6 +245,98 @@ class _PremiumSectionState extends State<PremiumSection> {
           ),
         ],
       ),
+    );
+  }
+
+  /// The premium slider with its live percentage bubble.
+  ///
+  /// The bubble sits above the thumb and follows it while dragging, so the
+  /// finger never covers the value, and it stays visible once the slider is
+  /// released. Colours come from the active palette, so Dark, Light and
+  /// Bitcoin each read correctly.
+  Widget _buildSlider(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    final value = widget.value.clamp(_sliderMin, _sliderMax);
+    final range = _sliderMax - _sliderMin;
+    final fraction = range == 0 ? 0.5 : (value - _sliderMin) / range;
+    final label = formatPremium(value);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The thumb travels inside the track, which is inset by the slider's
+        // own horizontal padding plus half the thumb width.
+        const trackInset = 24.0;
+        final trackWidth = (constraints.maxWidth - trackInset * 2)
+            .clamp(0.0, double.infinity);
+        final centerX = trackInset + trackWidth * fraction;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 34,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: (centerX - 44).clamp(0.0, constraints.maxWidth - 88),
+                    top: 0,
+                    child: Container(
+                      width: 88,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colors.accent,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: _isDragging
+                              ? colors.onAccent.withValues(alpha: 0.35)
+                              : Colors.transparent,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        key: const Key('premiumValueLabel'),
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: colors.onAccent,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SliderTheme(
+              data: SliderThemeData(
+                activeTrackColor: colors.purple,
+                inactiveTrackColor: colors.divider,
+                thumbColor: colors.textPrimary,
+                overlayColor: colors.purple.withValues(alpha: 0.2),
+                trackHeight: 4,
+              ),
+              child: Slider(
+                key: const Key('premiumSlider'),
+                value: value,
+                min: _sliderMin,
+                max: _sliderMax,
+                divisions: _sliderDivisions,
+                onChangeStart: (_) => setState(() => _isDragging = true),
+                onChangeEnd: (_) => setState(() => _isDragging = false),
+                onChanged: (value) {
+                  widget.onChanged(value.roundToDouble());
+                  _controller.text = value.round().toString();
+                },
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

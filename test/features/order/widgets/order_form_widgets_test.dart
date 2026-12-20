@@ -456,6 +456,85 @@ void main() {
       await disposeWidget(tester);
     });
 
+    testWidgets('formats positive, negative and zero with explicit signs',
+        (tester) async {
+      // The bubble and the min/max labels share one formatter.
+      final cases = <double, String>{
+        53: '+53%',
+        -47: '\u221247%',
+        81: '+81%',
+        -10: '\u221210%',
+        0: '0%',
+        100: '+100%',
+        -100: '\u2212100%',
+      };
+      for (final entry in cases.entries) {
+        await pump(tester,
+            PremiumSection(value: entry.key, onChanged: (_) {}));
+        // The big bubble above the slider carries the same text.
+        final label = tester.widget<Text>(
+            find.byKey(const Key('premiumValueLabel')));
+        expect(label.data, entry.value);
+        await disposeWidget(tester);
+      }
+    });
+
+    testWidgets('updates the bubble live while the slider is dragged',
+        (tester) async {
+      final reported = <double>[];
+      await pump(tester, PremiumSection(value: 0, onChanged: reported.add));
+
+      final slider = find.byKey(const Key('premiumSlider'));
+      final before = tester.widget<Text>(
+          find.byKey(const Key('premiumValueLabel')));
+      expect(before.data, '0%');
+
+      // Drag the thumb to the right: the label follows the value.
+      await tester.drag(slider, const Offset(60, 0));
+      await tester.pump();
+
+      expect(reported, isNotEmpty);
+      final after = tester.widget<Text>(
+          find.byKey(const Key('premiumValueLabel')));
+      expect(after.data, isNot('0%'));
+      expect(after.data, startsWith('+'));
+      // The typed field and the bubble agree.
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, reported.last.round().toString());
+
+      await disposeWidget(tester);
+    });
+
+    testWidgets('keeps the bubble visible after the drag ends', (tester) async {
+      await pump(tester, PremiumSection(value: 25, onChanged: (_) {}));
+
+      final label = tester.widget<Text>(
+          find.byKey(const Key('premiumValueLabel')));
+      expect(label.data, '+25%');
+      expect(find.byKey(const Key('premiumValueLabel')), findsOneWidget);
+
+      await disposeWidget(tester);
+    });
+
+    testWidgets('manual entry and the slider stay in sync', (tester) async {
+      final reported = <double>[];
+      await pump(tester, PremiumSection(value: 0, onChanged: reported.add));
+
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.first, '-47');
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(reported.last, -47);
+      final slider =
+          tester.widget<Slider>(find.byKey(const Key('premiumSlider')));
+      expect(slider.value, -47);
+      final label = tester.widget<Text>(
+          find.byKey(const Key('premiumValueLabel')));
+      expect(label.data, '\u221247%');
+
+      await disposeWidget(tester);
+    });
+
     testWidgets('accepts the extreme and irregular premiums', (tester) async {
       for (final value in [-100.0, -47.0, 53.0, 81.0, 100.0]) {
         await pump(tester, PremiumSection(value: value, onChanged: (_) {}));
