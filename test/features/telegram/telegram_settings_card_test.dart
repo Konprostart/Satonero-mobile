@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/data/models/currency.dart';
-import 'package:satonero_mobile/features/settings/settings.dart';
-import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/features/settings/settings_screen.dart';
 import 'package:satonero_mobile/features/telegram/telegram_link_provider.dart';
 import 'package:satonero_mobile/features/telegram/telegram_link_service.dart';
