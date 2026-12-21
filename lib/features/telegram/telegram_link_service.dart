@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/data/models/enums/action.dart';
 import 'package:satonero_mobile/data/models/mostro_message.dart';
-import 'package:satonero_mobile/data/models/payload.dart';
 import 'package:satonero_mobile/data/models/text_message.dart';
 import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
@@ -97,7 +96,6 @@ class TelegramLinkService {
   Future<TelegramLinkStatus> _call(
     String op, {
     String? token,
-    Duration timeout = const Duration(seconds: 20),
   }) async {
     final keyManager = _ref.read(keyManagerProvider);
     final master = keyManager.masterKeyPair;
@@ -178,7 +176,3 @@ class TelegramLinkService {
   /// True when this build can even offer the flow.
   bool get isEnabled => Config.telegramConfigured;
 }
-
-final telegramLinkServiceProvider = Provider<TelegramLinkService>((ref) {
-  return TelegramLinkService(ref);
-});
