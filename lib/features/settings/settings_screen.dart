@@ -43,6 +43,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _lightningAddressController;
   bool _linkingTelegram = false;
+  final TextEditingController _telegramTokenController = TextEditingController();
+  TelegramLinkStatus _telegramStatus = TelegramLinkStatus.none;
+  bool _telegramTokenVisible = false;
   bool _switchingServerNode = false;
 
   @override
@@ -55,6 +58,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   void dispose() {
+    _telegramTokenController.dispose();
     _lightningAddressController.dispose();
     super.dispose();
   }
@@ -527,6 +531,83 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 fontSize: 14,
               ),
             ),
+            const SizedBox(height: 12),
+            // Personal bot token: the user brings their own bot from
+            // @BotFather. The token is sent to the node over the normal DM
+            // channel (NIP-44), never as public text.
+            TextField(
+              key: const Key('telegramTokenField'),
+              controller: _telegramTokenController,
+              obscureText: !_telegramTokenVisible,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: TextStyle(
+                color: AppTheme.colors(context).textPrimary,
+                fontSize: 14,
+              ),
+              decoration: InputDecoration(
+                labelText: S.of(context)!.telegramTokenLabel,
+                hintText: '123456789:AAH…',
+                hintStyle: TextStyle(
+                  color: AppTheme.colors(context).textInactive,
+                  fontSize: 13,
+                ),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _telegramTokenVisible ? Icons.visibility_off : Icons.visibility,
+                    size: 20,
+                    color: AppTheme.colors(context).textSecondary,
+                  ),
+                  onPressed: () => setState(
+                    () => _telegramTokenVisible = !_telegramTokenVisible,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: AppTheme.colors(context).divider),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: AppTheme.colors(context).accentText),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ElevatedButton(
+                  key: const Key('telegramConnectButton'),
+                  onPressed: _linkingTelegram ? null : _connectTelegram,
+                  child: Text(S.of(context)!.telegramConnect),
+                ),
+                if (_telegramStatus.hasBot)
+                  OutlinedButton(
+                    key: const Key('telegramOpenBotButton'),
+                    onPressed: _openTelegramBot,
+                    child: Text(S.of(context)!.telegramOpenBot),
+                  ),
+                if (_telegramStatus.state != 'none')
+                  TextButton(
+                    key: const Key('telegramDisconnectButton'),
+                    onPressed: _linkingTelegram ? null : _disconnectTelegram,
+                    child: Text(S.of(context)!.telegramDisconnect),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _telegramStatusLabel(),
+              key: const Key('telegramStatusLabel'),
+              style: TextStyle(
+                color: _telegramStatus.linked
+                    ? AppTheme.colors(context).accentText
+                    : AppTheme.colors(context).textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             if (_linkingTelegram) ...[
               const SizedBox(height: 12),
               Row(
@@ -568,67 +649,80 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _handleTelegramToggle(bool enabled) async {
-    // Local persistence only. The preference is committed immediately and the
-    // switch never waits on — or gets reverted by — the network handshake, so
-    // toggling on/off always works even when the daemon is slow or unreachable.
+    // Local preference only: the switch records whether this user wants
+    // Telegram notifications. The bot itself is connected below with a token.
     await ref
         .read(settingsProvider.notifier)
         .updateTelegramNotificationsEnabled(enabled);
-
-    if (!enabled) {
-      // Disabling is purely local: nothing to request from the daemon.
-      return;
-    }
-
-    // The two failure modes are reported instead of leaving the switch
-    // silently dead: a build without a bot username, and none is a reason to
-    // keep the preference disabled forever.
-    if (!Config.telegramConfigured) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(S.of(context)!.telegramBotNotConfigured),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-      return;
-    }
-
-    // Fire-and-forget the linking handshake so it can never block the toggle.
-    // A second tap while a request is already in flight is a no-op.
-    if (_linkingTelegram) return;
-    unawaited(_linkTelegram());
   }
 
-  Future<void> _linkTelegram() async {
+  /// Status line under the action buttons.
+  String _telegramStatusLabel() {
+    final s = S.of(context)!;
+    switch (_telegramStatus.state) {
+      case 'linked':
+        return s.telegramStatusConnected(
+            _telegramStatus.botUsername ?? 'bot');
+      case 'pending':
+        return s.telegramStatusPending(
+            _telegramStatus.botUsername ?? 'bot');
+      case 'disabled':
+        return s.telegramStatusError;
+      default:
+        return s.telegramStatusNotConnected;
+    }
+  }
+
+  Future<void> _connectTelegram() async {
+    final token = _telegramTokenController.text.trim();
+    if (token.isEmpty) {
+      _showTelegramError(S.of(context)!.telegramTokenLabel);
+      return;
+    }
     setState(() => _linkingTelegram = true);
     try {
-      final code = await ref.read(telegramLinkServiceProvider).requestCode();
-      // The screen may have been disposed while the request was in flight.
+      final status = await ref.read(telegramLinkServiceProvider).connect(token);
       if (!mounted) return;
-      // The user may have toggled Telegram off while the request was in
-      // flight; in that case do not surface the deep link.
-      if (!ref.read(settingsProvider).telegramNotificationsEnabled) {
-        return;
-      }
-      final uri = buildTelegramDeepLink(Config.telegramBotUsername, code);
-      final opened = await openTelegramDeepLink(uri);
-      if (!opened) {
-        throw const TelegramLinkException(
-          'Could not open Telegram',
-          kind: TelegramLinkFailure.openFailed,
-        );
-      }
+      // The token itself is never echoed back by the node; clear the field so
+      // it does not linger in memory or the widget tree.
+      _telegramTokenController.clear();
+      setState(() {
+        _telegramStatus = status;
+      });
+      SnackBarHelper.showTopSnackBar(
+        context,
+        S.of(context)!.telegramTokenSaved,
+        duration: const Duration(seconds: 3),
+        backgroundColor: AppTheme.colors(context).success,
+      );
     } catch (e) {
-      logger.w('Telegram link failed', error: e);
-      if (mounted) {
-        _showTelegramError(_telegramErrorMessage(e));
-      }
+      logger.w('Telegram connect failed', error: e);
+      if (mounted) _showTelegramError(_telegramErrorMessage(e));
     } finally {
-      if (mounted) {
-        setState(() => _linkingTelegram = false);
-      }
+      if (mounted) setState(() => _linkingTelegram = false);
+    }
+  }
+
+  Future<void> _disconnectTelegram() async {
+    setState(() => _linkingTelegram = true);
+    try {
+      await ref.read(telegramLinkServiceProvider).disconnect();
+      if (!mounted) return;
+      setState(() => _telegramStatus = TelegramLinkStatus.none);
+    } catch (e) {
+      logger.w('Telegram disconnect failed', error: e);
+      if (mounted) _showTelegramError(_telegramErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _linkingTelegram = false);
+    }
+  }
+
+  Future<void> _openTelegramBot() async {
+    final uri = _telegramStatus.botLink;
+    if (uri == null) return;
+    final opened = await openTelegramDeepLink(uri);
+    if (!opened && mounted) {
+      _showTelegramError(S.of(context)!.telegramLinkFailed);
     }
   }
 
@@ -642,24 +736,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   /// Maps a [TelegramLinkException] failure kind to a distinct, actionable
-  /// message. Everything else falls back to the generic link-failed string.
+  /// message.
   String _telegramErrorMessage(Object error) {
     if (error is! TelegramLinkException) {
       return S.of(context)!.telegramLinkFailed;
     }
     switch (error.kind) {
       case TelegramLinkFailure.timeout:
-      case TelegramLinkFailure.serverUnreachable:
         return S.of(context)!.telegramLinkTimeout;
-      case TelegramLinkFailure.rateLimited:
-        return S.of(context)!.telegramLinkRateLimited;
+      case TelegramLinkFailure.invalidToken:
+        return S.of(context)!.telegramTokenInvalid;
       case TelegramLinkFailure.unavailable:
         return S.of(context)!.telegramLinkUnavailable;
       case TelegramLinkFailure.notConfigured:
         return S.of(context)!.telegramBotNotConfigured;
-      case TelegramLinkFailure.openFailed:
-      case TelegramLinkFailure.badReply:
-      case TelegramLinkFailure.inProgress:
       case TelegramLinkFailure.unexpected:
         return S.of(context)!.telegramLinkFailed;
     }
