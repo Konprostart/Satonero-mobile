@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dart_nostr/nostr/model/event/event.dart';
+import 'package:dart_nostr/nostr/model/request/filter.dart';
+import 'package:dart_nostr/nostr/model/request/request.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:satonero_mobile/core/config.dart';
@@ -13,6 +16,7 @@ import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/order_repository_provider.dart';
+import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
 
 /// Why a Telegram request failed, so the screen can show an actionable
@@ -147,14 +151,76 @@ class TelegramLinkService {
     );
 
     final nostrService = _ref.read(nostrServiceProvider);
-    await nostrService.publishEvent(event);
 
-    // The reply arrives asynchronously as another `TextMessage` DM. Rather
-    // than block the UI on a stream this screen may not be subscribed to
-    // outside a trade, we return immediately and the screen re-reads `status`.
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    logger.i('telegram: sent "$op" to the node');
-    return TelegramLinkStatus.none;
+    // Subscribe BEFORE publishing, and to the same transport the node will
+    // answer on: sending first would race the reply we are about to wait for.
+    final reply = Completer<Map<String, dynamic>>();
+    final sub = nostrService
+        .subscribeToEvents(NostrRequest(filters: [
+          NostrFilter(
+            kinds: [14],
+            authors: [settings.mostroPublicKey],
+            p: [session.tradeKey.public],
+            limit: 0,
+          ),
+        ]))
+        .listen((raw) async {
+      try {
+        final content = await NostrUtils.decryptNIP44DirectEvent(
+          raw,
+          session.tradeKey.private,
+          expectedAuthor: settings.mostroPublicKey,
+        );
+        if (content.isEmpty) return;
+        final decoded = jsonDecode(content);
+        if (decoded is! List || decoded.isEmpty) return;
+        var inner = decoded[0];
+        if (inner is! Map<String, dynamic>) return;
+        // The wire envelope wraps the body in the channel discriminator
+        // (`dm`, `order`, `cant-do`, …). Unwrap anything single-keyed so both
+        // the daemon's `Message::new_dm` output and a bare body parse.
+        if (inner.containsKey('dm') && inner['dm'] is Map<String, dynamic>) {
+          inner = inner['dm'] as Map<String, dynamic>;
+        }
+        final parsed = MostroMessage<TextMessage>.fromJson(inner);
+        final text = parsed.payload?.message;
+        if (text == null) return;
+        final body = jsonDecode(text);
+        if (body is Map<String, dynamic> &&
+            body['satonero_telegram'] == _version &&
+            !reply.isCompleted) {
+          reply.complete(body);
+        }
+      } catch (e) {
+        logger.w('telegram: ignoring an undecryptable reply: $e');
+      }
+    });
+
+    try {
+      await nostrService.publishEvent(event);
+      final body = await reply.future.timeout(const Duration(seconds: 20));
+      logger.i('telegram: "$op" acknowledged by the node');
+      if (body['ok'] != true) {
+        final reason = (body['error'] as String?) ?? 'rejected';
+        throw TelegramLinkException(
+          reason,
+          kind: reason.contains('token')
+              ? TelegramLinkFailure.invalidToken
+              : TelegramLinkFailure.unavailable,
+        );
+      }
+      final statusJson = body['status'];
+      return statusJson is Map<String, dynamic>
+          ? TelegramLinkStatus.fromJson(statusJson)
+          : TelegramLinkStatus.none;
+    } on TimeoutException {
+      throw const TelegramLinkException(
+        'The node did not answer',
+        kind: TelegramLinkFailure.timeout,
+      );
+    } finally {
+      await sub.cancel();
+    }
   }
 
   /// Validates the token through the node (`getMe`) and stores it sealed.
