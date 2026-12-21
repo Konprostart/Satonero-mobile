@@ -168,6 +168,11 @@ void main() {
         );
       });
       await _scrollToTelegram(tester);
+      // Scrolling to the status label can leave the switch above the
+      // viewport; bring it back before tapping.
+      await tester.ensureVisible(
+          find.byKey(const Key('telegramNotificationsSwitch')));
+      await tester.pump();
 
       await tester.tap(find.byKey(const Key('telegramNotificationsSwitch')));
       await tester.pump();
