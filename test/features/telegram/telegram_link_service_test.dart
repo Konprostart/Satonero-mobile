@@ -25,6 +25,7 @@ import 'package:satonero_mobile/shared/providers/order_repository_provider.dart'
 import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
 import 'package:satonero_mobile/shared/providers/storage_providers.dart';
+import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -62,6 +63,11 @@ class _FakeNodeNostrService extends NostrService {
 
   /// How many replies the fake actually handed to the subscription.
   int deliveries = 0;
+
+  /// What the last reply decrypts to when read back the way the service does,
+  /// and why not when it fails.
+  String? lastReplyPlaintext;
+  Object? lastReplyDecryptError;
 
   /// A UUID v4, as `uuid::Uuid::parse_str` accepts it.
   static final RegExp _uuidV4 = RegExp(
@@ -130,6 +136,23 @@ class _FakeNodeNostrService extends NostrService {
     // Surfaced to the test so a delivery problem is never mistaken for a
     // service timeout.
     deliveries++;
+    await _recordReplyReadback(reply);
+  }
+
+  /// Reads the freshly built reply exactly as the service will: decrypt with
+  /// the author's own key pair perspective, verifying the node's signature.
+  Future<void> _recordReplyReadback(NostrEvent reply) async {
+    try {
+      lastReplyPlaintext = await NostrUtils.decryptNIP44DirectEvent(
+        reply,
+        nodeKeys.private,
+        expectedAuthor: nodeKeys.public,
+      );
+      lastReplyDecryptError = null;
+    } catch (e) {
+      lastReplyPlaintext = null;
+      lastReplyDecryptError = e;
+    }
   }
 
   Future<NostrEvent> _buildReply({
@@ -291,7 +314,16 @@ void main() {
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
 
+      // The reply is addressed to the node's pubkey, so the service's
+      // `expectedAuthor` must be that same key or it drops every answer.
+      expect(container.read(settingsProvider).mostroPublicKey, nodeKeys.public);
+
       final status = await container.read(telegramLinkServiceProvider).status();
+
+      // Prove the fake's reply is decryptable the way the service reads it:
+      // a failure here means the fixture is wrong, not the service.
+      expect(node.lastReplyDecryptError, isNull);
+      expect(node.lastReplyPlaintext, isNotNull);
 
       // The fake answered into the subscription: a zero here means the reply
       // never reached the service and the failure is delivery, not parsing.
