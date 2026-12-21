@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.14.0] - 2026-12-21
+
+### Added
+- feat(telegram): connect a personal bot from Settings (deaee1e)
+
+### Fixed
+- fix(telegram): drop the duplicate provider and unused members (4a8c1dd)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
