@@ -60,6 +60,9 @@ class _FakeNodeNostrService extends NostrService {
   String? seenId;
   bool? seenVerifyPassed;
 
+  /// How many replies the fake actually handed to the subscription.
+  int deliveries = 0;
+
   /// A UUID v4, as `uuid::Uuid::parse_str` accepts it.
   static final RegExp _uuidV4 = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
@@ -120,14 +123,13 @@ class _FakeNodeNostrService extends NostrService {
     final body = replyBody;
     if (body == null) return;
     final reply = await _buildReply(author: event.pubkey, body: body);
-    // The service subscribes before it publishes, so the listener is already
-    // attached: adding here is delivered synchronously to it. A broadcast
-    // controller drops events only when nothing is listening, which this
-    // asserts instead of hoping. No timer, no microtask, no ordering luck.
     if (!_controller.hasListener) {
       throw StateError('fake node: no subscriber for the reply');
     }
     _controller.add(reply);
+    // Surfaced to the test so a delivery problem is never mistaken for a
+    // service timeout.
+    deliveries++;
   }
 
   Future<NostrEvent> _buildReply({
@@ -290,6 +292,10 @@ void main() {
       addTearDown(node.disposeController);
 
       final status = await container.read(telegramLinkServiceProvider).status();
+
+      // The fake answered into the subscription: a zero here means the reply
+      // never reached the service and the failure is delivery, not parsing.
+      expect(node.deliveries, 1);
 
       // The DM is authored by the master key, so the node sees
       // identity == sender and answers on that same key.
