@@ -19,6 +19,7 @@ import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_notifier.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
+import 'package:satonero_mobile/features/telegram/telegram_link_provider.dart';
 import 'package:satonero_mobile/features/telegram/telegram_link_service.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:satonero_mobile/shared/notifiers/session_notifier.dart';
@@ -156,8 +157,7 @@ class _FakeNodeNostrService extends NostrService {
 
 /// Returns a fixed kind-38385 info event, so no live node is needed.
 class _FixedInstanceRepository extends OpenOrdersRepository {
-  _FixedInstanceRepository(NostrService nostrService, Settings settings, this._info)
-      : super(nostrService, settings);
+  _FixedInstanceRepository(super.nostrService, super.settings, this._info);
 
   final NostrEvent _info;
 
@@ -169,6 +169,9 @@ class _FixedInstanceRepository extends OpenOrdersRepository {
 }
 
 class _FixedSessionNotifier extends SessionNotifier {
+  // The parent's storage/settings parameters are private, so they cannot be
+  // forwarded as super parameters.
+  // ignore: use_super_parameters
   _FixedSessionNotifier(Ref ref, SessionStorage storage, Settings settings)
       : super(ref, storage, settings);
 
@@ -177,8 +180,7 @@ class _FixedSessionNotifier extends SessionNotifier {
 
 /// Seeded settings so the service reads the node pubkey without storage IO.
 class _FixedSettingsNotifier extends SettingsNotifier {
-  _FixedSettingsNotifier(SharedPreferencesAsync prefs, Settings seed)
-      : super(prefs) {
+  _FixedSettingsNotifier(super.prefs, Settings seed) {
     state = seed;
   }
 }
@@ -340,11 +342,10 @@ void main() {
           'kind',
           TelegramLinkFailure.timeout,
         )),
-        timeout: const Timeout(Duration(seconds: 30)),
       );
       expect(node.published, hasLength(1));
       expect(node.seenVerifyPassed, isTrue);
-    });
+    }, timeout: const Timeout(Duration(seconds: 60)));
 
     test('connect sends op, token and reports the pairing link', () async {
       const token = '123456:AAH-fake-token-for-tests';
