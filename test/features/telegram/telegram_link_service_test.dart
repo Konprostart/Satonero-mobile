@@ -120,13 +120,14 @@ class _FakeNodeNostrService extends NostrService {
     final body = replyBody;
     if (body == null) return;
     final reply = await _buildReply(author: event.pubkey, body: body);
-    // Deliver after `publishEvent` has returned, so the caller is already
-    // awaiting `reply.future`. A broadcast controller drops events emitted
-    // while nothing is subscribed, and a microtask would still run inside
-    // this call's frame.
-    Timer(const Duration(milliseconds: 1), () {
-      if (_controller.hasListener) _controller.add(reply);
-    });
+    // The service subscribes before it publishes, so the listener is already
+    // attached: adding here is delivered synchronously to it. A broadcast
+    // controller drops events only when nothing is listening, which this
+    // asserts instead of hoping. No timer, no microtask, no ordering luck.
+    if (!_controller.hasListener) {
+      throw StateError('fake node: no subscriber for the reply');
+    }
+    _controller.add(reply);
   }
 
   Future<NostrEvent> _buildReply({
