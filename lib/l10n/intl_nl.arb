@@ -1972,6 +1972,8 @@
     "telegramLinkTimeout": "Geen reactie van je server. Controleer of deze online is en probeer het opnieuw.",
     "telegramLinkRateLimited": "Te veel pogingen. Wacht even en probeer het opnieuw.",
     "telegramLinkUnavailable": "Telegram is niet ingeschakeld op je Satonero-server.",
+    "telegramLinkUnreachable": "Telegram is nu niet bereikbaar. Probeer het zo meteen opnieuw.",
+    "telegramBotNotConnected": "Verbind eerst een Telegram-bot om meldingen in te schakelen.",
     "updaterCheckForUpdates": "Zoek naar updates",
     "updaterUpToDate": "Up-to-date",
     "updaterChecking": "Zoeken naar updates…",

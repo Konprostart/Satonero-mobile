@@ -40,9 +40,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with WidgetsBindingObserver {
   late final TextEditingController _lightningAddressController;
   bool _linkingTelegram = false;
+  bool _telegramBusy = false;
   final TextEditingController _telegramTokenController = TextEditingController();
   TelegramLinkStatus _telegramStatus = TelegramLinkStatus.none;
   bool _telegramTokenVisible = false;
@@ -51,16 +53,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final settings = ref.read(settingsProvider);
     _lightningAddressController =
         TextEditingController(text: settings.defaultLightningAddress ?? '');
+    // Ask the node for the current Telegram link state as soon as Settings
+    // opens, so the card reflects the node's truth (including after a
+    // restart) instead of showing "Not connected" until a Connect is done.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refreshTelegramStatus();
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _telegramTokenController.dispose();
     _lightningAddressController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from Telegram is the moment a pending /start becomes
+    // linked on the node: refresh so the card shows Connected without the
+    // user having to re-enter a token.
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refreshTelegramStatus();
+    }
   }
 
   @override
@@ -486,8 +506,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _buildTelegramNotificationsCard(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
-
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.colors(context).cardBackground,
@@ -518,8 +536,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 MostroSwitch(
-                  value: settings.telegramNotificationsEnabled,
-                  onChanged: _handleTelegramToggle,
+                  value: _telegramSwitchValue,
+                  onChanged:
+                      _telegramStatus.hasBot && !_telegramBusy
+                          ? _handleTelegramToggle
+                          : null,
                 ),
               ],
             ),
@@ -648,12 +669,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  /// What the switch shows: the daemon's persisted value once a bot is
+  /// connected, otherwise the last local preference (nothing to toggle yet).
+  bool get _telegramSwitchValue => _telegramStatus.hasBot
+      ? _telegramStatus.notificationsEnabled
+      : ref.watch(settingsProvider).telegramNotificationsEnabled;
+
+  /// Reads the node's real link status. Errors are logged only: a status
+  /// probe must never block the screen or trading, and a node that is offline
+  /// simply leaves the last known status in place.
+  Future<void> _refreshTelegramStatus() async {
+    if (_telegramBusy) return;
+    try {
+      final status = await ref.read(telegramLinkServiceProvider).status();
+      if (!mounted) return;
+      setState(() {
+        _telegramStatus = status;
+      });
+      // Keep the local preference in step with the node so other screens that
+      // read `telegramNotificationsEnabled` see the same value.
+      if (status.hasBot &&
+          ref.read(settingsProvider).telegramNotificationsEnabled !=
+              status.notificationsEnabled) {
+        await ref
+            .read(settingsProvider.notifier)
+            .updateTelegramNotificationsEnabled(status.notificationsEnabled);
+      }
+    } catch (e) {
+      logger.w('Telegram status refresh failed', error: e);
+    }
+  }
+
   Future<void> _handleTelegramToggle(bool enabled) async {
-    // Local preference only: the switch records whether this user wants
-    // Telegram notifications. The bot itself is connected below with a token.
-    await ref
-        .read(settingsProvider.notifier)
-        .updateTelegramNotificationsEnabled(enabled);
+    if (!_telegramStatus.hasBot) {
+      // No bot connected yet: there is nothing on the node to switch.
+      _showTelegramError(S.of(context)!.telegramBotNotConnected);
+      return;
+    }
+    setState(() => _telegramBusy = true);
+    try {
+      final status =
+          await ref.read(telegramLinkServiceProvider).setNotifications(enabled);
+      if (!mounted) return;
+      setState(() => _telegramStatus = status);
+      await ref
+          .read(settingsProvider.notifier)
+          .updateTelegramNotificationsEnabled(status.notificationsEnabled);
+    } catch (e) {
+      logger.w('Telegram notification toggle failed', error: e);
+      if (mounted) _showTelegramError(_telegramErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _telegramBusy = false);
+    }
   }
 
   /// Status line under the action buttons.
@@ -666,6 +733,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       case 'pending':
         return s.telegramStatusPending(
             _telegramStatus.botUsername ?? 'bot');
+      // The daemon's `error` state: the bot is stored but polling stopped
+      // (revoked token, Telegram auth failure). It is its own state, not
+      // "not connected" — the user can pick another token to reconnect.
+      case 'error':
+        return s.telegramStatusError;
+      // Legacy rows only; the daemon no longer writes this state.
       case 'disabled':
         return s.telegramStatusError;
       default:
@@ -674,6 +747,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _connectTelegram() async {
+    if (_linkingTelegram) return;
     final token = _telegramTokenController.text.trim();
     if (token.isEmpty) {
       _showTelegramError(S.of(context)!.telegramTokenLabel);
@@ -709,11 +783,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _disconnectTelegram() async {
+    if (_linkingTelegram) return;
     setState(() => _linkingTelegram = true);
     try {
       await ref.read(telegramLinkServiceProvider).disconnect();
       if (!mounted) return;
-      setState(() => _telegramStatus = TelegramLinkStatus.none);
+      setState(() {
+        _telegramStatus = TelegramLinkStatus.none;
+      });
+      await ref
+          .read(settingsProvider.notifier)
+          .updateTelegramNotificationsEnabled(false);
     } catch (e) {
       logger.w('Telegram disconnect failed', error: e);
       if (mounted) _showTelegramError(_telegramErrorMessage(e));
@@ -729,7 +809,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final opened = await openTelegramDeepLink(uri);
     if (!opened && mounted) {
       _showTelegramError(S.of(context)!.telegramLinkFailed);
+      return;
     }
+    // Coming back from the bot after /start: re-read the status so a pending
+    // link becomes Connected without another token entry. The lifecycle
+    // observer also catches this; this covers the in-app webview path where
+    // the app may not go through a pause/resume.
+    if (mounted) _refreshTelegramStatus();
   }
 
   void _showTelegramError(String message) {
@@ -752,6 +838,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return S.of(context)!.telegramLinkTimeout;
       case TelegramLinkFailure.invalidToken:
         return S.of(context)!.telegramTokenInvalid;
+      case TelegramLinkFailure.unreachable:
+        return S.of(context)!.telegramLinkUnreachable;
       case TelegramLinkFailure.unavailable:
         return S.of(context)!.telegramLinkUnavailable;
       case TelegramLinkFailure.notConfigured:

@@ -1972,6 +1972,8 @@
     "telegramLinkTimeout": "Sem resposta do seu servidor. Verifique se ele está online e tente novamente.",
     "telegramLinkRateLimited": "Muitas tentativas. Aguarde um momento e tente novamente.",
     "telegramLinkUnavailable": "O Telegram não está ativado no seu servidor Satonero.",
+    "telegramLinkUnreachable": "Não foi possível contactar o Telegram agora. Tente novamente daqui a pouco.",
+    "telegramBotNotConnected": "Ligue primeiro um bot do Telegram para ativar as notificações.",
     "updaterCheckForUpdates": "Verificar atualizações",
     "updaterUpToDate": "Atualizado",
     "updaterChecking": "A procurar atualizações…",

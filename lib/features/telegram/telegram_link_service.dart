@@ -27,6 +27,9 @@ enum TelegramLinkFailure {
   /// The token is malformed or Telegram rejected it.
   invalidToken,
 
+  /// The node could not reach Telegram (network / Telegram outage).
+  unreachable,
+
   /// The node refused (Telegram disabled, bad payload).
   unavailable,
 
@@ -54,15 +57,24 @@ class TelegramLinkStatus {
     this.botId,
     this.linked = false,
     this.startLink,
+    this.notificationsEnabled = false,
   });
 
-  /// `none`, `pending`, `linked` or `disabled`.
+  /// `none`, `pending`, `linked`, `error` or (legacy) `disabled`.
   final String state;
   final String? botUsername;
   final int? botId;
   final bool linked;
 
+  /// The node's real switch for trade notifications. The Settings toggle
+  /// must reflect this, not a local-only preference.
+  final bool notificationsEnabled;
+
   bool get hasBot => botUsername != null && botUsername!.isNotEmpty;
+
+  /// True when the node keeps a link for this user but polling stopped on an
+  /// error (token revoked, Telegram auth failure). The user can reconnect.
+  bool get isError => state == 'error';
 
   /// The pairing deep link minted by the node: `t.me/<bot>?start=<nonce>`.
   ///
@@ -84,6 +96,18 @@ class TelegramLinkStatus {
 
   static const none = TelegramLinkStatus(state: 'none');
 
+  TelegramLinkStatus copyWith({bool? notificationsEnabled}) {
+    return TelegramLinkStatus(
+      state: state,
+      botUsername: botUsername,
+      botId: botId,
+      linked: linked,
+      startLink: startLink,
+      notificationsEnabled:
+          notificationsEnabled ?? this.notificationsEnabled,
+    );
+  }
+
   factory TelegramLinkStatus.fromJson(Map<String, dynamic> json) {
     return TelegramLinkStatus(
       state: (json['state'] as String?) ?? 'none',
@@ -91,6 +115,7 @@ class TelegramLinkStatus {
       botId: (json['bot_id'] as num?)?.toInt(),
       linked: json['linked'] as bool? ?? false,
       startLink: json['start_link'] as String?,
+      notificationsEnabled: json['notifications_enabled'] as bool? ?? false,
     );
   }
 }
@@ -115,6 +140,7 @@ class TelegramLinkService {
   Future<TelegramLinkStatus> _call(
     String op, {
     String? token,
+    bool? enabled,
   }) async {
     final keyManager = _ref.read(keyManagerProvider);
     final master = keyManager.masterKeyPair;
@@ -146,6 +172,7 @@ class TelegramLinkService {
       _marker: _version,
       'op': op,
       if (token != null) 'token': token,
+      if (enabled != null) 'enabled': enabled,
     };
 
     final message = MostroMessage<TextMessage>(
@@ -219,9 +246,7 @@ class TelegramLinkService {
         final reason = (body['error'] as String?) ?? 'rejected';
         throw TelegramLinkException(
           reason,
-          kind: reason.contains('token')
-              ? TelegramLinkFailure.invalidToken
-              : TelegramLinkFailure.unavailable,
+          kind: _failureKindFor(reason),
         );
       }
       final statusJson = body['status'];
@@ -237,6 +262,39 @@ class TelegramLinkService {
       await sub.cancel();
     }
   }
+
+  /// Maps a daemon `error` string to the user-facing failure kind.
+  ///
+  /// The daemon answers `invalid token` when `getMe` rejected the token or the
+  /// token was malformed, and `telegram rejected the bot` when Telegram itself
+  /// refused it (revoked token, `is_bot` false, auth error). Both are token
+  /// problems the user fixes by pasting a fresh BotFather token, so both map
+  /// to [TelegramLinkFailure.invalidToken].
+  ///
+  /// `telegram unreachable` means the node could not reach Telegram at all
+  /// (network, timeout, Telegram outage) — the token may be fine, so it maps
+  /// to [TelegramLinkFailure.unreachable] instead of blaming the token. Any
+  /// other answer means the node refused the request.
+  static TelegramLinkFailure _failureKindFor(String reason) {
+    final lower = reason.toLowerCase();
+    if (lower.contains('token') || lower.contains('rejected the bot')) {
+      return TelegramLinkFailure.invalidToken;
+    }
+    if (lower.contains('unreachable')) {
+      return TelegramLinkFailure.unreachable;
+    }
+    if (lower.contains('missing enabled')) {
+      return TelegramLinkFailure.unexpected;
+    }
+    return TelegramLinkFailure.unavailable;
+  }
+
+  /// Turn trade notifications on/off on the daemon for this user's bot.
+  ///
+  /// This flips only the stored preference: the token, bot and chat binding
+  /// stay, so turning it back on needs no new `/start` pairing.
+  Future<TelegramLinkStatus> setNotifications(bool enabled) =>
+      _call('notifications', enabled: enabled);
 
   /// Validates the token through the node (`getMe`) and stores it sealed.
   Future<TelegramLinkStatus> connect(String token) async {
