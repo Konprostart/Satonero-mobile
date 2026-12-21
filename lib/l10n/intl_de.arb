@@ -1918,6 +1918,7 @@
     "telegramStatusError": "Telegram-Fehler",
     "telegramStatusNotConnected": "Nicht verbunden",
     "telegramTokenSaved": "Bot-Token gespeichert",
+    "telegramPressStart": "Bot gespeichert – öffne ihn in Telegram und drücke /start",
     "telegramTokenInvalid": "Ungültiger Bot-Token",
     "@telegramStatusConnected": {"placeholders": {"bot": {"type": "String"}}},
     "@telegramStatusPending": {"placeholders": {"bot": {"type": "String"}}},

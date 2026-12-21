@@ -53,6 +53,7 @@ class TelegramLinkStatus {
     this.botUsername,
     this.botId,
     this.linked = false,
+    this.startLink,
   });
 
   /// `none`, `pending`, `linked` or `disabled`.
@@ -63,9 +64,23 @@ class TelegramLinkStatus {
 
   bool get hasBot => botUsername != null && botUsername!.isNotEmpty;
 
-  /// `https://t.me/<bot>` for the "Open my Telegram bot" button.
-  Uri? get botLink =>
-      hasBot ? Uri.https('t.me', '/${botUsername!.startsWith('@') ? botUsername!.substring(1) : botUsername!}') : null;
+  /// The pairing deep link minted by the node: `t.me/<bot>?start=<nonce>`.
+  ///
+  /// Present only in the reply to the `connect` that created it. The nonce
+  /// lives only as long as this object; it is never written to storage or
+  /// logged, and a later `status` read never returns one.
+  final String? startLink;
+
+  /// Fallback bot URL used only when the node gave no pairing link (already
+  /// connected, or an older node).
+  Uri? get botLink {
+    if (startLink != null && startLink!.isNotEmpty) return Uri.parse(startLink!);
+    if (!hasBot) return null;
+    final name = botUsername!.startsWith('@')
+        ? botUsername!.substring(1)
+        : botUsername!;
+    return Uri.https('t.me', '/$name');
+  }
 
   static const none = TelegramLinkStatus(state: 'none');
 
@@ -75,6 +90,7 @@ class TelegramLinkStatus {
       botUsername: json['bot_username'] as String?,
       botId: (json['bot_id'] as num?)?.toInt(),
       linked: json['linked'] as bool? ?? false,
+      startLink: json['start_link'] as String?,
     );
   }
 }

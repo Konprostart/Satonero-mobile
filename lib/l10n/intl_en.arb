@@ -1975,6 +1975,7 @@
     "telegramStatusError": "Telegram error",
     "telegramStatusNotConnected": "Not connected",
     "telegramTokenSaved": "Bot token saved",
+    "telegramPressStart": "Bot saved — open it in Telegram and press /start",
     "telegramTokenInvalid": "Invalid bot token",
     "@telegramStatusConnected": {"placeholders": {"bot": {"type": "String"}}},
     "@telegramStatusPending": {"placeholders": {"bot": {"type": "String"}}},

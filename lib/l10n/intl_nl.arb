@@ -1963,6 +1963,7 @@
     "telegramStatusError": "Telegram-fout",
     "telegramStatusNotConnected": "Niet verbonden",
     "telegramTokenSaved": "Bot-token opgeslagen",
+    "telegramPressStart": "Bot opgeslagen — open hem in Telegram en druk op /start",
     "telegramTokenInvalid": "Ongeldige bot-token",
     "@telegramStatusConnected": {"placeholders": {"bot": {"type": "String"}}},
     "@telegramStatusPending": {"placeholders": {"bot": {"type": "String"}}},

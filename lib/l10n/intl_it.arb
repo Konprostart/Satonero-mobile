@@ -1959,6 +1959,7 @@
     "telegramStatusError": "Errore Telegram",
     "telegramStatusNotConnected": "Non connesso",
     "telegramTokenSaved": "Token del bot salvato",
+    "telegramPressStart": "Bot salvato — aprilo in Telegram e premi /start",
     "telegramTokenInvalid": "Token del bot non valido",
     "@telegramStatusConnected": {"placeholders": {"bot": {"type": "String"}}},
     "@telegramStatusPending": {"placeholders": {"bot": {"type": "String"}}},

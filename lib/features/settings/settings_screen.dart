@@ -689,10 +689,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() {
         _telegramStatus = status;
       });
+      // The node stores only a hash of the pairing nonce and hands the deep
+      // link back once. The link is deliberately not logged: it is a
+      // single-use credential for pairing this chat.
       SnackBarHelper.showTopSnackBar(
         context,
-        S.of(context)!.telegramTokenSaved,
-        duration: const Duration(seconds: 3),
+        status.startLink != null
+            ? S.of(context)!.telegramPressStart
+            : S.of(context)!.telegramTokenSaved,
+        duration: const Duration(seconds: 4),
         backgroundColor: AppTheme.colors(context).success,
       );
     } catch (e) {
@@ -718,6 +723,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _openTelegramBot() async {
+    // `botLink` is the node's `t.me/<bot>?start=<nonce>` when one was minted.
     final uri = _telegramStatus.botLink;
     if (uri == null) return;
     final opened = await openTelegramDeepLink(uri);
