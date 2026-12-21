@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.0] - 2026-12-21
+
+### Added
+- feat(telegram): sync the Settings card with the daemon toggle (e576ddd)
+- feat(telegram): open the bot with the node's pairing deep link (dd98735)
+
+### Fixed
+- fix(telegram): drop the unused dart_nostr event import (a9c00c7)
+- fix(telegram): parse the node's reply so the UI can show Connected (ab9e7c1)
+
+### Changed
+- chore: bump version to 1.15.0+1199 for the Telegram release (cdcc6eb)
+- test(telegram): scroll the notification switch into view before tapping (de7b95e)
+- test(telegram): target the notification switch by key (490990c)
+- test(telegram): drop unused imports flagged by flutter analyze (4669148)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
