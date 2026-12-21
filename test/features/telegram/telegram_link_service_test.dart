@@ -120,7 +120,13 @@ class _FakeNodeNostrService extends NostrService {
     final body = replyBody;
     if (body == null) return;
     final reply = await _buildReply(author: event.pubkey, body: body);
-    scheduleMicrotask(() => _controller.add(reply));
+    // Deliver after `publishEvent` has returned, so the caller is already
+    // awaiting `reply.future`. A broadcast controller drops events emitted
+    // while nothing is subscribed, and a microtask would still run inside
+    // this call's frame.
+    Timer(const Duration(milliseconds: 1), () {
+      if (_controller.hasListener) _controller.add(reply);
+    });
   }
 
   Future<NostrEvent> _buildReply({
