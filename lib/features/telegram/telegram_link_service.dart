@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dart_nostr/nostr/model/request/filter.dart';
 import 'package:dart_nostr/nostr/model/request/request.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/data/models/enums/action.dart';
@@ -159,14 +160,31 @@ class TelegramLinkService {
       );
     }
 
+    // Control messages are not a trade action, so they must not require one.
+    // Linking a bot is something a brand-new user does before their first
+    // order; demanding a session here is what made `connect` unreachable and
+    // the Settings switch dead. A trade session is still preferred when it
+    // exists, because it is the key the app already talks to the node with.
     final sessions = _ref.read(sessionNotifierProvider);
     final session = sessions.isNotEmpty ? sessions.first : null;
-    if (session == null || session.tradeKey.private.isEmpty) {
-      throw const TelegramLinkException(
-        'No session yet — open or take an order once, then retry',
-        kind: TelegramLinkFailure.notConfigured,
-      );
-    }
+    final hasSession = session != null && session.tradeKey.private.isNotEmpty;
+    final activeSession = hasSession ? session : null;
+
+    // Who authors the DM, whether to prove a separate identity, and which key
+    // the reply must be addressed to. With no trade session the master key is
+    // the only key the app owns: signed by it, with no identity proof, the v2
+    // tuple is the `identity == sender` shape the node accepts, `identity`
+    // still resolves to the same master pubkey the link row is keyed on, and
+    // the node answers on `event.sender` — that master pubkey. No private key
+    // leaves the device either way.
+    final senderKey = activeSession == null ? master : activeSession.tradeKey;
+    final identitySigner = activeSession != null && !activeSession.fullPrivacy
+        ? activeSession.masterKey
+        : null;
+    final keyIndex = activeSession != null && !activeSession.fullPrivacy
+        ? activeSession.keyIndex
+        : null;
+    final replyPubkey = senderKey.public;
 
     final body = <String, dynamic>{
       _marker: _version,
@@ -175,21 +193,34 @@ class TelegramLinkService {
       if (enabled != null) 'enabled': enabled,
     };
 
+    // `MessageKind::verify()` in satonero-core requires a `SendDm` to carry an
+    // `id` (a UUID) — without one the node drops the control DM silently and
+    // the caller can only time out. The id is a correlation handle, not an
+    // order reference, so a fresh one per control message is correct.
     final message = MostroMessage<TextMessage>(
       action: Action.sendDm,
+      id: const Uuid().v4(),
       payload: TextMessage(message: jsonEncode(body)),
     );
 
     final mostroInstance =
         await _ref.read(orderRepositoryProvider).awaitMostroInstance();
 
+    // A sessionless sender is first contact as far as the node's spam gate is
+    // concerned, so it mines at the advertised first-contact difficulty (the
+    // same lane `restore` uses). A trade key that already has a trade keeps
+    // the base `pow` it has always used.
+    final difficulty = hasSession
+        ? (mostroInstance?.pow ?? 0)
+        : (mostroInstance?.effectiveFirstContactPow ?? 0);
+
     final event = await message.wrapForTransport(
       protocolVersion: mostroInstance?.protocolVersion,
-      tradeKey: session.tradeKey,
+      tradeKey: senderKey,
       recipientPubKey: settings.mostroPublicKey,
-      masterKey: session.fullPrivacy ? null : session.masterKey,
-      keyIndex: session.fullPrivacy ? null : session.keyIndex,
-      difficulty: mostroInstance?.pow ?? 0,
+      masterKey: identitySigner,
+      keyIndex: keyIndex,
+      difficulty: difficulty,
     );
 
     final nostrService = _ref.read(nostrServiceProvider);
@@ -202,7 +233,7 @@ class TelegramLinkService {
           NostrFilter(
             kinds: [14],
             authors: [settings.mostroPublicKey],
-            p: [session.tradeKey.public],
+            p: [replyPubkey],
             limit: 0,
           ),
         ]))
@@ -210,7 +241,7 @@ class TelegramLinkService {
       try {
         final content = await NostrUtils.decryptNIP44DirectEvent(
           raw,
-          session.tradeKey.private,
+          senderKey.private,
           expectedAuthor: settings.mostroPublicKey,
         );
         if (content.isEmpty) return;

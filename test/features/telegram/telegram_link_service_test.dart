@@ -1,0 +1,572 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dart_nostr/dart_nostr.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nip44/nip44.dart';
+import 'package:satonero_mobile/data/models/enums/action.dart';
+import 'package:satonero_mobile/data/models/nostr_event.dart';
+import 'package:satonero_mobile/data/models/session.dart';
+import 'package:satonero_mobile/data/repositories/open_orders_repository.dart';
+import 'package:satonero_mobile/data/repositories/session_storage.dart';
+import 'package:satonero_mobile/features/key_manager/key_derivator.dart';
+import 'package:satonero_mobile/features/key_manager/key_manager.dart';
+import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
+import 'package:satonero_mobile/features/key_manager/key_storage.dart';
+import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
+import 'package:satonero_mobile/features/settings/settings.dart';
+import 'package:satonero_mobile/features/settings/settings_notifier.dart';
+import 'package:satonero_mobile/features/settings/settings_provider.dart';
+import 'package:satonero_mobile/features/telegram/telegram_link_service.dart';
+import 'package:satonero_mobile/services/nostr_service.dart';
+import 'package:satonero_mobile/shared/notifiers/session_notifier.dart';
+import 'package:satonero_mobile/shared/providers/order_repository_provider.dart';
+import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
+import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
+import 'package:satonero_mobile/shared/providers/storage_providers.dart';
+import 'package:sembast/sembast_memory.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+/// Stands in for the node, speaking exactly what the production daemon speaks:
+/// it decrypts the published kind-14 the way `mostro-core`'s `unwrap_incoming`
+/// does — the sender is the event author, the identity comes from the tuple's
+/// proof, and an absent proof means identity == sender — then answers on the
+/// author key with a `dm` envelope inside the same v2 tuple.
+class _FakeNodeNostrService extends NostrService {
+  _FakeNodeNostrService({required this.nodeKeys, required this.replyBody});
+
+  final NostrKeyPairs nodeKeys;
+
+  /// The JSON body the node answers with, or null to stay silent.
+  final Map<String, dynamic>? replyBody;
+
+  final List<NostrEvent> published = [];
+  final List<NostrRequest> requests = [];
+  final StreamController<NostrEvent> _controller =
+      StreamController<NostrEvent>.broadcast();
+
+  String? seenAuthor;
+  String? seenIdentity;
+  bool? seenHadIdentityProof;
+  bool? seenHadTradeSig;
+  String? seenMarker;
+  Map<String, dynamic>? seenControl;
+
+  /// The `id` carried by the control DM, and whether the node's
+  /// `MessageKind::verify()` would accept it.
+  String? seenId;
+  bool? seenVerifyPassed;
+
+  /// A UUID v4, as `uuid::Uuid::parse_str` accepts it.
+  static final RegExp _uuidV4 = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+  );
+
+  @override
+  bool get isInitialized => true;
+
+  @override
+  Stream<NostrEvent> subscribeToEvents(
+    NostrRequest request, {
+    void Function(String)? onEose,
+  }) {
+    requests.add(request);
+    return _controller.stream;
+  }
+
+  @override
+  Future<void> publishEvent(NostrEvent event) async {
+    published.add(event);
+
+    final plaintext = await Nip44.decryptMessage(
+      event.content!,
+      nodeKeys.private,
+      event.pubkey,
+    );
+    final tuple = jsonDecode(plaintext) as List<dynamic>;
+    final messageMap = tuple[0] as Map<String, dynamic>;
+    final tradeSig = tuple.length > 1 ? tuple[1] : null;
+    final identityProof = tuple.length > 2 ? tuple[2] : null;
+
+    seenAuthor = event.pubkey;
+    seenHadTradeSig = tradeSig != null;
+    seenHadIdentityProof = identityProof != null;
+    seenIdentity =
+        identityProof is List ? identityProof[0] as String : event.pubkey;
+
+    final dm = messageMap['dm'] as Map<String, dynamic>?;
+    final payload = dm?['payload'] as Map<String, dynamic>?;
+    final text = payload?['text_message'] as String?;
+
+    // Mirror `MessageKind::verify()` for `Action::SendDm` one-to-one: the
+    // message must carry an `id`, and satonero-core parses that `id` as a
+    // `Uuid`. A control DM that fails this is dropped by the node with no
+    // reply at all — it must not be answered here either.
+    final rawId = dm?['id'];
+    seenId = rawId as String?;
+    seenVerifyPassed =
+        rawId is String && _uuidV4.hasMatch(rawId) && text != null;
+    if (seenVerifyPassed != true) return;
+
+    if (text != null) {
+      final control = jsonDecode(text) as Map<String, dynamic>;
+      seenMarker = control['satonero_telegram'] as String?;
+      seenControl = control;
+    }
+
+    final body = replyBody;
+    if (body == null) return;
+    final reply = await _buildReply(author: event.pubkey, body: body);
+    scheduleMicrotask(() => _controller.add(reply));
+  }
+
+  Future<NostrEvent> _buildReply({
+    required String author,
+    required Map<String, dynamic> body,
+  }) async {
+    final messageMap = {
+      'dm': {
+        'version': 2,
+        'request_id': null,
+        'trade_index': null,
+        'action': Action.sendDm.value,
+        'payload': {'text_message': jsonEncode(body)},
+      },
+    };
+    final plaintext = jsonEncode([messageMap, null, null]);
+    final encrypted =
+        await Nip44.encryptMessage(plaintext, nodeKeys.private, author);
+    return NostrEvent.fromPartialData(
+      kind: 14,
+      content: encrypted,
+      keyPairs: nodeKeys,
+      tags: [
+        ['p', author],
+      ],
+      createdAt: DateTime.now(),
+    );
+  }
+
+  Future<void> disposeController() => _controller.close();
+}
+
+/// Returns a fixed kind-38385 info event, so no live node is needed.
+class _FixedInstanceRepository extends OpenOrdersRepository {
+  _FixedInstanceRepository(NostrService nostrService, Settings settings, this._info)
+      : super(nostrService, settings);
+
+  final NostrEvent _info;
+
+  @override
+  Future<NostrEvent?> awaitMostroInstance({
+    Duration timeout = mostroInstanceWaitTimeout,
+  }) async =>
+      _info;
+}
+
+class _FixedSessionNotifier extends SessionNotifier {
+  _FixedSessionNotifier(Ref ref, SessionStorage storage, Settings settings)
+      : super(ref, storage, settings);
+
+  void seed(List<Session> sessions) => state = sessions;
+}
+
+/// Seeded settings so the service reads the node pubkey without storage IO.
+class _FixedSettingsNotifier extends SettingsNotifier {
+  _FixedSettingsNotifier(SharedPreferencesAsync prefs, Settings seed)
+      : super(prefs) {
+    state = seed;
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final nodeKeys = NostrKeyPairs(
+    private:
+        '0000000000000000000000000000000000000000000000000000000000000009',
+  );
+  final masterKeys = NostrKeyPairs(
+    private:
+        '0000000000000000000000000000000000000000000000000000000000000001',
+  );
+  final tradeKeys = NostrKeyPairs(
+    private:
+        '0000000000000000000000000000000000000000000000000000000000000002',
+  );
+
+  late KeyManager keyManager;
+  late SessionStorage sessionStorage;
+  late Settings settings;
+
+  setUp(() async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+
+    final derivator = KeyDerivator("m/44'/1237'/38383'/0");
+    keyManager = KeyManager(
+      KeyStorage(
+        secureStorage: const FlutterSecureStorage(),
+        sharedPrefs: SharedPreferencesAsync(),
+      ),
+      derivator,
+    );
+    keyManager.masterKeyPair = masterKeys;
+
+    final db = await newDatabaseFactoryMemory().openDatabase('telegram.db');
+    sessionStorage = SessionStorage(keyManager, db: db);
+
+    settings = Settings(
+      relays: const [],
+      fullPrivacyMode: false,
+      mostroPublicKey: nodeKeys.public,
+    );
+  });
+
+  ProviderContainer buildContainer({
+    required _FakeNodeNostrService node,
+    List<Session> sessions = const [],
+  }) {
+    return ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(SharedPreferencesAsync()),
+        settingsProvider.overrideWith(
+          (ref) => _FixedSettingsNotifier(SharedPreferencesAsync(), settings),
+        ),
+        keyManagerProvider.overrideWithValue(keyManager),
+        sessionNotifierProvider.overrideWith((ref) {
+          final notifier = _FixedSessionNotifier(ref, sessionStorage, settings);
+          notifier.seed(sessions);
+          return notifier;
+        }),
+        nostrServiceProvider.overrideWithValue(node),
+        orderRepositoryProvider.overrideWith(
+          (ref) => _FixedInstanceRepository(
+            ref.watch(nostrServiceProvider),
+            settings,
+            _infoEvent(nodeKeys),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Map<String, dynamic> statusBody({
+    String state = 'linked',
+    bool notifications = false,
+  }) =>
+      {
+        'satonero_telegram': 'v1',
+        'ok': true,
+        'op': 'status',
+        'status': {
+          'state': state,
+          'bot_username': 'satonerobot',
+          'bot_id': 42,
+          'linked': state == 'linked',
+          'notifications_enabled': notifications,
+        },
+      };
+
+  group('without a trade session (fresh install)', () {
+    test('status travels from the master key and is parsed', () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(notifications: true),
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final status = await container.read(telegramLinkServiceProvider).status();
+
+      // The DM is authored by the master key, so the node sees
+      // identity == sender and answers on that same key.
+      expect(node.seenAuthor, masterKeys.public);
+      expect(node.seenIdentity, masterKeys.public);
+      expect(node.seenHadIdentityProof, isFalse);
+      expect(node.seenMarker, 'v1');
+      expect(node.seenControl?['op'], 'status');
+      expect(node.requests.single.filters.single.p, [masterKeys.public]);
+
+      expect(status.state, 'linked');
+      expect(status.botUsername, 'satonerobot');
+      expect(status.linked, isTrue);
+      expect(status.notificationsEnabled, isTrue);
+    });
+
+    test('the control DM carries a UUID id the node will verify', () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await container.read(telegramLinkServiceProvider).status();
+
+      // `MessageKind::verify()` requires `SendDm` to carry an `id`, and
+      // satonero-core parses that `id` as a `Uuid`. Without it the node drops
+      // the control DM silently and the app can only time out.
+      expect(node.seenVerifyPassed, isTrue);
+      expect(
+        node.seenId,
+        matches(RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        )),
+      );
+    });
+
+    test('a node that never answers fails as a timeout', () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: null,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      // The request is published and would verify, but the node stays silent;
+      // the caller must get a typed timeout instead of hanging.
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.timeout,
+        )),
+        timeout: const Timeout(Duration(seconds: 30)),
+      );
+      expect(node.published, hasLength(1));
+      expect(node.seenVerifyPassed, isTrue);
+    });
+
+    test('connect sends op, token and reports the pairing link', () async {
+      const token = '123456:AAH-fake-token-for-tests';
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: {
+          'satonero_telegram': 'v1',
+          'ok': true,
+          'op': 'connect',
+          'status': {
+            'state': 'pending',
+            'bot_username': 'satonerobot',
+            'bot_id': 42,
+            'linked': false,
+            'start_link': 'https://t.me/satonerobot?start=nonce',
+            'notifications_enabled': true,
+          },
+        },
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final status =
+          await container.read(telegramLinkServiceProvider).connect(token);
+
+      expect(node.seenControl?['op'], 'connect');
+      expect(node.seenControl?['token'], token);
+      expect(node.seenAuthor, masterKeys.public);
+      expect(node.seenIdentity, masterKeys.public);
+      expect(status.state, 'pending');
+      expect(status.hasBot, isTrue);
+      expect(status.notificationsEnabled, isTrue);
+      expect(status.botLink.toString(),
+          'https://t.me/satonerobot?start=nonce');
+    });
+
+    test('notifications OFF then ON round-trips through the node', () async {
+      for (final enabled in [false, true]) {
+        final node = _FakeNodeNostrService(
+          nodeKeys: nodeKeys,
+          replyBody: {
+            'satonero_telegram': 'v1',
+            'ok': true,
+            'op': 'notifications',
+            'status': {
+              'state': 'linked',
+              'bot_username': 'satonerobot',
+              'bot_id': 42,
+              'linked': true,
+              'notifications_enabled': enabled,
+            },
+          },
+        );
+        final container = buildContainer(node: node);
+        addTearDown(container.dispose);
+        addTearDown(node.disposeController);
+
+        final status = await container
+            .read(telegramLinkServiceProvider)
+            .setNotifications(enabled);
+
+        expect(node.seenControl?['op'], 'notifications');
+        expect(node.seenControl?['enabled'], enabled);
+        expect(status.notificationsEnabled, enabled);
+      }
+    });
+
+    test('disconnect clears the link', () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: {
+          'satonero_telegram': 'v1',
+          'ok': true,
+          'op': 'disconnect',
+          'status': {
+            'state': 'none',
+            'bot_username': null,
+            'bot_id': null,
+            'linked': false,
+            'notifications_enabled': false,
+          },
+        },
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final status =
+          await container.read(telegramLinkServiceProvider).disconnect();
+
+      expect(node.seenControl?['op'], 'disconnect');
+      expect(status.state, 'none');
+      expect(status.hasBot, isFalse);
+      expect(status.linked, isFalse);
+    });
+
+    test('a daemon refusal becomes a typed, user-facing failure', () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: {
+          'satonero_telegram': 'v1',
+          'ok': false,
+          'op': 'connect',
+          'error': 'invalid token',
+        },
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await expectLater(
+        container.read(telegramLinkServiceProvider).connect('bad'),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.invalidToken,
+        )),
+      );
+    });
+
+    test('an unreachable node is reported as unreachable', () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: {
+          'satonero_telegram': 'v1',
+          'ok': false,
+          'op': 'connect',
+          'error': 'telegram unreachable',
+        },
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await expectLater(
+        container.read(telegramLinkServiceProvider).connect('t'),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.unreachable,
+        )),
+      );
+    });
+  });
+
+  group('with a trade session (existing behaviour)', () {
+    late Session session;
+
+    setUp(() {
+      session = Session(
+        masterKey: masterKeys,
+        tradeKey: tradeKeys,
+        keyIndex: 1,
+        fullPrivacy: false,
+        startTime: DateTime.now(),
+        orderId: 'order-1',
+      );
+    });
+
+    test('the DM is still authored by the trade key with the identity proof',
+        () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(node: node, sessions: [session]);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final status = await container.read(telegramLinkServiceProvider).status();
+
+      expect(node.seenAuthor, tradeKeys.public);
+      expect(node.seenIdentity, masterKeys.public);
+      expect(node.seenHadIdentityProof, isTrue);
+      expect(node.seenHadTradeSig, isTrue);
+      expect(node.requests.single.filters.single.p, [tradeKeys.public]);
+      // The UUID id is required here too — the session path must stay valid.
+      expect(node.seenVerifyPassed, isTrue);
+      expect(status.state, 'linked');
+    });
+
+    test('a full-privacy session keeps identity == sender', () async {
+      final private = Session(
+        masterKey: masterKeys,
+        tradeKey: tradeKeys,
+        keyIndex: 1,
+        fullPrivacy: true,
+        startTime: DateTime.now(),
+        orderId: 'order-2',
+      );
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(node: node, sessions: [private]);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await container.read(telegramLinkServiceProvider).status();
+
+      expect(node.seenAuthor, tradeKeys.public);
+      expect(node.seenIdentity, tradeKeys.public);
+      expect(node.seenHadIdentityProof, isFalse);
+      expect(node.requests.single.filters.single.p, [tradeKeys.public]);
+    });
+  });
+}
+
+/// The node's kind-38385 info event: `protocol_version: 2`, `pow: 0`, which is
+/// exactly what the production daemon at 71a12fc9 advertises.
+NostrEvent _infoEvent(NostrKeyPairs nodeKeys) {
+  return NostrEvent.fromPartialData(
+    kind: 38385,
+    content: '',
+    keyPairs: nodeKeys,
+    tags: [
+      ['d', nodeKeys.public],
+      ['mostro_version', '0.17.3'],
+      ['protocol_version', '2'],
+      ['pow', '0'],
+    ],
+    createdAt: DateTime.now(),
+  );
+}
