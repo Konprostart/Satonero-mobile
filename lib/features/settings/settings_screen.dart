@@ -536,6 +536,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   ),
                 ),
                 MostroSwitch(
+                  key: const Key('telegramNotificationsSwitch'),
                   value: _telegramSwitchValue,
                   onChanged:
                       _telegramStatus.hasBot && !_telegramBusy

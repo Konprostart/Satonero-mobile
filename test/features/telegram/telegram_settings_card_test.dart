@@ -9,6 +9,7 @@ import 'package:satonero_mobile/features/telegram/telegram_link_service.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/storage_providers.dart';
+import 'package:satonero_mobile/shared/widgets/mostro_switch.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -168,14 +169,15 @@ void main() {
       });
       await _scrollToTelegram(tester);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byKey(const Key('telegramNotificationsSwitch')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(service.toggles, [false]);
       expect(service.calls, contains('setNotifications:false'));
       // The switch follows the value the node answered with.
-      final sw = tester.widget<Switch>(find.byType(Switch));
+      final sw = tester.widget<MostroSwitch>(
+          find.byKey(const Key('telegramNotificationsSwitch')));
       expect(sw.value, isFalse);
       expect(tester.takeException(), isNull);
       await _dispose(tester);
@@ -245,7 +247,8 @@ void main() {
       await _pumpSettings(tester, fake: (ref) => _FakeTelegramLinkService(ref));
       await _scrollToTelegram(tester);
 
-      final sw = tester.widget<Switch>(find.byType(Switch));
+      final sw = tester.widget<MostroSwitch>(
+          find.byKey(const Key('telegramNotificationsSwitch')));
       expect(sw.onChanged, isNull);
       expect(find.text('Not connected'), findsOneWidget);
       expect(tester.takeException(), isNull);
