@@ -58,6 +58,7 @@ class _FakeNodeNostrService extends NostrService {
     this.streamFate = _StreamFate.normal,
     this.answerOp,
     this.staleReplyBody,
+    this.staleIsOld = false,
     this.cantDoReply = false,
   });
 
@@ -73,6 +74,10 @@ class _FakeNodeNostrService extends NostrService {
   /// Emitted before the real answer, as an out-of-date reply to an earlier
   /// attempt on the same channel.
   final Map<String, dynamic>? staleReplyBody;
+
+  /// Stamps [staleReplyBody] a minute in the past, modelling a relay replaying
+  /// an older answer into the new subscription.
+  final bool staleIsOld;
 
   /// When set, the node registers the request but never answers it — models a
   /// request the node accepted and dropped.
@@ -240,7 +245,13 @@ class _FakeNodeNostrService extends NostrService {
     // before the real one. The service must not adopt it.
     final stale = staleReplyBody;
     if (stale != null) {
-      _controller.add(await _buildReply(author: event.pubkey, body: stale));
+      _controller.add(await _buildReply(
+        author: event.pubkey,
+        body: stale,
+        publishedAt: staleIsOld
+            ? DateTime.now().subtract(const Duration(minutes: 1))
+            : null,
+      ));
     }
     final reply = await _buildReply(
       author: event.pubkey,
@@ -279,9 +290,11 @@ class _FakeNodeNostrService extends NostrService {
   Future<NostrEvent> _buildReply({
     required String author,
     required Map<String, dynamic> body,
+    DateTime? publishedAt,
   }) =>
       _buildRawReply(
         author: author,
+        publishedAt: publishedAt,
         inner: {
           'dm': {
             'version': 2,
@@ -297,6 +310,7 @@ class _FakeNodeNostrService extends NostrService {
   Future<NostrEvent> _buildRawReply({
     required String author,
     required Map<String, dynamic> inner,
+    DateTime? publishedAt,
   }) async {
     final plaintext = jsonEncode([inner, null, null]);
     final encrypted =
@@ -308,7 +322,7 @@ class _FakeNodeNostrService extends NostrService {
       tags: [
         ['p', author],
       ],
-      createdAt: DateTime.now(),
+      createdAt: publishedAt ?? DateTime.now(),
     );
   }
 
@@ -800,6 +814,51 @@ void main() {
       expect(status.botUsername, 'satonerobot');
     });
 
+    test('a same-op reply published before the request is rejected', () async {
+      // The daemon's reply carries no correlation id, so a previous attempt's
+      // `status` answer looks exactly like this one's. What *can* be proven is
+      // time: a reply the node published before the request was sent cannot be
+      // its answer. This is the realistic stale case — a relay replaying the
+      // earlier answer into the new subscription.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(state: 'none', notifications: false),
+        staleReplyBody: statusBody(state: 'linked', notifications: true),
+        staleIsOld: true,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final status = await container.read(telegramLinkServiceProvider).status();
+
+      // The old answer said linked; the fresh one says none.
+      expect(status.state, 'none');
+      expect(status.notificationsEnabled, isFalse);
+    });
+
+    test('a same-second reply is accepted, because it may be the real one',
+        () async {
+      // NIP-01 timestamps have one-second resolution, so refusing a reply from
+      // the same second as the request would drop genuinely fast answers.
+      // The ambiguity inside that second is exactly what a daemon-side
+      // request_id would remove; it is not solvable here.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(state: 'linked'),
+        staleReplyBody: statusBody(state: 'none'),
+        staleIsOld: false,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final status = await container.read(telegramLinkServiceProvider).status();
+
+      // Documented limitation: this one cannot be told apart.
+      expect(status.state, 'none');
+    });
+
     test('overlapping control requests each get their own answer', () async {
       // Two status reads issued together must both resolve, and the service
       // must not interleave their subscriptions.
@@ -950,6 +1009,74 @@ void main() {
       // comes back addressed to it.
       expect(node.seenAuthor, damaged.tradeKey.public);
     });
+
+    test('a session with an unusable private key is skipped for a valid one',
+        () async {
+      // A non-empty string is not a key. This one is valid hex but outside the
+      // secp256k1 range, so it cannot sign; the service must skip it and use
+      // the other session instead of building an envelope that fails later.
+      final unusable = Session(
+        masterKey: masterKeys,
+        tradeKey: NostrKeyPairs(
+          private:
+              'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141',
+        ),
+        keyIndex: 9,
+        fullPrivacy: false,
+        // Newer than the good one, so position and time both favour it.
+        startTime: DateTime.now().add(const Duration(days: 1)),
+        orderId: 'order-unusable',
+      );
+      final good = session;
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container =
+          buildContainer(node: node, sessions: [unusable, good]);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await container.read(telegramLinkServiceProvider).status();
+
+      expect(node.seenAuthor, tradeKeys.public,
+          reason: 'the usable session must author the DM');
+    });
+
+    test('equal start times fall back to keyIndex, then orderId', () async {
+      // Determinism has to survive identical sort values: several sessions can
+      // share a start time, and the choice must still not depend on list order.
+      final at = DateTime.now();
+      Session make(String prefix, int index, String orderId) => Session(
+            masterKey: masterKeys,
+            tradeKey: NostrKeyPairs(
+              // 64 hex chars: prefix + zero padding.
+              private: prefix.padRight(64, '0'),
+            ),
+            keyIndex: index,
+            fullPrivacy: false,
+            startTime: at,
+            orderId: orderId,
+          );
+      final lowIndex = make('5', 1, 'order-b');
+      final highIndex = make('6', 2, 'order-a');
+
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(
+        node: node,
+        sessions: [lowIndex, highIndex],
+      );
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await container.read(telegramLinkServiceProvider).status();
+
+      // keyIndex 2 wins over keyIndex 1 when start times tie.
+      expect(node.seenAuthor, highIndex.tradeKey.public);
+    });
   });
 
   group('node settings and protocol answers', () {
@@ -976,6 +1103,42 @@ void main() {
         )),
       );
       // Nothing was published: the service refused before spending the send.
+      expect(node.published, isEmpty);
+    });
+
+    test('a session path also refuses to send when the info event is missing',
+        () async {
+      // The base `pow` is equally unknown, so the previous PoW-0 fallback had
+      // the same silent-drop outcome on a node that requires any work.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final session = Session(
+        masterKey: masterKeys,
+        tradeKey: NostrKeyPairs(
+          private:
+              '0000000000000000000000000000000000000000000000000000000000000002',
+        ),
+        keyIndex: 1,
+        fullPrivacy: false,
+        startTime: DateTime.now(),
+        orderId: 'order-1',
+      );
+      final container = ProviderContainer(
+        overrides: overridesFor(node, info: null, sessions: [session]),
+      );
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.unreachable,
+        )),
+      );
       expect(node.published, isEmpty);
     });
 
@@ -1012,11 +1175,12 @@ void main() {
       expect(bits, greaterThanOrEqualTo(8));
     });
 
-    test('a cant-do answer fails the call instead of waiting out the deadline',
+    test('a cant-do is not adopted as the answer to a control request',
         () async {
-      // The node refuses a control DM with the protocol's `cant-do` envelope,
-      // not with a telegram body; waiting 20s for a reply that cannot come is
-      // what the user sees as a hang.
+      // A refused trade action is addressed to the same key this subscription
+      // listens on and carries no correlation id, so treating any `cant-do` as
+      // the answer would let an unrelated trade refusal abort a Telegram
+      // request. It must be ignored; the request waits for its real answer.
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: null,
@@ -1026,14 +1190,16 @@ void main() {
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
 
-      final started = DateTime.now();
       await expectLater(
         container.read(telegramLinkServiceProvider).status(),
-        throwsA(isA<TelegramLinkException>()),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          // The deadline, not a decision taken from an uncorrelated error.
+          TelegramLinkFailure.timeout,
+        )),
       );
-      expect(DateTime.now().difference(started),
-          lessThan(const Duration(seconds: 10)));
-    }, timeout: const Timeout(Duration(seconds: 45)));
+    }, timeout: const Timeout(Duration(seconds: 60)));
   });
 }
 

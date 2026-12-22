@@ -128,6 +128,24 @@ class TelegramLinkStatus {
 /// and never appears on a relay in the clear. The node authenticates the
 /// sender from the signed payload itself, so nothing here may claim an
 /// identity.
+///
+/// ## Correlating a reply with its request
+///
+/// The node answers a control DM with `{satonero_telegram, ok, op, error,
+/// status}` — there is no `request_id`. Two consequences, and neither can be
+/// fully solved on the client:
+///
+/// - A **different-op** reply can never settle a request, so replies are
+///   matched on `op`.
+/// - A **same-op** reply cannot be told apart from the answer to an earlier
+///   attempt. Calls are serialised and a reply published before the request
+///   was sent is rejected, which covers the realistic case (a relay replaying
+///   the previous `status` answer into the new subscription). A reply
+///   published within the same second as the request stays ambiguous.
+///
+/// Closing that last gap needs the daemon to echo the client's `request_id`
+/// in `Response`; until it does, the client must not pretend the correlation
+/// is airtight.
 class TelegramLinkService {
   TelegramLinkService(this._ref);
 
@@ -159,6 +177,27 @@ class TelegramLinkService {
   }
 
   Future<TelegramLinkStatus> _callNow(
+    String op, {
+    String? token,
+    bool? enabled,
+  }) async {
+    try {
+      return await _runControl(op, token: token, enabled: enabled);
+    } on TelegramLinkException {
+      rethrow;
+    } catch (e) {
+      // Preparation (session selection, the node's info event, PoW, the NIP-44
+      // wrap) and delivery can throw anything from a platform exception to a
+      // crypto error. The screen must still get a message, never a raw error.
+      logger.w('telegram: "$op" failed before a reply: $e');
+      throw TelegramLinkException(
+        'Could not reach the node',
+        kind: TelegramLinkFailure.unreachable,
+      );
+    }
+  }
+
+  Future<TelegramLinkStatus> _runControl(
     String op, {
     String? token,
     bool? enabled,
@@ -251,23 +290,20 @@ class TelegramLinkService {
     // failure; waiting for the info event (which `awaitMostroInstance` already
     // blocks on) and failing clearly is the honest answer.
     if (mostroInstance == null) {
-      // The session path has always fallen back to the base PoW here (a known
-      // trade key only needs `pow`, not the first-contact gate), so it keeps
-      // doing that. First contact cannot: an unknown PoW is exactly the case
-      // that would be silently rejected.
-      if (!hasSession) {
-        throw const TelegramLinkException(
-          'The node has not advertised its settings yet',
-          kind: TelegramLinkFailure.unreachable,
-        );
-      }
-      logger.w(
-        'telegram: node info unavailable, sending from a trade key with PoW 0',
+      // Both paths need the advertised difficulty: a known trade key needs the
+      // node's base `pow`, first contact needs `pow_first_contact`, and the
+      // value cannot be guessed. Sending at PoW 0 is only correct for a node
+      // that happens to require none — for any other node the event is
+      // silently dropped by `check_pow` and the user reads it as a Telegram
+      // failure. Refusing says what actually happened.
+      throw const TelegramLinkException(
+        'The node has not advertised its settings yet',
+        kind: TelegramLinkFailure.unreachable,
       );
     }
     final difficulty = hasSession
-        ? (mostroInstance?.pow ?? 0)
-        : mostroInstance!.effectiveFirstContactPow;
+        ? mostroInstance.pow
+        : mostroInstance.effectiveFirstContactPow;
 
     final event = await message.wrapForTransport(
       protocolVersion: mostroInstance?.protocolVersion,
@@ -283,7 +319,17 @@ class TelegramLinkService {
     // Subscribe BEFORE publishing, and to the same transport the node will
     // answer on: sending first would race the reply we are about to wait for.
     final reply = Completer<Map<String, dynamic>>();
+
+    // If `publishEvent` throws after the listener already completed the
+    // completer, nothing would ever await `reply.future` and Dart would report
+    // an unhandled async error. Claiming it up front keeps that impossible;
+    // the real await below still receives the value or the error.
+    unawaited(reply.future.then<void>((_) {}, onError: (Object _) {}));
     StreamSubscription<NostrEvent>? sub;
+
+    // The moment the request is sent. The node stamps its answer itself, and a
+    // reply published before we asked cannot be an answer to this request.
+    final requestedAt = DateTime.now();
 
     // Everything from here on is guarded: a node that is not connected, a
     // relay that drops the subscription and a reply that will not decrypt must
@@ -312,22 +358,14 @@ class TelegramLinkService {
             if (decoded is! List || decoded.isEmpty) return;
             var inner = decoded[0];
             if (inner is! Map<String, dynamic>) return;
-            // The node answers a refused control DM with the protocol's
-            // `cant-do` envelope (it goes through the same `manage_errors`
-            // path as any other action), not with a `satonero_telegram` body.
-            // Without this the caller waits out the whole deadline for a
-            // reply that will never come.
-            if (inner.containsKey('cant-do') &&
-                inner['cant-do'] is Map<String, dynamic> &&
-                !reply.isCompleted) {
-              reply.complete({
-                _marker: _version,
-                'ok': false,
-                'op': op,
-                'error': 'rejected by the node',
-              });
-              return;
-            }
+            // A `cant-do` is *not* a reliable answer to a control request: the
+            // envelope carries no correlation id, and a refused trade action
+            // for the same key (a `send-dm` that failed verification, a
+            // rejected order step) is addressed to the same key this
+            // subscription listens on. Adopting it would let an unrelated
+            // trade refusal abort a Telegram request. Nothing is inferred
+            // from it here; the request simply keeps waiting for its real
+            // answer or the deadline.
             // The wire envelope wraps the body in the channel discriminator
             // (`dm`, `order`, `cant-do`, …). The node answers a control DM
             // with `Message::new_dm`, so `dm` is what its reply carries.
@@ -345,9 +383,18 @@ class TelegramLinkService {
                 // requests can overlap (a status refresh while the user
                 // presses Connect), and both subscriptions hear both replies;
                 // without the op check a `connect` could adopt a `status`
-                // payload — or a stale answer to an earlier attempt could
-                // settle a later one.
+                // payload.
                 body['op'] == op &&
+                // KNOWN LIMIT: the node's reply carries no correlation id, so
+                // a *same-op* answer to an earlier attempt is byte-identical
+                // to the answer to this one. What we can prove is time: a
+                // reply the node published before we asked is not ours. A
+                // relay replay of the previous `status` answer is therefore
+                // rejected here. A reply published within the same second as
+                // the request remains ambiguous; only a `request_id` echoed
+                // by the daemon can settle that (see the note on
+                // `TelegramLinkService`).
+                !_isBefore(raw, requestedAt) &&
                 !reply.isCompleted) {
               reply.complete(body);
             }
@@ -380,8 +427,7 @@ class TelegramLinkService {
       );
 
       await nostrService.publishEvent(event);
-      final body = await reply.future.timeout(const Duration(seconds: 20));
-      logger.i('telegram: "$op" acknowledged by the node');
+      final body = await reply.future.timeout(const Duration(seconds: 20));      logger.i('telegram: "$op" acknowledged by the node');
       if (body['ok'] != true) {
         final reason = (body['error'] as String?) ?? 'rejected';
         throw TelegramLinkException(
@@ -413,6 +459,21 @@ class TelegramLinkService {
     }
   }
 
+  /// True when [event] was published strictly before [moment].
+  ///
+  /// NIP-01 `created_at` has one-second resolution, so a reply from the same
+  /// second as the request is *not* considered stale — otherwise a fast node
+  /// answering within the same second would be ignored.
+  static bool _isBefore(NostrEvent event, DateTime moment) {
+    final createdAt = event.createdAt;
+    if (createdAt == null) return false;
+    return createdAt.isBefore(
+      DateTime.fromMillisecondsSinceEpoch(
+        (moment.millisecondsSinceEpoch ~/ 1000) * 1000,
+      ),
+    );
+  }
+
   /// The session a control message is sent from, chosen deterministically.
   ///
   /// `sessionNotifier` builds its list from map insertion order, so taking
@@ -427,7 +488,12 @@ class TelegramLinkService {
   static Session? _pickControlSession(List<Session> sessions) {
     final usable = <Session>[
       for (final s in sessions)
-        if (s.tradeKey.private.isNotEmpty) s,
+        // A non-empty string is not a key: it must be a canonical secp256k1
+        // scalar, or the envelope cannot be signed and the failure surfaces
+        // as a timeout rather than as "this session is unusable".
+        if (s.tradeKey.private.isNotEmpty &&
+            NostrUtils.isCanonicalPrivateKey(s.tradeKey.private))
+          s,
     ]..sort((a, b) {
         final byStart = b.startTime.compareTo(a.startTime);
         if (byStart != 0) return byStart;
