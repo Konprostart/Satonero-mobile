@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dart_nostr/dart_nostr.dart';
 import 'package:dart_nostr/nostr/model/request/filter.dart';
 import 'package:dart_nostr/nostr/model/request/request.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -228,48 +229,79 @@ class TelegramLinkService {
     // Subscribe BEFORE publishing, and to the same transport the node will
     // answer on: sending first would race the reply we are about to wait for.
     final reply = Completer<Map<String, dynamic>>();
-    final sub = nostrService
-        .subscribeToEvents(NostrRequest(filters: [
-          NostrFilter(
-            kinds: [14],
-            authors: [settings.mostroPublicKey],
-            p: [replyPubkey],
-            limit: 0,
-          ),
-        ]))
-        .listen((raw) async {
-      try {
-        final content = await NostrUtils.decryptNIP44DirectEvent(
-          raw,
-          senderKey.private,
-          expectedAuthor: settings.mostroPublicKey,
-        );
-        if (content.isEmpty) return;
-        final decoded = jsonDecode(content);
-        if (decoded is! List || decoded.isEmpty) return;
-        var inner = decoded[0];
-        if (inner is! Map<String, dynamic>) return;
-        // The wire envelope wraps the body in the channel discriminator
-        // (`dm`, `order`, `cant-do`, …). Unwrap anything single-keyed so both
-        // the daemon's `Message::new_dm` output and a bare body parse.
-        if (inner.containsKey('dm') && inner['dm'] is Map<String, dynamic>) {
-          inner = inner['dm'] as Map<String, dynamic>;
-        }
-        final parsed = MostroMessage<TextMessage>.fromJson(inner);
-        final text = parsed.payload?.message;
-        if (text == null) return;
-        final body = jsonDecode(text);
-        if (body is Map<String, dynamic> &&
-            body['satonero_telegram'] == _version &&
-            !reply.isCompleted) {
-          reply.complete(body);
-        }
-      } catch (e) {
-        logger.w('telegram: ignoring an undecryptable reply: $e');
-      }
-    });
+    StreamSubscription<NostrEvent>? sub;
 
+    // Everything from here on is guarded: a node that is not connected, a
+    // relay that drops the subscription and a reply that will not decrypt must
+    // all surface as a typed failure instead of an unhandled exception or a
+    // caller left waiting for the full deadline.
     try {
+      sub = nostrService
+          .subscribeToEvents(NostrRequest(filters: [
+            NostrFilter(
+              kinds: [14],
+              authors: [settings.mostroPublicKey],
+              p: [replyPubkey],
+              limit: 0,
+            ),
+          ]))
+          .listen(
+        (raw) async {
+          try {
+            final content = await NostrUtils.decryptNIP44DirectEvent(
+              raw,
+              senderKey.private,
+              expectedAuthor: settings.mostroPublicKey,
+            );
+            if (content.isEmpty) return;
+            final decoded = jsonDecode(content);
+            if (decoded is! List || decoded.isEmpty) return;
+            var inner = decoded[0];
+            if (inner is! Map<String, dynamic>) return;
+            // The wire envelope wraps the body in the channel discriminator
+            // (`dm`, `order`, `cant-do`, …). The node answers a control DM
+            // with `Message::new_dm`, so `dm` is what its reply carries.
+            if (inner.containsKey('dm') &&
+                inner['dm'] is Map<String, dynamic>) {
+              inner = inner['dm'] as Map<String, dynamic>;
+            }
+            final parsed = MostroMessage<TextMessage>.fromJson(inner);
+            final text = parsed.payload?.message;
+            if (text == null) return;
+            final body = jsonDecode(text);
+            if (body is Map<String, dynamic> &&
+                body['satonero_telegram'] == _version &&
+                !reply.isCompleted) {
+              reply.complete(body);
+            }
+          } catch (e) {
+            logger.w('telegram: ignoring an undecryptable reply: $e');
+          }
+        },
+        // A relay error or a closed subscription means no reply can arrive;
+        // fail at once instead of waiting out the deadline.
+        onError: (Object e) {
+          if (!reply.isCompleted) {
+            reply.completeError(
+              const TelegramLinkException(
+                'The connection to the node failed',
+                kind: TelegramLinkFailure.unreachable,
+              ),
+            );
+          }
+        },
+        onDone: () {
+          if (!reply.isCompleted) {
+            reply.completeError(
+              const TelegramLinkException(
+                'The node closed the connection before answering',
+                kind: TelegramLinkFailure.unreachable,
+              ),
+            );
+          }
+        },
+      );
+
       await nostrService.publishEvent(event);
       final body = await reply.future.timeout(const Duration(seconds: 20));
       logger.i('telegram: "$op" acknowledged by the node');
@@ -289,8 +321,18 @@ class TelegramLinkService {
         'The node did not answer',
         kind: TelegramLinkFailure.timeout,
       );
+    } on TelegramLinkException {
+      rethrow;
+    } catch (e) {
+      // An unpublished request or a node this build cannot talk to: give the
+      // screen a message it can act on instead of a raw platform exception.
+      logger.w('telegram: "$op" could not be sent: $e');
+      throw TelegramLinkException(
+        'Could not reach the node',
+        kind: TelegramLinkFailure.unreachable,
+      );
     } finally {
-      await sub.cancel();
+      await sub?.cancel();
     }
   }
 

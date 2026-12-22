@@ -31,18 +31,41 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+/// How the fake's subscription ends, so the service's error paths are
+/// exercised the way a real relay drop would exercise them.
+enum _StreamFate {
+  normal,
+
+  /// The relay errors out while the request is in flight.
+  error,
+
+  /// The relay closes the subscription without an error.
+  done,
+
+  /// The node is not connected at all: subscribing throws.
+  notConnected,
+}
+
 /// Stands in for the node, speaking exactly what the production daemon speaks:
 /// it decrypts the published kind-14 the way `mostro-core`'s `unwrap_incoming`
 /// does — the sender is the event author, the identity comes from the tuple's
 /// proof, and an absent proof means identity == sender — then answers on the
 /// author key with a `dm` envelope inside the same v2 tuple.
 class _FakeNodeNostrService extends NostrService {
-  _FakeNodeNostrService({required this.nodeKeys, required this.replyBody});
+  _FakeNodeNostrService({
+    required this.nodeKeys,
+    required this.replyBody,
+    this.streamFate = _StreamFate.normal,
+  });
 
   final NostrKeyPairs nodeKeys;
 
   /// The JSON body the node answers with, or null to stay silent.
   final Map<String, dynamic>? replyBody;
+
+  /// When set, the subscription fails or closes instead of answering —
+  /// modelling a dropped relay connection.
+  final _StreamFate streamFate;
 
   final List<NostrEvent> published = [];
   final List<NostrRequest> requests = [];
@@ -104,6 +127,9 @@ class _FakeNodeNostrService extends NostrService {
     NostrRequest request, {
     void Function(String)? onEose,
   }) {
+    if (streamFate == _StreamFate.notConnected) {
+      throw Exception('Nostr is not initialized. Call init() first.');
+    }
     requests.add(request);
     // The open-orders repository subscribes too; it must not be fed control
     // replies, which carry no order tags (its parser would throw). Only the
@@ -163,7 +189,19 @@ class _FakeNodeNostrService extends NostrService {
     }
 
     final body = replyBody;
-    if (body == null) return;
+    if (body == null) {
+      // A dead subscription must still surface as an error, not silence.
+      switch (streamFate) {
+        case _StreamFate.error:
+          _controller.addError(Exception('relay closed the socket'));
+        case _StreamFate.done:
+          unawaited(_controller.close());
+        case _StreamFate.normal:
+        case _StreamFate.notConnected:
+          break;
+      }
+      return;
+    }
     final reply = await _buildReply(author: event.pubkey, body: body);
     // Record the readback BEFORE handing the reply over, so a failure to
     // deliver still leaves evidence of whether the fixture itself is sound.
@@ -571,6 +609,72 @@ void main() {
 
       await expectLater(
         container.read(telegramLinkServiceProvider).connect('t'),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.unreachable,
+        )),
+      );
+    });
+
+    test('a relay error fails at once instead of waiting out the deadline',
+        () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: null,
+        streamFate: _StreamFate.error,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final started = DateTime.now();
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.unreachable,
+        )),
+      );
+      // The whole point: no 20s wait when the transport is already gone.
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 10)));
+    });
+
+    test('a subscription that closes early fails without hanging', () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: null,
+        streamFate: _StreamFate.done,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.unreachable,
+        )),
+      );
+    });
+
+    test('a node that is not connected reports reachability, not a crash',
+        () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: null,
+        streamFate: _StreamFate.notConnected,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      // The service must translate the platform exception into its own type.
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
         throwsA(isA<TelegramLinkException>().having(
           (e) => e.kind,
           'kind',
