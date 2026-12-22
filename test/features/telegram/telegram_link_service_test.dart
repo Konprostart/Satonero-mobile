@@ -81,6 +81,21 @@ class _FakeNodeNostrService extends NostrService {
     r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
   );
 
+  /// The `p` tag of the Telegram control subscription — the key the service
+  /// expects the node to answer on.
+  List<String>? get controlSubscriptionP {
+    for (final request in requests) {
+      for (final filter in request.filters) {
+        final kinds = filter.kinds;
+        final p = filter.p;
+        if (kinds != null && kinds.contains(14) && p != null && p.isNotEmpty) {
+          return p;
+        }
+      }
+    }
+    return null;
+  }
+
   @override
   bool get isInitialized => true;
 
@@ -90,7 +105,13 @@ class _FakeNodeNostrService extends NostrService {
     void Function(String)? onEose,
   }) {
     requests.add(request);
-    return _controller.stream;
+    // The open-orders repository subscribes too; it must not be fed control
+    // replies, which carry no order tags (its parser would throw). Only the
+    // Telegram control subscription gets the stream.
+    final wantsControl =
+        request.filters.any((f) => f.kinds?.contains(14) ?? false) &&
+            request.filters.any((f) => f.p != null && f.p!.isNotEmpty);
+    return wantsControl ? _controller.stream : const Stream.empty();
   }
 
   @override
@@ -360,7 +381,7 @@ void main() {
       expect(node.seenHadIdentityProof, isFalse);
       expect(node.seenMarker, 'v1');
       expect(node.seenControl?['op'], 'status');
-      expect(node.requests.single.filters.single.p, [masterKeys.public]);
+      expect(node.controlSubscriptionP, [masterKeys.public]);
 
       expect(status!.state, 'linked');
       expect(status.botUsername, 'satonerobot');
@@ -589,7 +610,7 @@ void main() {
       expect(node.seenIdentity, masterKeys.public);
       expect(node.seenHadIdentityProof, isTrue);
       expect(node.seenHadTradeSig, isTrue);
-      expect(node.requests.single.filters.single.p, [tradeKeys.public]);
+      expect(node.controlSubscriptionP, [tradeKeys.public]);
       // The UUID id is required here too — the session path must stay valid.
       expect(node.seenVerifyPassed, isTrue);
       expect(status.state, 'linked');
@@ -617,7 +638,7 @@ void main() {
       expect(node.seenAuthor, tradeKeys.public);
       expect(node.seenIdentity, tradeKeys.public);
       expect(node.seenHadIdentityProof, isFalse);
-      expect(node.requests.single.filters.single.p, [tradeKeys.public]);
+      expect(node.controlSubscriptionP, [tradeKeys.public]);
     });
   });
 }
