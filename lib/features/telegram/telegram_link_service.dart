@@ -195,6 +195,21 @@ class TelegramLinkService {
     // still resolves to the same master pubkey the link row is keyed on, and
     // the node answers on `event.sender` — that master pubkey. No private key
     // leaves the device either way.
+    //
+    // KNOWN LIMITATION (review finding F2): in FullPrivacy mode a session
+    // carries no master key, so the trade key becomes both sender and
+    // identity. Trade keys are per-order, and the node keys its
+    // `telegram_link` row on that identity, so each trade would own a
+    // *different* Telegram link: a bot connected during order A is invisible
+    // to order B, and the user appears to have lost the link.
+    //
+    // Fixing that needs a decision the client cannot take alone: either the
+    // protocol gains a stable per-user identity usable in FullPrivacy (the
+    // node's column is literally `master_pubkey`), or the node is given an
+    // explicit "account identity" for the link row. Introducing the master
+    // key here unilaterally would break FullPrivacy's separation, so the
+    // session shape is left exactly as it was and the limitation is recorded
+    // rather than silently "fixed".
     final senderKey = activeSession == null ? master : activeSession.tradeKey;
     final identitySigner = activeSession != null && !activeSession.fullPrivacy
         ? activeSession.masterKey
