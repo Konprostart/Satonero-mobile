@@ -163,6 +163,14 @@ class TelegramLinkService {
   /// second line of defence against a late reply from an earlier attempt.
   Future<void> _queue = Future<void>.value();
 
+  /// A value only this request holds, so a refusal's echoed id cannot be
+  /// confused with an earlier attempt's. Starts from the clock and is
+  /// incremented per request, which keeps it unique within the process and
+  /// non-zero (the daemon treats a zero index as "identity key" elsewhere).
+  int _requestIdSeed = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+  int _nextRequestId() => ++_requestIdSeed;
+
   /// Sends `{"satonero_telegram":"v1","op":...}` to the node and waits for
   /// the reply, which is itself a `TextMessage` DM.
   Future<TelegramLinkStatus> _call(
@@ -270,9 +278,18 @@ class TelegramLinkService {
     // `id` (a UUID) — without one the node drops the control DM silently and
     // the caller can only time out. The id is a correlation handle, not an
     // order reference, so a fresh one per control message is correct.
+    // A refusal comes back as a protocol `cant-do`, and that path *does* echo
+    // this value (the daemon's `manage_errors` sends the incoming message's
+    // `request_id`). A successful reply does not — its body has no
+    // correlation id — so this correlates the negative answer only, which is
+    // exactly what is needed to stop a refused control request waiting out the
+    // whole deadline.
+    final requestId = _nextRequestId();
+
     final message = MostroMessage<TextMessage>(
       action: Action.sendDm,
       id: const Uuid().v4(),
+      requestId: requestId,
       payload: TextMessage(message: jsonEncode(body)),
     );
 
@@ -358,14 +375,27 @@ class TelegramLinkService {
             if (decoded is! List || decoded.isEmpty) return;
             var inner = decoded[0];
             if (inner is! Map<String, dynamic>) return;
-            // A `cant-do` is *not* a reliable answer to a control request: the
-            // envelope carries no correlation id, and a refused trade action
-            // for the same key (a `send-dm` that failed verification, a
-            // rejected order step) is addressed to the same key this
-            // subscription listens on. Adopting it would let an unrelated
-            // trade refusal abort a Telegram request. Nothing is inferred
-            // from it here; the request simply keeps waiting for its real
-            // answer or the deadline.
+            // A `cant-do` echoing *this* request's id is the node's refusal of
+            // this control message: fail at once instead of waiting out the
+            // deadline. A `cant-do` with any other id (or none) belongs to a
+            // different request — a trade refusal is addressed to the same key
+            // this subscription listens on, and adopting it would let an
+            // unrelated refusal abort a Telegram request.
+            if (inner.containsKey('cant-do') &&
+                inner['cant-do'] is Map<String, dynamic> &&
+                !reply.isCompleted) {
+              final refusal = inner['cant-do'] as Map<String, dynamic>;
+              final echo = refusal['request_id'];
+              if (echo is num && echo.toInt() == requestId) {
+                reply.complete({
+                  _marker: _version,
+                  'ok': false,
+                  'op': op,
+                  'error': 'the node rejected the request',
+                });
+              }
+              return;
+            }
             // The wire envelope wraps the body in the channel discriminator
             // (`dm`, `order`, `cant-do`, …). The node answers a control DM
             // with `Message::new_dm`, so `dm` is what its reply carries.
@@ -427,7 +457,8 @@ class TelegramLinkService {
       );
 
       await nostrService.publishEvent(event);
-      final body = await reply.future.timeout(const Duration(seconds: 20));      logger.i('telegram: "$op" acknowledged by the node');
+      final body = await reply.future.timeout(const Duration(seconds: 20));
+      logger.i('telegram: "$op" acknowledged by the node');
       if (body['ok'] != true) {
         final reason = (body['error'] as String?) ?? 'rejected';
         throw TelegramLinkException(

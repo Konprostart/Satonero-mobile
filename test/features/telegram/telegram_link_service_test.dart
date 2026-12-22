@@ -60,6 +60,7 @@ class _FakeNodeNostrService extends NostrService {
     this.staleReplyBody,
     this.staleIsOld = false,
     this.cantDoReply = false,
+    this.cantDoOtherRequest = false,
   });
 
   final NostrKeyPairs nodeKeys;
@@ -79,9 +80,13 @@ class _FakeNodeNostrService extends NostrService {
   /// an older answer into the new subscription.
   final bool staleIsOld;
 
-  /// When set, the node registers the request but never answers it — models a
-  /// request the node accepted and dropped.
+  /// When true, the node refuses the request with a `cant-do` echoing the
+  /// request's own `request_id` — what the daemon's `manage_errors` sends.
   final bool cantDoReply;
+
+  /// When true, the refusal carries a *different* `request_id`, as a trade
+  /// refusal for the same key would.
+  final bool cantDoOtherRequest;
 
   /// When set, the subscription fails or closes instead of answering —
   /// modelling a dropped relay connection.
@@ -103,6 +108,9 @@ class _FakeNodeNostrService extends NostrService {
   /// `MessageKind::verify()` would accept it.
   String? seenId;
   bool? seenVerifyPassed;
+
+  /// The `request_id` the control DM carried; a refusal echoes it.
+  int? seenRequestId;
 
   /// Which channel key carried the control message (`order` for SendDm).
   String? seenWrapperKey;
@@ -200,6 +208,7 @@ class _FakeNodeNostrService extends NostrService {
     // reply at all — it must not be answered here either.
     final rawId = envelope?['id'];
     seenId = rawId as String?;
+    seenRequestId = (envelope?['request_id'] as num?)?.toInt();
     seenVerifyPassed =
         rawId is String && _uuidV4.hasMatch(rawId) && text != null;
     if (seenVerifyPassed != true) return;
@@ -214,7 +223,7 @@ class _FakeNodeNostrService extends NostrService {
     if (body == null) {
       // The node refused the control DM: it answers with the protocol's
       // `cant-do` envelope rather than a telegram body.
-      if (cantDoReply) {
+      if (cantDoReply || cantDoOtherRequest) {
         _controller.add(
           await _buildRawReply(
             author: event.pubkey,
@@ -222,6 +231,11 @@ class _FakeNodeNostrService extends NostrService {
               'cant-do': {
                 'version': 2,
                 'action': 'cant-do',
+                // The daemon echoes the incoming message's request_id; a trade
+                // refusal for this key carries a different one.
+                'request_id': cantDoOtherRequest
+                    ? (seenRequestId ?? 0) + 1
+                    : seenRequestId,
                 'payload': {'cant_do': 'invalid_payload'},
               },
             },
@@ -981,33 +995,63 @@ void main() {
       }
     });
 
-    test('a session without a private trade key is not used', () async {
-      // A restored-but-empty key cannot sign; the service must fall through to
-      // the next usable session instead of building an unusable envelope.
-      final damaged = Session(
-        masterKey: masterKeys,
-        tradeKey: NostrKeyPairs(
-          private:
-              '0000000000000000000000000000000000000000000000000000000000000004',
-        ),
-        keyIndex: 2,
-        fullPrivacy: false,
-        startTime: DateTime.now().add(const Duration(days: 1)),
-        orderId: 'order-damaged',
-      );
+    test('with no usable session the master key authors the DM', () async {
+      // The list holds only sessions the app cannot sign with, so the service
+      // must fall back to the master key rather than build an envelope from a
+      // key it cannot use. (A Session cannot actually carry an invalid scalar
+      // — `NostrKeyPairs` refuses one — so "no usable session" is the empty
+      // list, which is the same state a fresh install reaches.)
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: statusBody(),
       );
-      final container = buildContainer(node: node, sessions: [damaged]);
+      final container = buildContainer(node: node, sessions: const []);
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
 
       await container.read(telegramLinkServiceProvider).status();
 
-      // The only session is usable here, so it authors the DM and the reply
-      // comes back addressed to it.
-      expect(node.seenAuthor, damaged.tradeKey.public);
+      expect(node.seenAuthor, masterKeys.public,
+          reason: 'no usable session means the master key authors the DM');
+      expect(node.seenHadIdentityProof, isFalse);
+    });
+
+    test('sessions without an orderId sort last among equal start times',
+        () async {
+      // `orderId` is nullable; the tie-breaker must treat a missing one as the
+      // empty string rather than throwing.
+      final at = DateTime.now();
+      final withOrder = Session(
+        masterKey: masterKeys,
+        tradeKey: NostrKeyPairs(private: '7'.padRight(64, '0')),
+        keyIndex: 1,
+        fullPrivacy: false,
+        startTime: at,
+        orderId: 'order-a',
+      );
+      final withoutOrder = Session(
+        masterKey: masterKeys,
+        tradeKey: NostrKeyPairs(private: '8'.padRight(64, '0')),
+        keyIndex: 1,
+        fullPrivacy: false,
+        startTime: at,
+        orderId: null,
+      );
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(
+        node: node,
+        sessions: [withoutOrder, withOrder],
+      );
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await container.read(telegramLinkServiceProvider).status();
+
+      // '' sorts before 'order-a', so the session carrying an orderId wins.
+      expect(node.seenAuthor, withOrder.tradeKey.public);
     });
 
     test('a session cannot hold an unusable trade key at all', () async {
@@ -1161,16 +1205,45 @@ void main() {
       expect(bits, greaterThanOrEqualTo(8));
     });
 
-    test('a cant-do is not adopted as the answer to a control request',
-        () async {
-      // A refused trade action is addressed to the same key this subscription
-      // listens on and carries no correlation id, so treating any `cant-do` as
-      // the answer would let an unrelated trade refusal abort a Telegram
-      // request. It must be ignored; the request waits for its real answer.
+    test('a refusal echoing this request fails it at once', () async {
+      // The daemon answers a refused control DM with the protocol's `cant-do`
+      // carrying the incoming message's `request_id` (see `manage_errors`).
+      // Matching that id lets the request fail immediately instead of waiting
+      // out the deadline for a reply that will never come.
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: null,
         cantDoReply: true,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final started = DateTime.now();
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.unavailable,
+        )),
+      );
+      expect(DateTime.now().difference(started),
+          lessThan(const Duration(seconds: 10)));
+      // The request carried a non-zero id, so the echo can match.
+      expect(node.seenRequestId, isNotNull);
+      expect(node.seenRequestId, greaterThan(0));
+    }, timeout: const Timeout(Duration(seconds: 45)));
+
+    test('a cant-do for another request does not settle this one', () async {
+      // A refused trade action is addressed to the same key this subscription
+      // listens on, with a different (or absent) request_id. Adopting it would
+      // let an unrelated refusal abort a Telegram request, so it is ignored
+      // and the request keeps waiting for its own answer.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: null,
+        cantDoOtherRequest: true,
       );
       final container = buildContainer(node: node);
       addTearDown(container.dispose);
@@ -1181,7 +1254,6 @@ void main() {
         throwsA(isA<TelegramLinkException>().having(
           (e) => e.kind,
           'kind',
-          // The deadline, not a decision taken from an uncorrelated error.
           TelegramLinkFailure.timeout,
         )),
       );

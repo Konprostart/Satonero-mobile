@@ -97,6 +97,59 @@ void main() {
       expect(NostrUtils.isDmPayload(body), isTrue);
     });
 
+    test('a control body under a different action is not a control message',
+        () {
+      // An order (or dispute) carrying the control body must not be
+      // reclassified: only `send-dm` is the control channel.
+      final body = {
+        'order': {
+          'version': 2,
+          'action': 'add-invoice',
+          'payload': {
+            'text_message': jsonEncode({
+              'satonero_telegram': 'v1',
+              'op': 'status',
+            }),
+          },
+        },
+      };
+
+      expect(NostrUtils.isTelegramControl(body), isFalse);
+    });
+
+    test('a missing action is not a control message', () {
+      final body = {
+        'dm': {
+          'version': 2,
+          'payload': {
+            'text_message': jsonEncode({
+              'satonero_telegram': 'v1',
+              'op': 'status',
+            }),
+          },
+        },
+      };
+
+      expect(NostrUtils.isTelegramControl(body), isFalse);
+    });
+
+    test('a dispute action carrying the control body is not reclassified', () {
+      final body = {
+        'dispute': {
+          'version': 2,
+          'action': 'admin-dispute',
+          'payload': {
+            'text_message': jsonEncode({
+              'satonero_telegram': 'v1',
+              'op': 'connect',
+            }),
+          },
+        },
+      };
+
+      expect(NostrUtils.isTelegramControl(body), isFalse);
+    });
+
     test('admin text that merely quotes the marker is not swallowed', () {
       final body = adminDm(
           'Debug note: {"satonero_telegram":"v1","op":"status"} was seen');

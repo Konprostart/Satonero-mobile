@@ -676,6 +676,9 @@ class NostrUtils {
     }
     // A bare MessageKind (already unwrapped) is accepted too.
     envelope ??= item;
+    // Control messages travel as `SendDm`; any other action is not ours, so an
+    // order whose payload happens to look similar can never be misread.
+    if (envelope['action'] != 'send-dm') return false;
     final body = envelope['payload'];
     if (body is! Map) return false;
     final text = body['text_message'];
