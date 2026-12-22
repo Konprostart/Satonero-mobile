@@ -1010,37 +1010,23 @@ void main() {
       expect(node.seenAuthor, damaged.tradeKey.public);
     });
 
-    test('a session with an unusable private key is skipped for a valid one',
-        () async {
-      // A non-empty string is not a key. This one is valid hex but outside the
-      // secp256k1 range, so it cannot sign; the service must skip it and use
-      // the other session instead of building an envelope that fails later.
-      final unusable = Session(
-        masterKey: masterKeys,
-        tradeKey: NostrKeyPairs(
+    test('a session cannot hold an unusable trade key at all', () async {
+      // Stronger than "skip a bad session": `NostrKeyPairs` derives the public
+      // key in its constructor, so an out-of-range scalar cannot be wrapped in
+      // a Session in the first place. The service's canonical-key filter is
+      // still there as defence for a future constructor that permits it, but
+      // the real guarantee is this.
+      expect(
+        () => NostrKeyPairs(
           private:
               'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141',
         ),
-        keyIndex: 9,
-        fullPrivacy: false,
-        // Newer than the good one, so position and time both favour it.
-        startTime: DateTime.now().add(const Duration(days: 1)),
-        orderId: 'order-unusable',
+        throwsA(anything),
       );
-      final good = session;
-      final node = _FakeNodeNostrService(
-        nodeKeys: nodeKeys,
-        replyBody: statusBody(),
+      expect(
+        () => NostrKeyPairs(private: 'not-a-key'),
+        throwsA(anything),
       );
-      final container =
-          buildContainer(node: node, sessions: [unusable, good]);
-      addTearDown(container.dispose);
-      addTearDown(node.disposeController);
-
-      await container.read(telegramLinkServiceProvider).status();
-
-      expect(node.seenAuthor, tradeKeys.public,
-          reason: 'the usable session must author the DM');
     });
 
     test('equal start times fall back to keyIndex, then orderId', () async {
