@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:dart_nostr/dart_nostr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,21 +132,15 @@ class TelegramLinkStatus {
 ///
 /// ## Correlating a reply with its request
 ///
-/// The node answers a control DM with `{satonero_telegram, ok, op, error,
-/// status}` — there is no `request_id`. Two consequences, and neither can be
-/// fully solved on the client:
+/// The node echoes the request's `request_id` in the outer `MessageKind` of
+/// both the successful `send-dm` reply and the `cant-do` refusal, so a reply
+/// is matched on that id as well as on the `op` and the wire version. A reply
+/// carrying another id — or none — is not ours: it cannot settle this request,
+/// which is what makes two attempts with the same `op` distinguishable.
 ///
-/// - A **different-op** reply can never settle a request, so replies are
-///   matched on `op`.
-/// - A **same-op** reply cannot be told apart from the answer to an earlier
-///   attempt. Calls are serialised and a reply published before the request
-///   was sent is rejected, which covers the realistic case (a relay replaying
-///   the previous `status` answer into the new subscription). A reply
-///   published within the same second as the request stays ambiguous.
-///
-/// Closing that last gap needs the daemon to echo the client's `request_id`
-/// in `Response`; until it does, the client must not pretend the correlation
-/// is airtight.
+/// Calls are still serialised so a single client never has two control
+/// requests in flight, and a reply published before the request was sent is
+/// rejected as a stale relay replay.
 class TelegramLinkService {
   TelegramLinkService(this._ref);
 
@@ -163,13 +158,24 @@ class TelegramLinkService {
   /// second line of defence against a late reply from an earlier attempt.
   Future<void> _queue = Future<void>.value();
 
-  /// A value only this request holds, so a refusal's echoed id cannot be
-  /// confused with an earlier attempt's. Starts from the clock and is
-  /// incremented per request, which keeps it unique within the process and
-  /// non-zero (the daemon treats a zero index as "identity key" elsewhere).
-  int _requestIdSeed = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  /// A value only this request holds, so a reply's echoed id cannot be
+  /// confused with an earlier attempt's.
+  ///
+  /// The node's `request_id` is a JSON number (`u64` on the wire), and Dart's
+  /// JSON decoder keeps `int` exact up to 2^53-1. The value is drawn from a
+  /// CSPRNG and masked into that range, so it survives the JSON round trip
+  /// exactly and is unique across launches and devices — a clock-based
+  /// counter would repeat after a restart or across two devices in the same
+  /// second. It stays non-zero because the daemon treats a zero index as
+  /// "identity key" elsewhere.
+  static const int _maxSafeRequestId = 0x1FFFFFFFFFFFFF; // 2^53 - 1
+  final Random _random = Random.secure();
 
-  int _nextRequestId() => ++_requestIdSeed;
+  int _nextRequestId() {
+    // `nextInt` needs a positive bound; mask to 53 bits, then never return 0.
+    final masked = _random.nextInt(_maxSafeRequestId) & _maxSafeRequestId;
+    return masked == 0 ? 1 : masked;
+  }
 
   /// Sends `{"satonero_telegram":"v1","op":...}` to the node and waits for
   /// the reply, which is itself a `TextMessage` DM.
@@ -387,11 +393,23 @@ class TelegramLinkService {
               final refusal = inner['cant-do'] as Map<String, dynamic>;
               final echo = refusal['request_id'];
               if (echo is num && echo.toInt() == requestId) {
+                // Carry the node's own reason through: `too_many_requests`
+                // must reach the caller as such (the daemon refuses with
+                // it when its control-attempt guard is full), not as a
+                // generic rejection.
+                final payload = refusal['payload'];
+                final reason = payload is Map
+                    ? (payload['cant_do'] is Map
+                        ? (payload['cant_do'] as Map)['cant-do']
+                        : payload['cant_do'])
+                    : null;
                 reply.complete({
                   _marker: _version,
                   'ok': false,
                   'op': op,
-                  'error': 'the node rejected the request',
+                  'error': reason is String && reason.isNotEmpty
+                      ? reason
+                      : 'the node rejected the request',
                 });
               }
               return;
@@ -409,21 +427,13 @@ class TelegramLinkService {
             final body = jsonDecode(text);
             if (body is Map<String, dynamic> &&
                 body['satonero_telegram'] == _version &&
-                // Only accept the answer to *this* request. Two control
-                // requests can overlap (a status refresh while the user
-                // presses Connect), and both subscriptions hear both replies;
-                // without the op check a `connect` could adopt a `status`
-                // payload.
+                // Only accept the answer to *this* request. The node now
+                // echoes the request's `request_id` in the outer
+                // `MessageKind`, so a reply with another id — or none — is
+                // not ours: a `status` spawned by an earlier attempt, or a
+                // different request on the same channel.
+                parsed.requestId == requestId &&
                 body['op'] == op &&
-                // KNOWN LIMIT: the node's reply carries no correlation id, so
-                // a *same-op* answer to an earlier attempt is byte-identical
-                // to the answer to this one. What we can prove is time: a
-                // reply the node published before we asked is not ours. A
-                // relay replay of the previous `status` answer is therefore
-                // rejected here. A reply published within the same second as
-                // the request remains ambiguous; only a `request_id` echoed
-                // by the daemon can settle that (see the note on
-                // `TelegramLinkService`).
                 !_isBefore(raw, requestedAt) &&
                 !reply.isCompleted) {
               reply.complete(body);
@@ -557,6 +567,11 @@ class TelegramLinkService {
     }
     if (lower.contains('missing enabled')) {
       return TelegramLinkFailure.unexpected;
+    }
+    // The daemon's control-attempt guard is full and nothing safe could be
+    // evicted (F1). It is a refusal like any other: no automatic retry.
+    if (lower.contains('too_many_requests') || lower.contains('too many requests')) {
+      return TelegramLinkFailure.unavailable;
     }
     return TelegramLinkFailure.unavailable;
   }

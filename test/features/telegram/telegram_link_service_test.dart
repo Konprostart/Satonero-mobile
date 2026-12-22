@@ -57,10 +57,12 @@ class _FakeNodeNostrService extends NostrService {
     required this.replyBody,
     this.streamFate = _StreamFate.normal,
     this.answerOp,
+    this.replyRequestId,
     this.staleReplyBody,
     this.staleIsOld = false,
     this.cantDoReply = false,
     this.cantDoOtherRequest = false,
+    this.cantDoReason = 'invalid_payload',
   });
 
   final NostrKeyPairs nodeKeys;
@@ -71,6 +73,10 @@ class _FakeNodeNostrService extends NostrService {
   /// When set, the reply is stamped with this op instead of the one that was
   /// asked for — modelling a mismatched or misrouted answer.
   final String? answerOp;
+
+  /// When set, the reply carries this `request_id` instead of echoing the
+  /// request's own — an answer belonging to another request.
+  final int? replyRequestId;
 
   /// Emitted before the real answer, as an out-of-date reply to an earlier
   /// attempt on the same channel.
@@ -87,6 +93,9 @@ class _FakeNodeNostrService extends NostrService {
   /// When true, the refusal carries a *different* `request_id`, as a trade
   /// refusal for the same key would.
   final bool cantDoOtherRequest;
+
+  /// The refusal reason the node sends, e.g. `too_many_requests`.
+  final String cantDoReason;
 
   /// When set, the subscription fails or closes instead of answering —
   /// modelling a dropped relay connection.
@@ -236,7 +245,7 @@ class _FakeNodeNostrService extends NostrService {
                 'request_id': cantDoOtherRequest
                     ? (seenRequestId ?? 0) + 1
                     : seenRequestId,
-                'payload': {'cant_do': 'invalid_payload'},
+                'payload': {'cant_do': cantDoReason},
               },
             },
           ),
@@ -256,7 +265,8 @@ class _FakeNodeNostrService extends NostrService {
       return;
     }
     // An out-of-date answer to an earlier attempt on the same channel, sent
-    // before the real one. The service must not adopt it.
+    // before the real one. The service must not adopt it — its `request_id`
+    // belongs to the earlier attempt, not to this request.
     final stale = staleReplyBody;
     if (stale != null) {
       _controller.add(await _buildReply(
@@ -265,11 +275,15 @@ class _FakeNodeNostrService extends NostrService {
         publishedAt: staleIsOld
             ? DateTime.now().subtract(const Duration(minutes: 1))
             : null,
+        // A different attempt's id: the daemon echoes the id of the request
+        // that caused the reply, and this one came from an earlier request.
+        requestId: (seenRequestId ?? 0) + 1,
       ));
     }
     final reply = await _buildReply(
       author: event.pubkey,
       body: answerOp == null ? body : {...body, 'op': answerOp},
+      requestId: replyRequestId ?? seenRequestId,
     );
     // Record the readback BEFORE handing the reply over, so a failure to
     // deliver still leaves evidence of whether the fixture itself is sound.
@@ -305,6 +319,7 @@ class _FakeNodeNostrService extends NostrService {
     required String author,
     required Map<String, dynamic> body,
     DateTime? publishedAt,
+    int? requestId,
   }) =>
       _buildRawReply(
         author: author,
@@ -312,7 +327,8 @@ class _FakeNodeNostrService extends NostrService {
         inner: {
           'dm': {
             'version': 2,
-            'request_id': null,
+            // The daemon echoes the request's id in the outer MessageKind.
+            'request_id': requestId,
             'trade_index': null,
             'action': Action.sendDm.value,
             'payload': {'text_message': jsonEncode(body)},
@@ -828,12 +844,10 @@ void main() {
       expect(status.botUsername, 'satonerobot');
     });
 
-    test('a same-op reply published before the request is rejected', () async {
-      // The daemon's reply carries no correlation id, so a previous attempt's
-      // `status` answer looks exactly like this one's. What *can* be proven is
-      // time: a reply the node published before the request was sent cannot be
-      // its answer. This is the realistic stale case — a relay replaying the
-      // earlier answer into the new subscription.
+    test('a same-op reply with another request_id is rejected', () async {
+      // The node echoes the request's id in the outer MessageKind, so a reply
+      // carrying a different id belongs to another attempt — even when the op
+      // and body match. This is the gap a request_id correlation closes.
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: statusBody(state: 'none', notifications: false),
@@ -846,32 +860,33 @@ void main() {
 
       final status = await container.read(telegramLinkServiceProvider).status();
 
-      // The old answer said linked; the fresh one says none.
+      // The other attempt's answer said linked; ours says none.
       expect(status.state, 'none');
       expect(status.notificationsEnabled, isFalse);
     });
 
-    test('a same-second reply is accepted, because it may be the real one',
+    test('a reply carrying a foreign request_id cannot settle the request',
         () async {
-      // NIP-01 timestamps have one-second resolution, so refusing a reply from
-      // the same second as the request would drop genuinely fast answers.
-      // The ambiguity inside that second is exactly what a daemon-side
-      // request_id would remove; it is not solvable here.
+      // Even a reply published in the same second, with the same op and a
+      // successful body, is ignored when its request_id is not ours.
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: statusBody(state: 'linked'),
-        staleReplyBody: statusBody(state: 'none'),
-        staleIsOld: false,
+        replyRequestId: 999999999,
       );
       final container = buildContainer(node: node);
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
 
-      final status = await container.read(telegramLinkServiceProvider).status();
-
-      // Documented limitation: this one cannot be told apart.
-      expect(status.state, 'none');
-    });
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.timeout,
+        )),
+      );
+    }, timeout: const Timeout(Duration(seconds: 60)));
 
     test('overlapping control requests each get their own answer', () async {
       // Two status reads issued together must both resolve, and the service
@@ -1257,6 +1272,62 @@ void main() {
           TelegramLinkFailure.timeout,
         )),
       );
+    }, timeout: const Timeout(Duration(seconds: 60)));
+
+    test('the request_id sent to the node is a safe positive integer',
+        () async {
+      // It must survive a JSON number round trip exactly (<= 2^53-1), be
+      // non-zero, and differ between requests — a clock seed would repeat
+      // after a restart.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final service = container.read(telegramLinkServiceProvider);
+      await service.status();
+      final first = node.seenRequestId;
+
+      final second = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container2 = buildContainer(node: second);
+      addTearDown(container2.dispose);
+      addTearDown(second.disposeController);
+      await container2.read(telegramLinkServiceProvider).status();
+      final other = second.seenRequestId;
+
+      expect(first, isNotNull);
+      expect(first, greaterThan(0));
+      expect(first, lessThanOrEqualTo(0x1FFFFFFFFFFFFF));
+      expect(other, isNotNull);
+      expect(other, isNot(equals(first)));
+    });
+
+    test('a refused request with too_many_requests is not retried', () async {
+      // The daemon refuses when its attempt guard is full. That is a
+      // protocol refusal like any other: the caller sees it and nothing
+      // re-sends the request automatically.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: null,
+        cantDoReply: true,
+        cantDoReason: 'too_many_requests',
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>()),
+      );
+      // One publish only: no silent retry loop.
+      expect(node.published, hasLength(1));
     }, timeout: const Timeout(Duration(seconds: 60)));
   });
 }
