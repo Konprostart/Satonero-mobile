@@ -69,6 +69,10 @@ class _FakeNodeNostrService extends NostrService {
   String? lastReplyPlaintext;
   Object? lastReplyDecryptError;
 
+  /// Private key of the key that authored the DM, supplied by the test so the
+  /// reply can be read back on the same code path the service uses.
+  String? recipientPrivateForReadback;
+
   /// A UUID v4, as `uuid::Uuid::parse_str` accepts it.
   static final RegExp _uuidV4 = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
@@ -129,23 +133,27 @@ class _FakeNodeNostrService extends NostrService {
     final body = replyBody;
     if (body == null) return;
     final reply = await _buildReply(author: event.pubkey, body: body);
+    // Record the readback BEFORE handing the reply over, so a failure to
+    // deliver still leaves evidence of whether the fixture itself is sound.
+    await _recordReplyReadback(reply);
     if (!_controller.hasListener) {
       throw StateError('fake node: no subscriber for the reply');
     }
     _controller.add(reply);
-    // Surfaced to the test so a delivery problem is never mistaken for a
-    // service timeout.
     deliveries++;
-    await _recordReplyReadback(reply);
   }
 
-  /// Reads the freshly built reply exactly as the service will: decrypt with
-  /// the author's own key pair perspective, verifying the node's signature.
+  /// Reads the freshly built reply the way the service will: decrypt with the
+  /// recipient's private key and verify the node authored it. The test
+  /// installs the recipient key so the fixture is checked against the same
+  /// code path the service uses.
   Future<void> _recordReplyReadback(NostrEvent reply) async {
+    final privateKey = recipientPrivateForReadback;
+    if (privateKey == null) return;
     try {
       lastReplyPlaintext = await NostrUtils.decryptNIP44DirectEvent(
         reply,
-        nodeKeys.private,
+        privateKey,
         expectedAuthor: nodeKeys.public,
       );
       lastReplyDecryptError = null;
@@ -309,7 +317,7 @@ void main() {
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: statusBody(notifications: true),
-      );
+      )..recipientPrivateForReadback = masterKeys.private;
       final container = buildContainer(node: node);
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
@@ -318,16 +326,20 @@ void main() {
       // `expectedAuthor` must be that same key or it drops every answer.
       expect(container.read(settingsProvider).mostroPublicKey, nodeKeys.public);
 
-      final status = await container.read(telegramLinkServiceProvider).status();
+      Object? callError;
+      TelegramLinkStatus? status;
+      try {
+        status = await container.read(telegramLinkServiceProvider).status();
+      } catch (e) {
+        callError = e;
+      }
 
-      // Prove the fake's reply is decryptable the way the service reads it:
-      // a failure here means the fixture is wrong, not the service.
+      // Evidence first: if the fixture itself cannot be read back, the
+      // service had nothing usable to parse and the failure is the test's.
       expect(node.lastReplyDecryptError, isNull);
       expect(node.lastReplyPlaintext, isNotNull);
-
-      // The fake answered into the subscription: a zero here means the reply
-      // never reached the service and the failure is delivery, not parsing.
       expect(node.deliveries, 1);
+      expect(callError, isNull);
 
       // The DM is authored by the master key, so the node sees
       // identity == sender and answers on that same key.
@@ -338,7 +350,7 @@ void main() {
       expect(node.seenControl?['op'], 'status');
       expect(node.requests.single.filters.single.p, [masterKeys.public]);
 
-      expect(status.state, 'linked');
+      expect(status!.state, 'linked');
       expect(status.botUsername, 'satonerobot');
       expect(status.linked, isTrue);
       expect(status.notificationsEnabled, isTrue);
