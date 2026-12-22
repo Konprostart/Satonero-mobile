@@ -306,7 +306,7 @@ class TelegramLinkService {
         : mostroInstance.effectiveFirstContactPow;
 
     final event = await message.wrapForTransport(
-      protocolVersion: mostroInstance?.protocolVersion,
+      protocolVersion: mostroInstance.protocolVersion,
       tradeKey: senderKey,
       recipientPubKey: settings.mostroPublicKey,
       masterKey: identitySigner,
