@@ -107,13 +107,16 @@ void main() {
   });
 
   testWidgets(
-      'Submit enables when node info arrives after the user typed an amount',
+      'validation refreshes when node info arrives after the user typed an amount',
       (tester) async {
     final repository = MockOpenOrdersRepository();
     final info = StreamController<NostrEvent>.broadcast();
     when(repository.mostroInstanceStream).thenAnswer((_) => info.stream);
-    // The node info has NOT arrived yet when the screen opens.
-    when(repository.mostroInstance).thenReturn(null);
+    // The node info has NOT arrived yet when the screen opens. The real
+    // repository sets its cached instance before emitting on the stream, so
+    // the mock does the same: empty until the event below.
+    NostrEvent? currentInstance;
+    when(repository.mostroInstance).thenAnswer((_) => currentInstance);
     // The submit button's notifier reads the public order book; an empty
     // stream keeps the button's `_subscribeToPublicEvents` harmless.
     when(repository.eventsStream).thenAnswer(
@@ -189,8 +192,11 @@ void main() {
       reason: 'no node info: limits unknown, Submit must stay disabled',
     );
 
-    // The node info arrives: the validation must refresh on its own.
-    info.add(infoEvent(minSats: 100, maxSats: 100000));
+    // The node info arrives: the validation must refresh on its own. The
+    // limits make 50 USD (50,000,000 sats at 100 USD/BTC) valid, so the stale
+    // "not available" error must be replaced by the passing validation.
+    currentInstance = infoEvent(minSats: 100, maxSats: 100000000);
+    info.add(currentInstance!);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
