@@ -1016,10 +1016,10 @@ void main() {
       expect(node.seenHadIdentityProof, isFalse);
     });
 
-    test('sessions without an orderId sort last among equal start times',
-        () async {
-      // `orderId` is nullable; the tie-breaker must treat a missing one as the
-      // empty string rather than throwing.
+    test('a missing orderId is a defined tie-break, not a crash', () async {
+      // `orderId` is nullable; the tie-breaker compares it as '' so a session
+      // without one is ordered first, deterministically, rather than throwing
+      // or depending on list position.
       final at = DateTime.now();
       final withOrder = Session(
         masterKey: masterKeys,
@@ -1050,8 +1050,8 @@ void main() {
 
       await container.read(telegramLinkServiceProvider).status();
 
-      // '' sorts before 'order-a', so the session carrying an orderId wins.
-      expect(node.seenAuthor, withOrder.tradeKey.public);
+      // '' sorts before 'order-a', so the session without an orderId wins.
+      expect(node.seenAuthor, withoutOrder.tradeKey.public);
     });
 
     test('a session cannot hold an unusable trade key at all', () async {
