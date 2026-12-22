@@ -127,16 +127,18 @@ class _FakeNodeNostrService extends NostrService {
     NostrRequest request, {
     void Function(String)? onEose,
   }) {
-    if (streamFate == _StreamFate.notConnected) {
-      throw Exception('Nostr is not initialized. Call init() first.');
-    }
-    requests.add(request);
     // The open-orders repository subscribes too; it must not be fed control
     // replies, which carry no order tags (its parser would throw). Only the
     // Telegram control subscription gets the stream.
     final wantsControl =
         request.filters.any((f) => f.kinds?.contains(14) ?? false) &&
             request.filters.any((f) => f.p != null && f.p!.isNotEmpty);
+    // A disconnected node fails the control REQ the service opens, not the
+    // background order subscription the repository started earlier.
+    if (wantsControl && streamFate == _StreamFate.notConnected) {
+      throw Exception('Nostr is not initialized. Call init() first.');
+    }
+    requests.add(request);
     return wantsControl ? _controller.stream : const Stream.empty();
   }
 
