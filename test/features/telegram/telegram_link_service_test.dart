@@ -393,6 +393,7 @@ void main() {
   List<Override> overridesFor(
     _FakeNodeNostrService node, {
     required NostrEvent? info,
+    List<Session> sessions = const [],
   }) =>
       [
         sharedPreferencesProvider.overrideWithValue(SharedPreferencesAsync()),
@@ -400,9 +401,12 @@ void main() {
           (ref) => _FixedSettingsNotifier(SharedPreferencesAsync(), settings),
         ),
         keyManagerProvider.overrideWithValue(keyManager),
-        sessionNotifierProvider.overrideWith(
-          (ref) => _FixedSessionNotifier(ref, sessionStorage, settings),
-        ),
+        sessionNotifierProvider.overrideWith((ref) {
+          final notifier =
+              _FixedSessionNotifier(ref, sessionStorage, settings);
+          notifier.seed(sessions);
+          return notifier;
+        }),
         nostrServiceProvider.overrideWithValue(node),
         orderRepositoryProvider.overrideWith(
           (ref) => _FixedInstanceRepository(
@@ -419,7 +423,11 @@ void main() {
     NostrEvent? info,
   }) {
     return ProviderContainer(
-      overrides: overridesFor(node, info: info ?? _infoEvent(nodeKeys)),
+      overrides: overridesFor(
+        node,
+        info: info ?? _infoEvent(nodeKeys),
+        sessions: sessions,
+      ),
     );
   }
 
@@ -878,7 +886,7 @@ void main() {
         () async {
       // `sessionNotifier` emits sessions in map-insertion order, so
       // `sessions.first` would pick a different key on a different launch.
-      // The service must prefer the newest trade and ignore list position.
+      // The service must prefer the newest trade whatever the list order.
       final older = Session(
         masterKey: masterKeys,
         tradeKey: NostrKeyPairs(
@@ -890,24 +898,27 @@ void main() {
         startTime: DateTime.now().subtract(const Duration(days: 3)),
         orderId: 'order-old',
       );
-      final newest = session; // startTime == now
 
-      for (final order in [
-        [newest, older],
-        [older, newest],
-      ]) {
+      // Run the same scenario for both list orders in one container each.
+      for (final listOrder in ['newest-first', 'oldest-first']) {
         final node = _FakeNodeNostrService(
           nodeKeys: nodeKeys,
           replyBody: statusBody(),
         );
-        final container = buildContainer(node: node, sessions: order);
+        final ordered = listOrder == 'newest-first'
+            ? [session, older]
+            : [older, session];
+        final container = buildContainer(node: node, sessions: ordered);
         addTearDown(container.dispose);
         addTearDown(node.disposeController);
 
         await container.read(telegramLinkServiceProvider).status();
 
-        expect(node.seenAuthor, tradeKeys.public,
-            reason: 'the newest trade must author the control DM');
+        expect(
+          node.seenAuthor,
+          tradeKeys.public,
+          reason: 'newest trade must author the DM ($listOrder)',
+        );
       }
     });
 
