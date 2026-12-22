@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
-import 'package:dart_nostr/nostr/model/request/filter.dart';
-import 'package:dart_nostr/nostr/model/request/request.dart';
+import 'package:dart_nostr/dart_nostr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/data/models/enums/action.dart';
 import 'package:satonero_mobile/data/models/mostro_message.dart';
+import 'package:satonero_mobile/data/models/session.dart';
 import 'package:satonero_mobile/data/models/text_message.dart';
 import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
@@ -127,6 +129,18 @@ class TelegramLinkStatus {
 /// and never appears on a relay in the clear. The node authenticates the
 /// sender from the signed payload itself, so nothing here may claim an
 /// identity.
+///
+/// ## Correlating a reply with its request
+///
+/// The node echoes the request's `request_id` in the outer `MessageKind` of
+/// both the successful `send-dm` reply and the `cant-do` refusal, so a reply
+/// is matched on that id as well as on the `op` and the wire version. A reply
+/// carrying another id — or none — is not ours: it cannot settle this request,
+/// which is what makes two attempts with the same `op` distinguishable.
+///
+/// Calls are still serialised so a single client never has two control
+/// requests in flight, and a reply published before the request was sent is
+/// rejected as a stale relay replay.
 class TelegramLinkService {
   TelegramLinkService(this._ref);
 
@@ -135,9 +149,73 @@ class TelegramLinkService {
   static const _marker = 'satonero_telegram';
   static const _version = 'v1';
 
+  /// Serialises control requests.
+  ///
+  /// The node answers on the same DM channel the request was sent from, so two
+  /// overlapping requests share one subscription key and can each hear the
+  /// other's reply. Running them one at a time keeps every answer matched to
+  /// the request that caused it; the `op` check inside the listener is the
+  /// second line of defence against a late reply from an earlier attempt.
+  Future<void> _queue = Future<void>.value();
+
+  /// A value only this request holds, so a reply's echoed id cannot be
+  /// confused with an earlier attempt's.
+  ///
+  /// The node's `request_id` is a JSON number (`u64` on the wire), and Dart's
+  /// JSON decoder keeps `int` exact up to 2^53-1. The value is drawn from a
+  /// CSPRNG and masked into that range, so it survives the JSON round trip
+  /// exactly and is unique across launches and devices — a clock-based
+  /// counter would repeat after a restart or across two devices in the same
+  /// second. It stays non-zero because the daemon treats a zero index as
+  /// "identity key" elsewhere.
+  static const int _maxSafeRequestId = 0x1FFFFFFFFFFFFF; // 2^53 - 1
+  final Random _random = Random.secure();
+
+  int _nextRequestId() {
+    // `nextInt` is bounded by 2^32, so draw a 32-bit and a 21-bit half and
+    // combine them into the 53-bit range. The result is never 0, because the
+    // daemon treats a zero index as "identity key" elsewhere.
+    final high = _random.nextInt(1 << 32) & 0xFFFFFFFF;
+    final low = _random.nextInt(1 << 21) & 0x1FFFFF;
+    final value = (high << 21) | low;
+    return (value & _maxSafeRequestId) == 0 ? 1 : value & _maxSafeRequestId;
+  }
+
   /// Sends `{"satonero_telegram":"v1","op":...}` to the node and waits for
   /// the reply, which is itself a `TextMessage` DM.
   Future<TelegramLinkStatus> _call(
+    String op, {
+    String? token,
+    bool? enabled,
+  }) {
+    final result = _queue.then((_) => _callNow(op, token: token, enabled: enabled));
+    // Keep the chain alive whatever the previous call did.
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<TelegramLinkStatus> _callNow(
+    String op, {
+    String? token,
+    bool? enabled,
+  }) async {
+    try {
+      return await _runControl(op, token: token, enabled: enabled);
+    } on TelegramLinkException {
+      rethrow;
+    } catch (e) {
+      // Preparation (session selection, the node's info event, PoW, the NIP-44
+      // wrap) and delivery can throw anything from a platform exception to a
+      // crypto error. The screen must still get a message, never a raw error.
+      logger.w('telegram: "$op" failed before a reply: $e');
+      throw TelegramLinkException(
+        'Could not reach the node',
+        kind: TelegramLinkFailure.unreachable,
+      );
+    }
+  }
+
+  Future<TelegramLinkStatus> _runControl(
     String op, {
     String? token,
     bool? enabled,
@@ -159,14 +237,45 @@ class TelegramLinkService {
       );
     }
 
-    final sessions = _ref.read(sessionNotifierProvider);
-    final session = sessions.isNotEmpty ? sessions.first : null;
-    if (session == null || session.tradeKey.private.isEmpty) {
-      throw const TelegramLinkException(
-        'No session yet — open or take an order once, then retry',
-        kind: TelegramLinkFailure.notConfigured,
-      );
-    }
+    // Control messages are not a trade action, so they must not require one.
+    // Linking a bot is something a brand-new user does before their first
+    // order; demanding a session here is what made `connect` unreachable and
+    // the Settings switch dead. A trade session is still preferred when it
+    // exists, because it is the key the app already talks to the node with.
+    final session = _pickControlSession(_ref.read(sessionNotifierProvider));
+    final hasSession = session != null;
+    final activeSession = session;
+
+    // Who authors the DM, whether to prove a separate identity, and which key
+    // the reply must be addressed to. With no trade session the master key is
+    // the only key the app owns: signed by it, with no identity proof, the v2
+    // tuple is the `identity == sender` shape the node accepts, `identity`
+    // still resolves to the same master pubkey the link row is keyed on, and
+    // the node answers on `event.sender` — that master pubkey. No private key
+    // leaves the device either way.
+    //
+    // KNOWN LIMITATION (review finding F2): in FullPrivacy mode a session
+    // carries no master key, so the trade key becomes both sender and
+    // identity. Trade keys are per-order, and the node keys its
+    // `telegram_link` row on that identity, so each trade would own a
+    // *different* Telegram link: a bot connected during order A is invisible
+    // to order B, and the user appears to have lost the link.
+    //
+    // Fixing that needs a decision the client cannot take alone: either the
+    // protocol gains a stable per-user identity usable in FullPrivacy (the
+    // node's column is literally `master_pubkey`), or the node is given an
+    // explicit "account identity" for the link row. Introducing the master
+    // key here unilaterally would break FullPrivacy's separation, so the
+    // session shape is left exactly as it was and the limitation is recorded
+    // rather than silently "fixed".
+    final senderKey = activeSession == null ? master : activeSession.tradeKey;
+    final identitySigner = activeSession != null && !activeSession.fullPrivacy
+        ? activeSession.masterKey
+        : null;
+    final keyIndex = activeSession != null && !activeSession.fullPrivacy
+        ? activeSession.keyIndex
+        : null;
+    final replyPubkey = senderKey.public;
 
     final body = <String, dynamic>{
       _marker: _version,
@@ -175,21 +284,61 @@ class TelegramLinkService {
       if (enabled != null) 'enabled': enabled,
     };
 
+    // `MessageKind::verify()` in satonero-core requires a `SendDm` to carry an
+    // `id` (a UUID) — without one the node drops the control DM silently and
+    // the caller can only time out. The id is a correlation handle, not an
+    // order reference, so a fresh one per control message is correct.
+    // A refusal comes back as a protocol `cant-do`, and that path *does* echo
+    // this value (the daemon's `manage_errors` sends the incoming message's
+    // `request_id`). A successful reply does not — its body has no
+    // correlation id — so this correlates the negative answer only, which is
+    // exactly what is needed to stop a refused control request waiting out the
+    // whole deadline.
+    final requestId = _nextRequestId();
+
     final message = MostroMessage<TextMessage>(
       action: Action.sendDm,
+      id: const Uuid().v4(),
+      requestId: requestId,
       payload: TextMessage(message: jsonEncode(body)),
     );
 
     final mostroInstance =
         await _ref.read(orderRepositoryProvider).awaitMostroInstance();
 
+    // A sessionless sender is first contact as far as the node's spam gate is
+    // concerned, so it mines at the advertised first-contact difficulty (the
+    // same lane `restore` uses). A trade key that already has a trade keeps
+    // the base `pow` it has always used.
+    //
+    // When the node's info event has not arrived we do not know its
+    // requirement. Sending first contact at PoW 0 would be rejected by any
+    // node that asks for more, and the user would read it as a Telegram
+    // failure; waiting for the info event (which `awaitMostroInstance` already
+    // blocks on) and failing clearly is the honest answer.
+    if (mostroInstance == null) {
+      // Both paths need the advertised difficulty: a known trade key needs the
+      // node's base `pow`, first contact needs `pow_first_contact`, and the
+      // value cannot be guessed. Sending at PoW 0 is only correct for a node
+      // that happens to require none — for any other node the event is
+      // silently dropped by `check_pow` and the user reads it as a Telegram
+      // failure. Refusing says what actually happened.
+      throw const TelegramLinkException(
+        'The node has not advertised its settings yet',
+        kind: TelegramLinkFailure.unreachable,
+      );
+    }
+    final difficulty = hasSession
+        ? mostroInstance.pow
+        : mostroInstance.effectiveFirstContactPow;
+
     final event = await message.wrapForTransport(
-      protocolVersion: mostroInstance?.protocolVersion,
-      tradeKey: session.tradeKey,
+      protocolVersion: mostroInstance.protocolVersion,
+      tradeKey: senderKey,
       recipientPubKey: settings.mostroPublicKey,
-      masterKey: session.fullPrivacy ? null : session.masterKey,
-      keyIndex: session.fullPrivacy ? null : session.keyIndex,
-      difficulty: mostroInstance?.pow ?? 0,
+      masterKey: identitySigner,
+      keyIndex: keyIndex,
+      difficulty: difficulty,
     );
 
     final nostrService = _ref.read(nostrServiceProvider);
@@ -197,48 +346,130 @@ class TelegramLinkService {
     // Subscribe BEFORE publishing, and to the same transport the node will
     // answer on: sending first would race the reply we are about to wait for.
     final reply = Completer<Map<String, dynamic>>();
-    final sub = nostrService
-        .subscribeToEvents(NostrRequest(filters: [
-          NostrFilter(
-            kinds: [14],
-            authors: [settings.mostroPublicKey],
-            p: [session.tradeKey.public],
-            limit: 0,
-          ),
-        ]))
-        .listen((raw) async {
-      try {
-        final content = await NostrUtils.decryptNIP44DirectEvent(
-          raw,
-          session.tradeKey.private,
-          expectedAuthor: settings.mostroPublicKey,
-        );
-        if (content.isEmpty) return;
-        final decoded = jsonDecode(content);
-        if (decoded is! List || decoded.isEmpty) return;
-        var inner = decoded[0];
-        if (inner is! Map<String, dynamic>) return;
-        // The wire envelope wraps the body in the channel discriminator
-        // (`dm`, `order`, `cant-do`, …). Unwrap anything single-keyed so both
-        // the daemon's `Message::new_dm` output and a bare body parse.
-        if (inner.containsKey('dm') && inner['dm'] is Map<String, dynamic>) {
-          inner = inner['dm'] as Map<String, dynamic>;
-        }
-        final parsed = MostroMessage<TextMessage>.fromJson(inner);
-        final text = parsed.payload?.message;
-        if (text == null) return;
-        final body = jsonDecode(text);
-        if (body is Map<String, dynamic> &&
-            body['satonero_telegram'] == _version &&
-            !reply.isCompleted) {
-          reply.complete(body);
-        }
-      } catch (e) {
-        logger.w('telegram: ignoring an undecryptable reply: $e');
-      }
-    });
 
+    // If `publishEvent` throws after the listener already completed the
+    // completer, nothing would ever await `reply.future` and Dart would report
+    // an unhandled async error. Claiming it up front keeps that impossible;
+    // the real await below still receives the value or the error.
+    unawaited(reply.future.then<void>((_) {}, onError: (Object _) {}));
+    StreamSubscription<NostrEvent>? sub;
+
+    // The moment the request is sent. The node stamps its answer itself, and a
+    // reply published before we asked cannot be an answer to this request.
+    final requestedAt = DateTime.now();
+
+    // Everything from here on is guarded: a node that is not connected, a
+    // relay that drops the subscription and a reply that will not decrypt must
+    // all surface as a typed failure instead of an unhandled exception or a
+    // caller left waiting for the full deadline.
     try {
+      sub = nostrService
+          .subscribeToEvents(NostrRequest(filters: [
+            NostrFilter(
+              kinds: [14],
+              authors: [settings.mostroPublicKey],
+              p: [replyPubkey],
+              limit: 0,
+            ),
+          ]))
+          .listen(
+        (raw) async {
+          try {
+            final content = await NostrUtils.decryptNIP44DirectEvent(
+              raw,
+              senderKey.private,
+              expectedAuthor: settings.mostroPublicKey,
+            );
+            if (content.isEmpty) return;
+            final decoded = jsonDecode(content);
+            if (decoded is! List || decoded.isEmpty) return;
+            var inner = decoded[0];
+            if (inner is! Map<String, dynamic>) return;
+            // A `cant-do` echoing *this* request's id is the node's refusal of
+            // this control message: fail at once instead of waiting out the
+            // deadline. A `cant-do` with any other id (or none) belongs to a
+            // different request — a trade refusal is addressed to the same key
+            // this subscription listens on, and adopting it would let an
+            // unrelated refusal abort a Telegram request.
+            if (inner.containsKey('cant-do') &&
+                inner['cant-do'] is Map<String, dynamic> &&
+                !reply.isCompleted) {
+              final refusal = inner['cant-do'] as Map<String, dynamic>;
+              final echo = refusal['request_id'];
+              if (echo is num && echo.toInt() == requestId) {
+                // Carry the node's own reason through: `too_many_requests`
+                // must reach the caller as such (the daemon refuses with
+                // it when its control-attempt guard is full), not as a
+                // generic rejection.
+                final payload = refusal['payload'];
+                final reason = payload is Map
+                    ? (payload['cant_do'] is Map
+                        ? (payload['cant_do'] as Map)['cant-do']
+                        : payload['cant_do'])
+                    : null;
+                reply.complete({
+                  _marker: _version,
+                  'ok': false,
+                  'op': op,
+                  'error': reason is String && reason.isNotEmpty
+                      ? reason
+                      : 'the node rejected the request',
+                });
+              }
+              return;
+            }
+            // The wire envelope wraps the body in the channel discriminator
+            // (`dm`, `order`, `cant-do`, …). The node answers a control DM
+            // with `Message::new_dm`, so `dm` is what its reply carries.
+            if (inner.containsKey('dm') &&
+                inner['dm'] is Map<String, dynamic>) {
+              inner = inner['dm'] as Map<String, dynamic>;
+            }
+            final parsed = MostroMessage<TextMessage>.fromJson(inner);
+            final text = parsed.payload?.message;
+            if (text == null) return;
+            final body = jsonDecode(text);
+            if (body is Map<String, dynamic> &&
+                body['satonero_telegram'] == _version &&
+                // Only accept the answer to *this* request. The node now
+                // echoes the request's `request_id` in the outer
+                // `MessageKind`, so a reply with another id — or none — is
+                // not ours: a `status` spawned by an earlier attempt, or a
+                // different request on the same channel.
+                parsed.requestId == requestId &&
+                body['op'] == op &&
+                !_isBefore(raw, requestedAt) &&
+                !reply.isCompleted) {
+              reply.complete(body);
+            }
+          } catch (e) {
+            logger.w('telegram: ignoring an undecryptable reply: $e');
+          }
+        },
+        // A relay error or a closed subscription means no reply can arrive;
+        // fail at once instead of waiting out the deadline.
+        onError: (Object e) {
+          if (!reply.isCompleted) {
+            reply.completeError(
+              const TelegramLinkException(
+                'The connection to the node failed',
+                kind: TelegramLinkFailure.unreachable,
+              ),
+            );
+          }
+        },
+        onDone: () {
+          if (!reply.isCompleted) {
+            reply.completeError(
+              const TelegramLinkException(
+                'The node closed the connection before answering',
+                kind: TelegramLinkFailure.unreachable,
+              ),
+            );
+          }
+        },
+      );
+
       await nostrService.publishEvent(event);
       final body = await reply.future.timeout(const Duration(seconds: 20));
       logger.i('telegram: "$op" acknowledged by the node');
@@ -258,9 +489,64 @@ class TelegramLinkService {
         'The node did not answer',
         kind: TelegramLinkFailure.timeout,
       );
+    } on TelegramLinkException {
+      rethrow;
+    } catch (e) {
+      // An unpublished request or a node this build cannot talk to: give the
+      // screen a message it can act on instead of a raw platform exception.
+      logger.w('telegram: "$op" could not be sent: $e');
+      throw TelegramLinkException(
+        'Could not reach the node',
+        kind: TelegramLinkFailure.unreachable,
+      );
     } finally {
-      await sub.cancel();
+      await sub?.cancel();
     }
+  }
+
+  /// True when [event] was published strictly before [moment].
+  ///
+  /// NIP-01 `created_at` has one-second resolution, so a reply from the same
+  /// second as the request is *not* considered stale — otherwise a fast node
+  /// answering within the same second would be ignored.
+  static bool _isBefore(NostrEvent event, DateTime moment) {
+    final createdAt = event.createdAt;
+    if (createdAt == null) return false;
+    return createdAt.isBefore(
+      DateTime.fromMillisecondsSinceEpoch(
+        (moment.millisecondsSinceEpoch ~/ 1000) * 1000,
+      ),
+    );
+  }
+
+  /// The session a control message is sent from, chosen deterministically.
+  ///
+  /// `sessionNotifier` builds its list from map insertion order, so taking
+  /// `sessions.first` sent a control DM from whichever trade happened to be
+  /// rehydrated first — a different key on a different launch. That matters
+  /// because the reply is addressed to the sending key and the node keys its
+  /// link row on the identity that sends the message.
+  ///
+  /// The rule is: the session that can actually carry a DM (a private trade
+  /// key), newest trade first, with `keyIndex` and `orderId` as tie-breakers
+  /// so the same state always yields the same key.
+  static Session? _pickControlSession(List<Session> sessions) {
+    final usable = <Session>[
+      for (final s in sessions)
+        // A non-empty string is not a key: it must be a canonical secp256k1
+        // scalar, or the envelope cannot be signed and the failure surfaces
+        // as a timeout rather than as "this session is unusable".
+        if (s.tradeKey.private.isNotEmpty &&
+            NostrUtils.isCanonicalPrivateKey(s.tradeKey.private))
+          s,
+    ]..sort((a, b) {
+        final byStart = b.startTime.compareTo(a.startTime);
+        if (byStart != 0) return byStart;
+        final byIndex = b.keyIndex.compareTo(a.keyIndex);
+        if (byIndex != 0) return byIndex;
+        return (a.orderId ?? '').compareTo(b.orderId ?? '');
+      });
+    return usable.isEmpty ? null : usable.first;
   }
 
   /// Maps a daemon `error` string to the user-facing failure kind.
@@ -285,6 +571,11 @@ class TelegramLinkService {
     }
     if (lower.contains('missing enabled')) {
       return TelegramLinkFailure.unexpected;
+    }
+    // The daemon's control-attempt guard is full and nothing safe could be
+    // evicted (F1). It is a refusal like any other: no automatic retry.
+    if (lower.contains('too_many_requests') || lower.contains('too many requests')) {
+      return TelegramLinkFailure.unavailable;
     }
     return TelegramLinkFailure.unavailable;
   }

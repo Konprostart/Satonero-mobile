@@ -636,9 +636,74 @@ class NostrUtils {
     final dm = item['dm'];
     if (dm is! Map) return false;
     if (dm['action'] != 'send-dm') return false;
-    final payload = dm['payload'];
+    final payload = item['dm']['payload'];
     if (payload is! Map) return false;
     return true;
+  }
+
+  /// The wire marker Satonero's Telegram control messages carry.
+  static const telegramControlMarker = 'satonero_telegram';
+
+  /// Wire version this client speaks.
+  static const telegramControlVersion = 'v1';
+
+  /// Operations the control protocol defines.
+  static const telegramControlOps = {'connect', 'status', 'disconnect', 'notifications'};
+
+  /// True when [item] is a Satonero Telegram control message, not a real DM.
+  ///
+  /// The app sends control messages as an ordinary `SendDm` whose text body is
+  /// `{"satonero_telegram":"v1","op":...}`, and the node answers the same way.
+  /// Those are not admin or dispute conversations: they must never surface as
+  /// an order notification, and they are handled by the Telegram service
+  /// alone.
+  ///
+  /// The test is deliberately strict — the marker must be the documented
+  /// version *and* the body must carry a known `op` — so ordinary admin or
+  /// dispute text that merely mentions the marker is never swallowed. It
+  /// accepts both the `dm` and `order` channel wrappers, because the app sends
+  /// control messages under `order` (see `MostroMessage._wrapperKey`) while
+  /// the node answers under `dm`.
+  static bool isTelegramControl(dynamic item) {
+    if (item is! Map) return false;
+    Map<dynamic, dynamic>? envelope;
+    for (final key in const ['dm', 'order']) {
+      final candidate = item[key];
+      if (candidate is Map) {
+        envelope = candidate;
+        break;
+      }
+    }
+    // A bare MessageKind (already unwrapped) is accepted too.
+    envelope ??= item;
+    // Control messages travel as `SendDm`; any other action is not ours, so an
+    // order whose payload happens to look similar can never be misread.
+    if (envelope['action'] != 'send-dm') return false;
+    final body = envelope['payload'];
+    if (body is! Map) return false;
+    final text = body['text_message'];
+    if (text is! String || !text.contains(telegramControlMarker)) return false;
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is! Map) return false;
+      if (decoded[telegramControlMarker] != telegramControlVersion) return false;
+      final op = decoded['op'];
+      return op is String && telegramControlOps.contains(op);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// True when [item] is the protocol's `cant-do` envelope.
+  ///
+  /// A control request the node refuses comes back this way rather than as a
+  /// telegram body — but so does any refused trade action, and the envelope
+  /// carries no correlation id. It is therefore only usable as "this is not a
+  /// telegram reply"; treating it as the answer to a specific control request
+  /// would let an unrelated trade refusal fail a Telegram request.
+  static bool isCantDo(dynamic item) {
+    if (item is! Map) return false;
+    return item.containsKey('cant-do') && item['cant-do'] is Map;
   }
 
   /// [cacheConversationKey] must be false when either side of the pair is a

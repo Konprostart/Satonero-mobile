@@ -381,8 +381,13 @@ Future<MostroMessage?> _handleTradeKeyEvent(NostrEvent event, Session session) a
     return null;
   }
 
-  // Detect admin/dispute DM format that arrived via tradeKey
+  // Detect admin/dispute DM format that arrived via tradeKey. A Telegram
+  // control message is also a `send-dm`, but it is an answer to the app's own
+  // linking request, not a conversation: it must never become a notification.
   final firstItem = result[0];
+  if (NostrUtils.isTelegramControl(firstItem)) {
+    return null;
+  }
   if (NostrUtils.isDmPayload(firstItem)) {
     if (session.orderId == null) {
       logger.w('DM received but session has no orderId (recipient: ${event.recipient}), skipping notification');

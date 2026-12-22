@@ -253,7 +253,13 @@ class MostroService {
       }
 
       // Skip dispute chat DMs — DisputeChatNotifier handles these
-      // via its own adminSharedKey subscription
+      // via its own adminSharedKey subscription. Telegram control replies
+      // share the `send-dm` shape but belong to the Telegram service alone.
+      if (NostrUtils.isTelegramControl(result[0])) {
+        logger.i('Skipping a Telegram control reply in the order pipeline');
+        await _markEventProcessed(event);
+        return;
+      }
       if (NostrUtils.isDmPayload(result[0])) {
         logger.i('Skipping dispute chat message (handled by DisputeChatNotifier)');
         await _markEventProcessed(event);
