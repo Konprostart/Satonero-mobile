@@ -172,9 +172,13 @@ class TelegramLinkService {
   final Random _random = Random.secure();
 
   int _nextRequestId() {
-    // `nextInt` needs a positive bound; mask to 53 bits, then never return 0.
-    final masked = _random.nextInt(_maxSafeRequestId) & _maxSafeRequestId;
-    return masked == 0 ? 1 : masked;
+    // `nextInt` is bounded by 2^32, so draw a 32-bit and a 21-bit half and
+    // combine them into the 53-bit range. The result is never 0, because the
+    // daemon treats a zero index as "identity key" elsewhere.
+    final high = _random.nextInt(1 << 32) & 0xFFFFFFFF;
+    final low = _random.nextInt(1 << 21) & 0x1FFFFF;
+    final value = (high << 21) | low;
+    return (value & _maxSafeRequestId) == 0 ? 1 : value & _maxSafeRequestId;
   }
 
   /// Sends `{"satonero_telegram":"v1","op":...}` to the node and waits for
