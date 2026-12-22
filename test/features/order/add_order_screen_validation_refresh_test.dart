@@ -195,8 +195,9 @@ void main() {
     // The node info arrives: the validation must refresh on its own. The
     // limits make 50 USD (50,000,000 sats at 100 USD/BTC) valid, so the stale
     // "not available" error must be replaced by the passing validation.
-    currentInstance = infoEvent(minSats: 100, maxSats: 100000000);
-    info.add(currentInstance!);
+    final instance = infoEvent(minSats: 100, maxSats: 100000000);
+    currentInstance = instance;
+    info.add(instance);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
