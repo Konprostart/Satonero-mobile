@@ -7,8 +7,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mockito/mockito.dart';
 import 'package:satonero_mobile/data/models/currency.dart';
+import 'package:satonero_mobile/data/models/enums/action.dart' as actions;
+import 'package:satonero_mobile/data/models/enums/status.dart';
+import 'package:satonero_mobile/data/models/mostro_message.dart';
+import 'package:satonero_mobile/features/order/models/order_state.dart';
+import 'package:satonero_mobile/features/order/notifiers/order_notifier.dart';
+import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/features/order/providers/payment_methods_provider.dart';
 import 'package:satonero_mobile/features/order/screens/add_order_screen.dart';
+import 'package:satonero_mobile/services/mostro_service.dart';
+import 'package:satonero_mobile/shared/notifiers/session_notifier.dart';
+import 'package:satonero_mobile/shared/providers/mostro_service_provider.dart';
+import 'package:satonero_mobile/shared/providers/mostro_storage_provider.dart';
+import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
 import 'package:satonero_mobile/shared/widgets/mostro_reactive_button.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_notifier.dart';
@@ -103,6 +114,11 @@ void main() {
     when(repository.mostroInstanceStream).thenAnswer((_) => info.stream);
     // The node info has NOT arrived yet when the screen opens.
     when(repository.mostroInstance).thenReturn(null);
+    // The submit button's notifier reads the public order book; an empty
+    // stream keeps the button's `_subscribeToPublicEvents` harmless.
+    when(repository.eventsStream).thenAnswer(
+      (_) => Stream<List<NostrEvent>>.value(const <NostrEvent>[]),
+    );
 
     final router = GoRouter(
       initialLocation: '/',
@@ -131,6 +147,18 @@ void main() {
               _FixedExchangeRateNotifier(100.0)),
           sharedPreferencesProvider
               .overrideWithValue(SharedPreferencesAsync()),
+          // The submit button (`MostroReactiveButton`) watches these; stub
+          // them so the screen renders without a live Mostro service/DB.
+          mostroServiceProvider
+              .overrideWith((ref) => _IdleMostroService(ref)),
+          sessionNotifierProvider
+              .overrideWith((ref) => _FixedSessionNotifier(ref)),
+          orderNotifierProvider.overrideWith(
+            (ref, id) => _FixedOrderNotifier(id, ref),
+          ),
+          mostroMessageStreamProvider.overrideWith(
+            (ref, id) => Stream<MostroMessage?>.value(null),
+          ),
         ],
         child: MaterialApp.router(
           routerConfig: router,
@@ -206,5 +234,42 @@ class _FixedSettingsNotifier extends SettingsNotifier {
       mostroPublicKey: 'a' * 64,
       defaultFiatCode: 'USD',
     );
+  }
+}
+
+/// The order notifier the button reads: its constructor side effects are
+/// stubbed so no DB/relay is needed for a form-level test.
+class _FixedOrderNotifier extends OrderNotifier {
+  _FixedOrderNotifier(super.orderId, super.ref) {
+    state = OrderState(
+      status: Status.pending,
+      action: actions.Action.newOrder,
+      order: null,
+    );
+  }
+
+  @override
+  Future<void> sync() async {}
+
+  @override
+  void subscribe() {}
+}
+
+class _IdleMostroService extends MostroService {
+  _IdleMostroService(super.ref);
+}
+
+class _FixedSessionNotifier extends SessionNotifier {
+  _FixedSessionNotifier(Ref ref)
+      : super(
+          ref,
+          MockSessionStorage(),
+          Settings(
+            relays: const [],
+            fullPrivacyMode: false,
+            mostroPublicKey: 'a' * 64,
+          ),
+        ) {
+    state = const [];
   }
 }
