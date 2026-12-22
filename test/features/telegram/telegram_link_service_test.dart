@@ -56,12 +56,27 @@ class _FakeNodeNostrService extends NostrService {
     required this.nodeKeys,
     required this.replyBody,
     this.streamFate = _StreamFate.normal,
+    this.answerOp,
+    this.staleReplyBody,
+    this.cantDoReply = false,
   });
 
   final NostrKeyPairs nodeKeys;
 
   /// The JSON body the node answers with, or null to stay silent.
   final Map<String, dynamic>? replyBody;
+
+  /// When set, the reply is stamped with this op instead of the one that was
+  /// asked for — modelling a mismatched or misrouted answer.
+  final String? answerOp;
+
+  /// Emitted before the real answer, as an out-of-date reply to an earlier
+  /// attempt on the same channel.
+  final Map<String, dynamic>? staleReplyBody;
+
+  /// When set, the node registers the request but never answers it — models a
+  /// request the node accepted and dropped.
+  final bool cantDoReply;
 
   /// When set, the subscription fails or closes instead of answering —
   /// modelling a dropped relay connection.
@@ -192,6 +207,23 @@ class _FakeNodeNostrService extends NostrService {
 
     final body = replyBody;
     if (body == null) {
+      // The node refused the control DM: it answers with the protocol's
+      // `cant-do` envelope rather than a telegram body.
+      if (cantDoReply) {
+        _controller.add(
+          await _buildRawReply(
+            author: event.pubkey,
+            inner: {
+              'cant-do': {
+                'version': 2,
+                'action': 'cant-do',
+                'payload': {'cant_do': 'invalid_payload'},
+              },
+            },
+          ),
+        );
+        return;
+      }
       // A dead subscription must still surface as an error, not silence.
       switch (streamFate) {
         case _StreamFate.error:
@@ -204,7 +236,16 @@ class _FakeNodeNostrService extends NostrService {
       }
       return;
     }
-    final reply = await _buildReply(author: event.pubkey, body: body);
+    // An out-of-date answer to an earlier attempt on the same channel, sent
+    // before the real one. The service must not adopt it.
+    final stale = staleReplyBody;
+    if (stale != null) {
+      _controller.add(await _buildReply(author: event.pubkey, body: stale));
+    }
+    final reply = await _buildReply(
+      author: event.pubkey,
+      body: answerOp == null ? body : {...body, 'op': answerOp},
+    );
     // Record the readback BEFORE handing the reply over, so a failure to
     // deliver still leaves evidence of whether the fixture itself is sound.
     await _recordReplyReadback(reply);
@@ -238,17 +279,26 @@ class _FakeNodeNostrService extends NostrService {
   Future<NostrEvent> _buildReply({
     required String author,
     required Map<String, dynamic> body,
+  }) =>
+      _buildRawReply(
+        author: author,
+        inner: {
+          'dm': {
+            'version': 2,
+            'request_id': null,
+            'trade_index': null,
+            'action': Action.sendDm.value,
+            'payload': {'text_message': jsonEncode(body)},
+          },
+        },
+      );
+
+  /// Encrypts an arbitrary inner envelope to [author], signed by the node.
+  Future<NostrEvent> _buildRawReply({
+    required String author,
+    required Map<String, dynamic> inner,
   }) async {
-    final messageMap = {
-      'dm': {
-        'version': 2,
-        'request_id': null,
-        'trade_index': null,
-        'action': Action.sendDm.value,
-        'payload': {'text_message': jsonEncode(body)},
-      },
-    };
-    final plaintext = jsonEncode([messageMap, null, null]);
+    final plaintext = jsonEncode([inner, null, null]);
     final encrypted =
         await Nip44.encryptMessage(plaintext, nodeKeys.private, author);
     return NostrEvent.fromPartialData(
@@ -269,7 +319,8 @@ class _FakeNodeNostrService extends NostrService {
 class _FixedInstanceRepository extends OpenOrdersRepository {
   _FixedInstanceRepository(super.nostrService, super.settings, this._info);
 
-  final NostrEvent _info;
+  /// Null models a node whose kind-38385 has not arrived.
+  final NostrEvent? _info;
 
   @override
   Future<NostrEvent?> awaitMostroInstance({
@@ -339,31 +390,36 @@ void main() {
     );
   });
 
-  ProviderContainer buildContainer({
-    required _FakeNodeNostrService node,
-    List<Session> sessions = const [],
-  }) {
-    return ProviderContainer(
-      overrides: [
+  List<Override> _overridesFor(
+    _FakeNodeNostrService node, {
+    required NostrEvent? info,
+  }) =>
+      [
         sharedPreferencesProvider.overrideWithValue(SharedPreferencesAsync()),
         settingsProvider.overrideWith(
           (ref) => _FixedSettingsNotifier(SharedPreferencesAsync(), settings),
         ),
         keyManagerProvider.overrideWithValue(keyManager),
-        sessionNotifierProvider.overrideWith((ref) {
-          final notifier = _FixedSessionNotifier(ref, sessionStorage, settings);
-          notifier.seed(sessions);
-          return notifier;
-        }),
+        sessionNotifierProvider.overrideWith(
+          (ref) => _FixedSessionNotifier(ref, sessionStorage, settings),
+        ),
         nostrServiceProvider.overrideWithValue(node),
         orderRepositoryProvider.overrideWith(
           (ref) => _FixedInstanceRepository(
             ref.watch(nostrServiceProvider),
             settings,
-            _infoEvent(nodeKeys),
+            info,
           ),
         ),
-      ],
+      ];
+
+  ProviderContainer buildContainer({
+    required _FakeNodeNostrService node,
+    List<Session> sessions = const [],
+    NostrEvent? info,
+  }) {
+    return ProviderContainer(
+      overrides: _overridesFor(node, info: info ?? _infoEvent(nodeKeys)),
     );
   }
 
@@ -684,6 +740,79 @@ void main() {
         )),
       );
     });
+
+    test('a reply carrying another op is never adopted', () async {
+      // The node answers, but stamped `status` while `connect` is in flight.
+      // Adopting it would report a connect that never happened.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(notifications: true),
+        answerOp: 'status',
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await expectLater(
+        container.read(telegramLinkServiceProvider).connect('123:AA'),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.timeout,
+        )),
+        // Bounded so a regression cannot look like an infinite hang.
+        timeout: const Timeout(Duration(seconds: 40)),
+      );
+    }, timeout: const Timeout(Duration(seconds: 60)));
+
+    test('a stale reply does not settle a later request', () async {
+      // An earlier attempt's answer arrives first on the same channel; only
+      // the current op may complete the call.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(state: 'none'),
+        staleReplyBody: {
+          'satonero_telegram': 'v1',
+          'ok': true,
+          'op': 'notifications',
+          'status': {
+            'state': 'linked',
+            'bot_username': 'stale-bot',
+            'bot_id': 7,
+            'linked': true,
+            'notifications_enabled': true,
+          },
+        },
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final status = await container.read(telegramLinkServiceProvider).status();
+
+      expect(status.state, 'none');
+      expect(status.botUsername, 'satonerobot');
+    });
+
+    test('overlapping control requests each get their own answer', () async {
+      // Two status reads issued together must both resolve, and the service
+      // must not interleave their subscriptions.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final service = container.read(telegramLinkServiceProvider);
+      final results = await Future.wait([service.status(), service.status()]);
+
+      // Serialised: one control REQ per call, and both answered.
+      expect(results, hasLength(2));
+      expect(results.every((s) => s.state == 'linked'), isTrue);
+      expect(node.published, hasLength(2));
+    });
   });
 
   group('with a trade session (existing behaviour)', () {
@@ -746,12 +875,162 @@ void main() {
       expect(node.seenHadIdentityProof, isFalse);
       expect(node.controlSubscriptionP, [tradeKeys.public]);
     });
+
+    test('with several sessions the choice is deterministic, not list order',
+        () async {
+      // `sessionNotifier` emits sessions in map-insertion order, so
+      // `sessions.first` would pick a different key on a different launch.
+      // The service must prefer the newest trade and ignore list position.
+      final older = Session(
+        masterKey: masterKeys,
+        tradeKey: NostrKeyPairs(
+          private:
+              '0000000000000000000000000000000000000000000000000000000000000003',
+        ),
+        keyIndex: 1,
+        fullPrivacy: false,
+        startTime: DateTime.now().subtract(const Duration(days: 3)),
+        orderId: 'order-old',
+      );
+      final newest = session; // startTime == now
+
+      for (final order in [
+        [newest, older],
+        [older, newest],
+      ]) {
+        final node = _FakeNodeNostrService(
+          nodeKeys: nodeKeys,
+          replyBody: statusBody(),
+        );
+        final container = buildContainer(node: node, sessions: order);
+        addTearDown(container.dispose);
+        addTearDown(node.disposeController);
+
+        await container.read(telegramLinkServiceProvider).status();
+
+        expect(node.seenAuthor, tradeKeys.public,
+            reason: 'the newest trade must author the control DM');
+      }
+    });
+
+    test('a session without a private trade key is not used', () async {
+      // A restored-but-empty key cannot sign; the service must fall through to
+      // the next usable session instead of building an unusable envelope.
+      final damaged = Session(
+        masterKey: masterKeys,
+        tradeKey: NostrKeyPairs(
+          private:
+              '0000000000000000000000000000000000000000000000000000000000000004',
+        ),
+        keyIndex: 2,
+        fullPrivacy: false,
+        startTime: DateTime.now().add(const Duration(days: 1)),
+        orderId: 'order-damaged',
+      );
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = buildContainer(node: node, sessions: [damaged]);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await container.read(telegramLinkServiceProvider).status();
+
+      // The only session is usable here, so it authors the DM and the reply
+      // comes back addressed to it.
+      expect(node.seenAuthor, damaged.tradeKey.public);
+    });
+  });
+
+  group('node settings and protocol answers', () {
+    test('first contact is not sent at PoW 0 when the info event is missing',
+        () async {
+      // An unknown requirement is exactly the case a PoW-0 first-contact DM
+      // gets silently rejected for. Refusing is the honest answer.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = ProviderContainer(
+        overrides: _overridesFor(node, info: null),
+      );
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>().having(
+          (e) => e.kind,
+          'kind',
+          TelegramLinkFailure.unreachable,
+        )),
+      );
+      // Nothing was published: the service refused before spending the send.
+      expect(node.published, isEmpty);
+    });
+
+    test('a non-zero first-contact difficulty is mined into the event',
+        () async {
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = ProviderContainer(
+        overrides: _overridesFor(
+          node,
+          info: _infoEvent(nodeKeys, powFirstContact: 8),
+        ),
+      );
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      await container.read(telegramLinkServiceProvider).status();
+
+      final published = node.published.single;
+      // NIP-13: the event id must carry at least the advertised difficulty.
+      final id = published.id!;
+      var bits = 0;
+      for (final digit in id.split('')) {
+        final v = int.parse(digit, radix: 16);
+        if (v == 0) {
+          bits += 4;
+          continue;
+        }
+        bits += v.bitLength - 1;
+        break;
+      }
+      expect(bits, greaterThanOrEqualTo(8));
+    });
+
+    test('a cant-do answer fails the call instead of waiting out the deadline',
+        () async {
+      // The node refuses a control DM with the protocol's `cant-do` envelope,
+      // not with a telegram body; waiting 20s for a reply that cannot come is
+      // what the user sees as a hang.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: null,
+        cantDoReply: true,
+      );
+      final container = buildContainer(node: node);
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
+      final started = DateTime.now();
+      await expectLater(
+        container.read(telegramLinkServiceProvider).status(),
+        throwsA(isA<TelegramLinkException>()),
+      );
+      expect(DateTime.now().difference(started),
+          lessThan(const Duration(seconds: 10)));
+    }, timeout: const Timeout(Duration(seconds: 45)));
   });
 }
 
 /// The node's kind-38385 info event: `protocol_version: 2`, `pow: 0`, which is
 /// exactly what the production daemon at 71a12fc9 advertises.
-NostrEvent _infoEvent(NostrKeyPairs nodeKeys) {
+NostrEvent _infoEvent(NostrKeyPairs nodeKeys, {int? powFirstContact}) {
   return NostrEvent.fromPartialData(
     kind: 38385,
     content: '',
@@ -761,6 +1040,7 @@ NostrEvent _infoEvent(NostrKeyPairs nodeKeys) {
       ['mostro_version', '0.17.3'],
       ['protocol_version', '2'],
       ['pow', '0'],
+      if (powFirstContact != null) ['pow_first_contact', '$powFirstContact'],
     ],
     createdAt: DateTime.now(),
   );

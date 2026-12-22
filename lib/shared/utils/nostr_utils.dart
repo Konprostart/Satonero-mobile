@@ -636,9 +636,33 @@ class NostrUtils {
     final dm = item['dm'];
     if (dm is! Map) return false;
     if (dm['action'] != 'send-dm') return false;
-    final payload = dm['payload'];
+    final payload = item['dm']['payload'];
     if (payload is! Map) return false;
     return true;
+  }
+
+  /// The wire marker Satonero's Telegram control messages carry.
+  static const telegramControlMarker = 'satonero_telegram';
+
+  /// True when [item] is a Telegram control message rather than a real DM.
+  ///
+  /// The app sends control messages as an ordinary `SendDm` whose text body is
+  /// `{"satonero_telegram":"v1",...}`, and the node answers the same way. Those
+  /// are not admin or dispute conversations: they must never surface as an
+  /// order notification, and they are handled by the Telegram service alone.
+  static bool isTelegramControl(dynamic item) {
+    if (item is! Map) return false;
+    final dm = item['dm'];
+    final body = dm is Map ? dm['payload'] : item['payload'];
+    if (body is! Map) return false;
+    final text = body['text_message'];
+    if (text is! String || !text.contains(telegramControlMarker)) return false;
+    try {
+      final decoded = jsonDecode(text);
+      return decoded is Map && decoded[telegramControlMarker] != null;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// [cacheConversationKey] must be false when either side of the pair is a

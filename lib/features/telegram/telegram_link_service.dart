@@ -135,9 +135,29 @@ class TelegramLinkService {
   static const _marker = 'satonero_telegram';
   static const _version = 'v1';
 
+  /// Serialises control requests.
+  ///
+  /// The node answers on the same DM channel the request was sent from, so two
+  /// overlapping requests share one subscription key and can each hear the
+  /// other's reply. Running them one at a time keeps every answer matched to
+  /// the request that caused it; the `op` check inside the listener is the
+  /// second line of defence against a late reply from an earlier attempt.
+  Future<void> _queue = Future<void>.value();
+
   /// Sends `{"satonero_telegram":"v1","op":...}` to the node and waits for
   /// the reply, which is itself a `TextMessage` DM.
   Future<TelegramLinkStatus> _call(
+    String op, {
+    String? token,
+    bool? enabled,
+  }) {
+    final result = _queue.then((_) => _callNow(op, token: token, enabled: enabled));
+    // Keep the chain alive whatever the previous call did.
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<TelegramLinkStatus> _callNow(
     String op, {
     String? token,
     bool? enabled,
@@ -164,10 +184,9 @@ class TelegramLinkService {
     // order; demanding a session here is what made `connect` unreachable and
     // the Settings switch dead. A trade session is still preferred when it
     // exists, because it is the key the app already talks to the node with.
-    final sessions = _ref.read(sessionNotifierProvider);
-    final session = sessions.isNotEmpty ? sessions.first : null;
-    final hasSession = session != null && session.tradeKey.private.isNotEmpty;
-    final activeSession = hasSession ? session : null;
+    final session = _pickControlSession(_ref.read(sessionNotifierProvider));
+    final hasSession = session != null;
+    final activeSession = session;
 
     // Who authors the DM, whether to prove a separate identity, and which key
     // the reply must be addressed to. With no trade session the master key is
@@ -209,9 +228,30 @@ class TelegramLinkService {
     // concerned, so it mines at the advertised first-contact difficulty (the
     // same lane `restore` uses). A trade key that already has a trade keeps
     // the base `pow` it has always used.
+    //
+    // When the node's info event has not arrived we do not know its
+    // requirement. Sending first contact at PoW 0 would be rejected by any
+    // node that asks for more, and the user would read it as a Telegram
+    // failure; waiting for the info event (which `awaitMostroInstance` already
+    // blocks on) and failing clearly is the honest answer.
+    if (mostroInstance == null) {
+      // The session path has always fallen back to the base PoW here (a known
+      // trade key only needs `pow`, not the first-contact gate), so it keeps
+      // doing that. First contact cannot: an unknown PoW is exactly the case
+      // that would be silently rejected.
+      if (!hasSession) {
+        throw const TelegramLinkException(
+          'The node has not advertised its settings yet',
+          kind: TelegramLinkFailure.unreachable,
+        );
+      }
+      logger.w(
+        'telegram: node info unavailable, sending from a trade key with PoW 0',
+      );
+    }
     final difficulty = hasSession
         ? (mostroInstance?.pow ?? 0)
-        : (mostroInstance?.effectiveFirstContactPow ?? 0);
+        : mostroInstance!.effectiveFirstContactPow;
 
     final event = await message.wrapForTransport(
       protocolVersion: mostroInstance?.protocolVersion,
@@ -256,6 +296,22 @@ class TelegramLinkService {
             if (decoded is! List || decoded.isEmpty) return;
             var inner = decoded[0];
             if (inner is! Map<String, dynamic>) return;
+            // The node answers a refused control DM with the protocol's
+            // `cant-do` envelope (it goes through the same `manage_errors`
+            // path as any other action), not with a `satonero_telegram` body.
+            // Without this the caller waits out the whole deadline for a
+            // reply that will never come.
+            if (inner.containsKey('cant-do') &&
+                inner['cant-do'] is Map<String, dynamic> &&
+                !reply.isCompleted) {
+              reply.complete({
+                _marker: _version,
+                'ok': false,
+                'op': op,
+                'error': 'rejected by the node',
+              });
+              return;
+            }
             // The wire envelope wraps the body in the channel discriminator
             // (`dm`, `order`, `cant-do`, …). The node answers a control DM
             // with `Message::new_dm`, so `dm` is what its reply carries.
@@ -269,6 +325,13 @@ class TelegramLinkService {
             final body = jsonDecode(text);
             if (body is Map<String, dynamic> &&
                 body['satonero_telegram'] == _version &&
+                // Only accept the answer to *this* request. Two control
+                // requests can overlap (a status refresh while the user
+                // presses Connect), and both subscriptions hear both replies;
+                // without the op check a `connect` could adopt a `status`
+                // payload — or a stale answer to an earlier attempt could
+                // settle a later one.
+                body['op'] == op &&
                 !reply.isCompleted) {
               reply.complete(body);
             }
@@ -332,6 +395,29 @@ class TelegramLinkService {
     } finally {
       await sub?.cancel();
     }
+  }
+
+  /// The session a control message is sent from, chosen deterministically.
+  ///
+  /// `sessionNotifier` builds its list from map insertion order, so taking
+  /// `sessions.first` sent a control DM from whichever trade happened to be
+  /// rehydrated first — a different key on a different launch. That matters
+  /// because the reply is addressed to the sending key and the node keys its
+  /// link row on the identity that sends the message.
+  ///
+  /// The rule is: the session that can actually carry a DM (a private trade
+  /// key), newest trade first, with `keyIndex` and `orderId` as tie-breakers
+  /// so the same state always yields the same key.
+  static Session? _pickControlSession(List<Session> sessions) {
+    final usable = sessions.where((s) => s.tradeKey.private.isNotEmpty).toList()
+      ..sort((a, b) {
+        final byStart = b.startTime.compareTo(a.startTime);
+        if (byStart != 0) return byStart;
+        final byIndex = b.keyIndex.compareTo(a.keyIndex);
+        if (byIndex != 0) return byIndex;
+        return (a.orderId ?? '').compareTo(b.orderId ?? '');
+      });
+    return usable.isEmpty ? null : usable.first;
   }
 
   /// Maps a daemon `error` string to the user-facing failure kind.
