@@ -193,6 +193,9 @@ class _NoopExchangeService extends ExchangeService {
   @override
   Future<double> getExchangeRate(String fromCurrency, String toCurrency) async =>
       100.0;
+
+  @override
+  Future<Map<String, String>> getCurrencyCodes() async => const {};
 }
 
 class _FixedSettingsNotifier extends SettingsNotifier {
