@@ -61,6 +61,9 @@ class _FakeNodeNostrService extends NostrService {
   String? seenId;
   bool? seenVerifyPassed;
 
+  /// Which channel key carried the control message (`order` for SendDm).
+  String? seenWrapperKey;
+
   /// How many replies the fake actually handed to the subscription.
   int deliveries = 0;
 
@@ -111,14 +114,22 @@ class _FakeNodeNostrService extends NostrService {
         identityProof is List ? identityProof[0] as String : event.pubkey;
 
     final dm = messageMap['dm'] as Map<String, dynamic>?;
-    final payload = dm?['payload'] as Map<String, dynamic>?;
+    final wrapperKey = messageMap.keys.firstWhere(
+      (k) => k != 'satonero_telegram',
+      orElse: () => '<none>',
+    );
+    seenWrapperKey = wrapperKey;
+    // The app wraps every non-restore action under its action channel key, so
+    // accept whichever key carries the kind rather than assuming `dm`.
+    final envelope = dm ?? (messageMap[wrapperKey] as Map<String, dynamic>?);
+    final payload = envelope?['payload'] as Map<String, dynamic>?;
     final text = payload?['text_message'] as String?;
 
     // Mirror `MessageKind::verify()` for `Action::SendDm` one-to-one: the
     // message must carry an `id`, and satonero-core parses that `id` as a
     // `Uuid`. A control DM that fails this is dropped by the node with no
     // reply at all — it must not be answered here either.
-    final rawId = dm?['id'];
+    final rawId = envelope?['id'];
     seenId = rawId as String?;
     seenVerifyPassed =
         rawId is String && _uuidV4.hasMatch(rawId) && text != null;
@@ -340,6 +351,7 @@ void main() {
       expect(node.lastReplyPlaintext, isNotNull);
       expect(node.deliveries, 1);
       expect(callError, isNull);
+      expect(node.seenWrapperKey, 'order');
 
       // The DM is authored by the master key, so the node sees
       // identity == sender and answers on that same key.
