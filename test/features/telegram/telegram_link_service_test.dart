@@ -390,7 +390,7 @@ void main() {
     );
   });
 
-  List<Override> _overridesFor(
+  List<Override> overridesFor(
     _FakeNodeNostrService node, {
     required NostrEvent? info,
   }) =>
@@ -419,7 +419,7 @@ void main() {
     NostrEvent? info,
   }) {
     return ProviderContainer(
-      overrides: _overridesFor(node, info: info ?? _infoEvent(nodeKeys)),
+      overrides: overridesFor(node, info: info ?? _infoEvent(nodeKeys)),
     );
   }
 
@@ -760,8 +760,6 @@ void main() {
           'kind',
           TelegramLinkFailure.timeout,
         )),
-        // Bounded so a regression cannot look like an infinite hang.
-        timeout: const Timeout(Duration(seconds: 40)),
       );
     }, timeout: const Timeout(Duration(seconds: 60)));
 
@@ -953,7 +951,7 @@ void main() {
         replyBody: statusBody(),
       );
       final container = ProviderContainer(
-        overrides: _overridesFor(node, info: null),
+        overrides: overridesFor(node, info: null),
       );
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
@@ -977,7 +975,7 @@ void main() {
         replyBody: statusBody(),
       );
       final container = ProviderContainer(
-        overrides: _overridesFor(
+        overrides: overridesFor(
           node,
           info: _infoEvent(nodeKeys, powFirstContact: 8),
         ),

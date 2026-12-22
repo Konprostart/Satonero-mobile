@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/data/models/enums/action.dart';
 import 'package:satonero_mobile/data/models/mostro_message.dart';
+import 'package:satonero_mobile/data/models/session.dart';
 import 'package:satonero_mobile/data/models/text_message.dart';
 import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
@@ -424,8 +425,10 @@ class TelegramLinkService {
   /// key), newest trade first, with `keyIndex` and `orderId` as tie-breakers
   /// so the same state always yields the same key.
   static Session? _pickControlSession(List<Session> sessions) {
-    final usable = sessions.where((s) => s.tradeKey.private.isNotEmpty).toList()
-      ..sort((a, b) {
+    final usable = <Session>[
+      for (final s in sessions)
+        if (s.tradeKey.private.isNotEmpty) s,
+    ]..sort((a, b) {
         final byStart = b.startTime.compareTo(a.startTime);
         if (byStart != 0) return byStart;
         final byIndex = b.keyIndex.compareTo(a.keyIndex);
