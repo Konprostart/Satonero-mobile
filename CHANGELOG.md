@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.2] - 2026-12-23
+
+### Fixed
+- fix(node): default to Satonero's own node and relay, not upstream Mostro (0c686d3)
+
+### Changed
+- chore: bump version to 1.15.2+1201 for the Satonero default node release (532ea26)
+- test: start relay-matching tests from an empty relay list (7cff552)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
