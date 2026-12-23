@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mockito/mockito.dart';
 import 'package:satonero_mobile/core/config.dart';
+import 'package:satonero_mobile/core/config/communities.dart';
 import 'package:satonero_mobile/data/models/enums/storage_keys.dart';
 import 'package:satonero_mobile/data/repositories/open_orders_repository.dart';
 import 'package:satonero_mobile/features/community/community.dart';
@@ -37,14 +38,33 @@ void main() {
   });
 
   group('fresh install defaults', () {
-    test('no Mostro daemon is selected unless a build pins one', () async {
-      expect(Config.mostroPubKey, isEmpty);
+    test('the Satonero public node and its primary relay are the default',
+        () async {
+      expect(Config.mostroPubKey, Config.defaultMostroPubKey);
+      expect(Config.mostroPubKey, satoneroNodePubkey);
+      expect(Config.mostroPubKey, isNot(_upstreamPubkey));
+      expect(Config.primaryRelay, 'wss://relay.damus.io');
+      expect(Config.bootstrapRelays, [
+        'wss://relay.damus.io',
+        'wss://nos.lol',
+      ]);
 
       final notifier = SettingsNotifier(SharedPreferencesAsync());
       await notifier.init();
 
-      expect(notifier.state.mostroPublicKey, isEmpty);
+      expect(notifier.state.mostroPublicKey, satoneroNodePubkey);
       expect(notifier.state.mostroPublicKey, isNot(_upstreamPubkey));
+      expect(notifier.state.relays, [Config.primaryRelay]);
+    });
+
+    test('the upstream Mostro daemon stays a separate, labelled community',
+        () {
+      final mostro = trustedCommunities
+          .firstWhere((c) => c.pubkey == _upstreamPubkey);
+      expect(mostro.region.toLowerCase(), contains('mostro'));
+      // The Satonero entry is its own distinct entry, listed first.
+      expect(trustedCommunities.first.pubkey, satoneroNodePubkey);
+      expect(trustedCommunities.first.region, 'Satonero');
     });
   });
 
@@ -138,7 +158,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Skip selects the default community node',
+    testWidgets('Skip selects the Satonero node, never the upstream Mostro daemon',
         (tester) async {
       await pumpSelector(tester);
       final ctx = tester.element(find.byType(CommunitySelectorScreen));
@@ -149,7 +169,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(settingsProvider).mostroPublicKey,
-          _upstreamPubkey);
+          satoneroNodePubkey);
+      expect(container.read(settingsProvider).mostroPublicKey,
+          isNot(_upstreamPubkey));
       expect(await persistedCommunitySelected(tester), isTrue);
       expect(find.text('HOME'), findsOneWidget);
     });
@@ -165,7 +187,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CommunitySelectorScreen), findsOneWidget);
-      expect(container.read(settingsProvider).mostroPublicKey, isEmpty);
+      expect(container.read(settingsProvider).mostroPublicKey,
+          satoneroNodePubkey);
       expect(await persistedCommunitySelected(tester), isNot(true));
     });
 

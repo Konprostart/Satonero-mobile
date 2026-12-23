@@ -356,8 +356,9 @@ class _CommunitySelectorScreenState
     await _runSelection(() => _selectAndProceed(_selectedPubkey!));
   }
 
-  /// Skip selects the default community node so advertisements can load,
-  /// while keeping the choice visible and changeable afterwards.
+  /// Skip selects Satonero's own node so advertisements can load, while
+  /// keeping the choice visible and changeable afterwards. It never selects the
+  /// upstream Mostro daemon (that is a regular community option only).
   Future<void> _onSkip(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -377,7 +378,7 @@ class _CommunitySelectorScreenState
       ),
     );
     if (confirmed != true) return;
-    await _runSelection(() => _selectAndProceed(defaultMostroPubkey));
+    await _runSelection(() => _selectAndProceed(satoneroNodePubkey));
   }
 
   Future<void> _onUseCustomNode(BuildContext context) async {

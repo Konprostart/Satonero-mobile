@@ -35,11 +35,12 @@ Mirrored from [mostro.community](https://github.com/MostroP2P/community). Define
 
 | Region | Pubkey (truncated) | Social |
 |--------|-------------------|--------|
+| Satonero | `84baf7e4be20...b98d` | (Satonero public node — default and what Skip selects) |
 | Cuba | `00000235a3e9...1366a` | [Telegram](https://t.me/Cuba_Bitcoin), [Website](https://cubabitcoin.org/kmbalache/) |
 | Spain | `0000cc02101e...36b40` | [Telegram](https://t.me/nostromostro) |
 | Colombia | `00000978acc5...8441b` | [Telegram](https://t.me/ColombiaP2P), [X](https://x.com/ColombiaP2P) |
 | Bolivia | `00007cb3305f...3f91` | [Telegram](https://t.me/btcxbolivia), [X](https://x.com/btcxbolivia), [Instagram](https://www.instagram.com/btcxbolivia) |
-| Default | `82fa8cb978b4...8390` | (fallback when user skips) |
+| Mostro (upstream) | `82fa8cb978b4...8390` | (upstream Mostro daemon — regular option, never selected implicitly) |
 
 **Single source of truth:** `Config.trustedMostroNodes` is derived from `trustedCommunities` at runtime, eliminating duplication between the node system and community config.
 
@@ -258,7 +259,7 @@ Previously hardcoded as a single entry (`Mostro P2P`). Now derived from `trusted
 |                               |
 |  gear  Use a custom node      |  <- Opens AddCustomNodeDialog
 |  [========= Done =========]  |  <- Confirm button (visible after selection)
-|       Skip for now            |  <- Uses defaultMostroPubkey
+|       Skip for now            |  <- Uses satoneroNodePubkey
 +-----------------------------+
 ```
 
@@ -278,7 +279,7 @@ Previously hardcoded as a single entry (`Mostro P2P`). Now derived from `trusted
 |--------|----------|
 | **Tap card** | Sets `_selectedPubkey`, shows confirm button |
 | **Confirm** | `_selectAndProceed()`: ensures node exists, selects it, marks community selected, navigates to `/` |
-| **Skip** | Same as confirm but uses `defaultMostroPubkey` |
+| **Skip** | Same as confirm but selects `satoneroNodePubkey` (Satonero's own node) |
 | **Use custom node** | Opens `AddCustomNodeDialog`; if a node was added (detected via set-diff on pubkeys), auto-selects it and proceeds |
 
 ### _selectAndProceed() Flow

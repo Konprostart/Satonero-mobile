@@ -39,10 +39,11 @@ class SettingsNotifier extends StateNotifier<Settings> {
 
   static Settings _defaultSettings() {
     return Settings(
-      // No relays are seeded: the active list holds only relays discovered from
-      // the Mostro kind 10002 plus user relays. On a fresh install this is empty
-      // and NostrService connects to the bootstrap relays to discover them.
-      relays: const [],
+      // A fresh install starts on Satonero's primary relay (with the fallback
+      // in Config.bootstrapRelays used only if it is unreachable), and on the
+      // Satonero public node. Existing installs keep whatever they saved: this
+      // is only the value used when nothing is stored yet.
+      relays: const [Config.primaryRelay],
       fullPrivacyMode: Config.fullPrivacyMode,
       mostroPublicKey: Config.mostroPubKey,
       selectedLanguage: null,

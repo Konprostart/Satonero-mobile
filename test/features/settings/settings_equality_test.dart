@@ -44,6 +44,10 @@ void main() {
           InMemorySharedPreferencesAsync.empty();
       final notifier = SettingsNotifier(SharedPreferencesAsync());
       addTearDown(notifier.dispose);
+      // Start from an explicit relay list (the fresh-install default now
+      // carries Satonero's primary relay), so updating to the same value is
+      // a value-equal replacement rather than a real change.
+      await notifier.updateRelays(<String>[]);
       var notifications = 0;
       notifier.addListener((_) => notifications++, fireImmediately: false);
 
