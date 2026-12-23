@@ -21,8 +21,13 @@ Future<void> withNotifier(
   required bool allowInsecure,
   required Future<void> Function(RelaysNotifier notifier) body,
 }) async {
+  final settings = SettingsNotifier(SharedPreferencesAsync());
+  // The fresh-install default now carries Satonero's primary relay; these
+  // tests exercise URL/blacklist normalisation, so start from an install with
+  // no seed relay to keep their original expectation independent of it.
+  await settings.updateRelays(<String>[]);
   final notifier = RelaysNotifier(
-    SettingsNotifier(SharedPreferencesAsync()),
+    settings,
     _FakeRef(),
     urlValidator: RelayUrlValidator(allowInsecure: allowInsecure),
   );
