@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dart_nostr/dart_nostr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,7 @@ import 'package:satonero_mobile/shared/providers/order_repository_provider.dart'
 // maxOrderAmount) the sats-range validation reads.
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
+import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:uuid/uuid.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/utils/order_amount_limits.dart';
@@ -56,6 +58,13 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
   String? _fixedPriceRangeError;
   Timer? _fixedPriceRangeErrorTimer;
 
+  /// The node's kind-38385 info event carries the order limits the amount
+  /// validation depends on. It arrives asynchronously, often after the user
+  /// has already typed an amount: without this subscription the form kept
+  /// the "node information is not available yet" error until some later
+  /// user action re-ran the validation.
+  StreamSubscription<NostrEvent>? _mostroInstanceSubscription;
+
   List<String> _selectedPaymentMethods = [];
 
   /// Custom payment methods committed via the "Add" button (unlimited).
@@ -65,6 +74,20 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
   void initState() {
     super.initState();
     _customPaymentMethodController.addListener(_onCustomPaymentMethodChanged);
+
+    // Re-run the amount validation when the node's info event arrives (or a
+    // newer one replaces it): the limits it carries decide whether the
+    // user's amount is valid. The user may have typed it before the node
+    // answered, so the first validation can have failed with
+    // `mostroInstanceNotAvailable`.
+    _mostroInstanceSubscription = ref
+        .read(orderRepositoryProvider)
+        .mostroInstanceStream
+        .listen(_onMostroInstanceChanged, onError: (Object e) {
+      // A broken stream must never break the form; the next amount edit
+      // still re-validates against whatever the repository has cached.
+      logger.w('mostro instance listener error: $e');
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final GoRouterState state = GoRouterState.of(context);
@@ -94,6 +117,7 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
 
   @override
   void dispose() {
+    _mostroInstanceSubscription?.cancel();
     _fixedPriceRangeErrorTimer?.cancel();
     _scrollController.dispose();
     _lightningAddressController.dispose();
@@ -106,6 +130,22 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
 
   void _onCustomPaymentMethodChanged() {
     setState(() {});
+  }
+
+  /// The node's limits changed (or arrived for the first time): recompute
+  /// the amount validation so the "node information is not available" error
+  /// disappears and Submit enables without the user touching the form again.
+  void _onMostroInstanceChanged(NostrEvent _) {
+    if (!mounted) return;
+    // Only re-validate once the user has entered something to validate; an
+    // untouched form must not suddenly show a limits error.
+    final hasAmount = (_minFiatAmount != null && _minFiatAmount! > 0) ||
+        (_maxFiatAmount != null && _maxFiatAmount! > 0) ||
+        _satsAmountController.text.trim().isNotEmpty;
+    if (!hasAmount && _validationError == null) return;
+    setState(() {
+      _validationError = _validateAllAmounts();
+    });
   }
 
   /// Strips characters that would corrupt the comma-separated
