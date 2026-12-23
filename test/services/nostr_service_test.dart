@@ -150,6 +150,21 @@ void main() {
       expect(reconnectAttempts, isEmpty);
     });
 
+    test('stops retrying for good once supervision is stopped', () async {
+      // What disconnect and provider disposal rely on: an attempt that is
+      // already in flight when the schedule is stopped must not arm the next
+      // one, or the timer outlives the widget tree (or container) that owned it.
+      service.beginConnectivitySupervisionForTest(const [primary]);
+      await waitUntil(() => reconnectAttempts.length >= 1);
+
+      service.stopConnectivitySupervision();
+      final attempts = reconnectAttempts.length;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(reconnectAttempts, hasLength(attempts));
+      expect(service.unreachableRelays, isEmpty);
+    });
+
     test('retries a relay that refuses the upgrade until it answers again',
         () async {
       // Cloudflare answers the primary relay's upgrade request with HTTP 503.

@@ -163,6 +163,12 @@ class NostrService {
   Duration _connectRetryBackoff = Config.relayConnectRetryInitialBackoff;
   int _connectRetryAttempt = 0;
 
+  /// True while the retry schedule may run. [stopConnectivitySupervision]
+  /// clears it, and an attempt that is already in flight checks it before
+  /// arming the next one: cancelling the timer it came from is not enough,
+  /// because that attempt outlives the cancellation.
+  bool _connectSupervisionActive = false;
+
   /// Retry schedule. Overridable in tests, which must not wait minutes.
   @visibleForTesting
   Duration connectRetryInitialBackoff = Config.relayConnectRetryInitialBackoff;
@@ -203,6 +209,7 @@ class NostrService {
   /// Records which relays did not complete their handshake during init and
   /// starts retrying them.
   void _superviseRelayConnectivity(List<String> relays) {
+    _connectSupervisionActive = true;
     _connectRetryTimer?.cancel();
     _connectRetryTimer = null;
     _connectRetryBackoff = connectRetryInitialBackoff;
@@ -221,6 +228,7 @@ class NostrService {
   }
 
   void _scheduleConnectRetry() {
+    if (!_connectSupervisionActive) return;
     _connectRetryTimer?.cancel();
     _connectRetryTimer = Timer(_connectRetryBackoff, () {
       unawaited(_retryRelayConnections());
@@ -267,6 +275,10 @@ class NostrService {
       logger.w('Relay handshake retry failed: $e');
     }
 
+    // The service may have been disconnected or disposed while this attempt was
+    // in flight; a stopped schedule must not arm another timer.
+    if (!_connectSupervisionActive) return;
+
     final stillUnreachable = <String>[];
     for (final relay in relays) {
       if (_isRelaySocketOpen(relay)) {
@@ -306,6 +318,7 @@ class NostrService {
   /// stopped explicitly instead of outliving the app container (and the widget
   /// tree that owns it).
   void stopConnectivitySupervision() {
+    _connectSupervisionActive = false;
     _connectRetryTimer?.cancel();
     _connectRetryTimer = null;
     _unreachableRelays.clear();
