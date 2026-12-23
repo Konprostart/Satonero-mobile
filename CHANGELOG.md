@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.3] - 2026-12-23
+
+### Fixed
+- fix(telegram): link without waiting for the node's kind-38385 event (ba31846)
+- fix(relays): drive the handshake retry from the relay health monitor (4e61299)
+- fix(relays): do not re-arm the retry timer after supervision is stopped (771edc9)
+- fix(relays): cancel the retry schedule when the service provider is disposed (da19c80)
+- fix(relays): satisfy the analyzer and stop leaked retry timers in tests (909cadf)
+- fix(relays): use the node relay pair as fallback and retry failed handshakes (11f06d7)
+
+### Changed
+- chore: bump version to 1.15.3+1202 for the relay-fallback and Telegram-link release (dd93136)
+- test(relays): fix the prefer_is_empty lint and use tear-offs (4b9ed7f)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
