@@ -40,16 +40,38 @@ String nameWithRegionFlag(String name, String? region) {
   return '$name $flag';
 }
 
+/// Satonero's own public Mostro node (Nostr identity of the Satonero node).
+///
+/// It is the default the app uses on a fresh install and what Skip selects,
+/// so a new user lands on Satonero rather than on a third-party Mostro
+/// daemon. It is listed in [trustedCommunities] as the first entry.
+const String satoneroNodePubkey =
+    '84baf7e4be209756caefa7fd50edd14265d1d52619449aa9a55fb3c14d8fb98d';
+
 /// Upstream third-party Mostro daemon pubkey, listed as a regular community
-/// option. Skip selects it after the user confirms the default-community
-/// dialog (community_selector_screen.dart _onSkip). Satonero does not
-/// operate this daemon.
-const String defaultMostroPubkey =
+/// option. It is never selected implicitly: it is just another Mostro
+/// community the user may pick explicitly. Satonero does not operate this
+/// daemon.
+const String upstreamMostroPubkey =
     '82fa8cb978b43c79b2156585bac2c011176a21d2aead6d9f7c575c005be88390';
 
-/// Third-party Mostro communities mirrored from mostro.community.
-/// These are not Satonero-operated services.
+/// Backwards-compatible alias for [upstreamMostroPubkey]: the upstream daemon
+/// that the legacy Skip button (and, before this change, Skip again) selected.
+/// Kept so the legacy-daemon migration and existing tests still compile; it is
+/// no longer the value Skip selects.
+const String defaultMostroPubkey = upstreamMostroPubkey;
+
+/// Third-party Mostro communities mirrored from mostro.community, plus
+/// Satonero's own node first and the upstream Mostro daemon last, clearly
+/// labelled as Mostro. The Satonero and Mostro-listed entries are regular
+/// community options; only [satoneroNodePubkey] is the fresh-install default
+/// and what Skip selects.
 const List<CommunityConfig> trustedCommunities = [
+  CommunityConfig(
+    pubkey: satoneroNodePubkey,
+    region: 'Satonero',
+    social: [],
+  ),
   CommunityConfig(
     pubkey:
         '00000235a3e904cfe1213a8a54d6f1ec1bef7cc6bfaabd6193e82931ccf1366a',
@@ -109,8 +131,10 @@ const List<CommunityConfig> trustedCommunities = [
     ],
   ),
   CommunityConfig(
-    pubkey: defaultMostroPubkey,
-    region: '\u{1F310} Default',
+    pubkey: upstreamMostroPubkey,
+    // Clearly labelled as the upstream Mostro daemon so it is never confused
+    // with Satonero's own node. Listed last, never selected implicitly.
+    region: '\u{1F310} Mostro (upstream)',
     social: [],
   ),
 ];

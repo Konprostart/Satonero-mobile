@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:satonero_mobile/core/config.dart';
+import 'package:satonero_mobile/core/config/communities.dart';
 import 'package:satonero_mobile/core/legacy_daemon_migration.dart';
 
 const _custom =
@@ -30,8 +31,9 @@ void main() {
       expect(isLegacyBuildPin(''), isFalse);
     });
 
-    test('a test build without a pin has no daemon and no rejected pin', () {
-      expect(Config.mostroPubKey, isEmpty);
+    test('a build without a pin uses the Satonero default, pin not rejected',
+        () {
+      expect(Config.mostroPubKey, satoneroNodePubkey);
       expect(Config.legacyBuildPinRejected, isFalse);
     });
   });

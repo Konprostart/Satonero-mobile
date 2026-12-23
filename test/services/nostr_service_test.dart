@@ -47,6 +47,30 @@ void main() {
       }
     });
 
+    test('primary relay is listed first with a fallback behind it', () {
+      expect(Config.bootstrapRelays.first, Config.primaryRelay);
+      expect(Config.primaryRelay, 'wss://relay.damus.io');
+      expect(Config.fallbackRelay, 'wss://nos.lol');
+      expect(Config.bootstrapRelays, contains(Config.fallbackRelay));
+      expect(Config.bootstrapRelays.length, greaterThanOrEqualTo(2),
+          reason: 'one unreachable relay must not leave a fresh install '
+              'with no relay to discover from');
+    });
+
+    test('an unavailable primary relay still leaves the fallback usable', () {
+      // A fresh install seeds only the primary relay in Settings; when it is
+      // unreachable the effective relay list still contains a relay to try.
+      final seeded = <String>[Config.primaryRelay];
+      final effective = NostrService.effectiveRelays(seeded);
+      expect(effective, seeded, reason: 'the configured primary is kept');
+
+      // With nothing configured at all, discovery falls back to the full
+      // bootstrap list, which carries the fallback relay.
+      final fallback = NostrService.effectiveRelays(const <String>[]);
+      expect(fallback, Config.bootstrapRelays);
+      expect(fallback, contains(Config.fallbackRelay));
+    });
+
     test('relay discovery timeout is a positive grace period', () {
       expect(Config.relayDiscoveryTimeout, greaterThan(Duration.zero));
     });

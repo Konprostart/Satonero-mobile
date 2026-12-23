@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:satonero_mobile/data/repositories/open_orders_repository.dart';
 import 'package:satonero_mobile/core/config/communities.dart';
+import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/core/legacy_daemon_migration.dart';
 import 'package:satonero_mobile/data/models/enums/storage_keys.dart';
 import 'package:satonero_mobile/features/community/providers/community_selector_provider.dart';
@@ -346,13 +347,13 @@ void main() {
   });
 
   group('fresh install', () {
-    test('stays disconnected: no daemon, no relays, selector gate closed',
+    test('starts on the Satonero node and primary relay, selector gate opens',
         () async {
       final notifier = SettingsNotifier(prefs);
       await notifier.init();
 
-      expect(notifier.state.mostroPublicKey, isEmpty);
-      expect(notifier.state.relays, isEmpty);
+      expect(notifier.state.mostroPublicKey, satoneroNodePubkey);
+      expect(notifier.state.relays, [Config.primaryRelay]);
 
       final selected = CommunitySelectedNotifier(prefs);
       for (var i = 0; i < 100 && selected.state.isLoading; i++) {
@@ -360,6 +361,13 @@ void main() {
       }
       expect(selected.state.value, isFalse,
           reason: 'the router must send the user to the community selector');
+    });
+
+    test('does not default to the upstream Mostro daemon', () async {
+      final notifier = SettingsNotifier(prefs);
+      await notifier.init();
+
+      expect(notifier.state.mostroPublicKey, isNot(legacyUpstreamDaemonPubkey));
     });
 
     test('issues no order REQ before an explicit daemon is selected', () async {
@@ -373,7 +381,13 @@ void main() {
       when(nostr.subscribeToEvents(any, onEose: anyNamed('onEose')))
           .thenAnswer((_) => const Stream<NostrEvent>.empty());
 
-      OpenOrdersRepository(nostr, notifier.state);
+      // An install that has not chosen a node yet (empty pubkey) must not
+      // subscribe. Note: a fresh install now carries the Satonero default, so
+      // this asserts the empty-install case explicitly.
+      OpenOrdersRepository(
+        nostr,
+        notifier.state.copyWith(mostroPublicKey: ''),
+      );
 
       verifyNever(nostr.subscribeToEvents(any, onEose: anyNamed('onEose')));
     });

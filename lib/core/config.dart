@@ -13,12 +13,19 @@ class Config {
 
   // Public bootstrap relays used only to discover a Mostro daemon's kind
   // 10002 relay list at cold start or when no discovered relay is reachable.
-  // These are public relays, not operated by Satonero. Satonero does not run
-  // its own relay or Mostro daemon.
+  // Satonero's primary relay is listed first, with a fallback second so one
+  // unreachable relay never blocks a fresh install.
   static const List<String> bootstrapRelays = [
-    'wss://nos.lol',
     'wss://relay.damus.io',
+    'wss://nos.lol',
   ];
+
+  /// Relay used first for a fresh install and relay discovery.
+  static const String primaryRelay = 'wss://relay.damus.io';
+
+  /// Fallback relay used when [primaryRelay] is unreachable or when a fresh
+  /// install has no configured relays yet.
+  static const String fallbackRelay = 'wss://nos.lol';
 
   /// Relays used for discovery when nothing else is configured. In the
   /// Mortsom test environment this is the seeded local relay list, never
@@ -39,10 +46,14 @@ class Config {
               })
           .toList();
 
-  // Mostro daemon pubkey used before the user selects one. Empty by default:
-  // Satonero never connects to an upstream daemon implicitly. The user must
-  // pick a community or add a custom node. A build may still pin a daemon
-  // explicitly via --dart-define=MOSTRO_PUB_KEY=<hex>.
+  // Satonero public node pubkey used on a fresh install when no build pin is
+  // given. The user can pick another community or add their own node.
+  static const String defaultMostroPubKey = satoneroNodePubkey;
+
+  // Mostro daemon pubkey used before the user selects one: the Satonero
+  // public node by default, so a clean install is clearly Satonero. A build
+  // may still override it explicitly via --dart-define=MOSTRO_PUB_KEY=<hex>;
+  // the legacy upstream Mostro pubkey is never accepted as a build pin.
   static const String _buildMostroPubKey = String.fromEnvironment(
     'MOSTRO_PUB_KEY',
     defaultValue: '',
@@ -50,8 +61,12 @@ class Config {
 
   /// The legacy upstream pubkey is never accepted as a build pin. See
   /// [resolveBuildMostroPubKey].
-  static final String mostroPubKey =
-      resolveBuildMostroPubKey(_buildMostroPubKey);
+  static final String mostroPubKey = _resolveDefaultMostroPubKey();
+
+  static String _resolveDefaultMostroPubKey() {
+    final pinned = resolveBuildMostroPubKey(_buildMostroPubKey);
+    return pinned.isEmpty ? defaultMostroPubKey : pinned;
+  }
 
   /// True when the build pinned the rejected legacy upstream pubkey.
   static bool get legacyBuildPinRejected => isLegacyBuildPin(_buildMostroPubKey);
