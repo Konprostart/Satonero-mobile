@@ -6,6 +6,7 @@ import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/features/subscriptions/subscription_manager_provider.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
+import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
 
 /// Safety net for relay connectivity.
@@ -60,17 +61,36 @@ class RelayHealthMonitor {
     _nextAttemptAfter = null;
   }
 
+  /// The relays the service operates. Best-effort: an uninitialized service or
+  /// a test double without a stub for the getter must not fail a health tick.
+  Set<String> _serviceRelays(NostrService nostrService) {
+    try {
+      return nostrService.activeRelays;
+    } catch (e) {
+      logger.d('Active relay set unavailable; using the configured relays: $e');
+      return const <String>{};
+    }
+  }
+
   Future<void> _check({Duration? elapsed}) async {
     if (_recovering) return;
 
     final nostrService = ref.read(nostrServiceProvider);
     if (!nostrService.isInitialized) return;
 
-    // Only relays from the operating set (discovered + user, which never
-    // includes bootstrap) count as healthy. A live bootstrap-only socket must
-    // not mask a dead discovered-relay layer, otherwise recovery would stop
-    // while the app is surviving on bootstrap connectivity alone.
-    final operatingRelays = ref.read(settingsProvider).relays.toSet();
+    // Only relays from the operating set count as healthy: the user's saved
+    // relays plus the relays the service actually operates (that list completed
+    // with the node's relay pair). The service's set has to be part of this —
+    // a fresh install saves only the primary relay, so while the primary
+    // refuses new handshakes (HTTP 503) the fallback the service adds is the
+    // relay keeping the node reachable; ignoring it would report an outage and
+    // churn subscriptions on every tick. A live bootstrap-only socket still
+    // must not mask a dead operating layer, which is why the bootstrap set
+    // itself is not consulted here.
+    final operatingRelays = <String>{
+      ...ref.read(settingsProvider).relays,
+      ..._serviceRelays(nostrService),
+    };
     final hasLiveOperatingRelay =
         nostrService.connectedRelays.any(operatingRelays.contains);
     if (hasLiveOperatingRelay) {

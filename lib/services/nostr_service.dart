@@ -129,9 +129,231 @@ class NostrService {
   /// Relays to connect to: the configured relays, or the defensive bootstrap
   /// relays as a fail-safe when none are configured (cold start before any kind
   /// 10002 discovery), so init never fails on an empty list.
+  ///
+  /// A list that names one of [Config.nodeRelays] is completed with the rest of
+  /// the pair. A fresh install saves only the primary relay, and while that
+  /// relay refuses new WebSocket handshakes (the primary answers them with
+  /// HTTP 503 through Cloudflare) the node is reachable through the fallback
+  /// alone — connecting to the saved list as-is left the fallback unused and
+  /// the node invisible. The saved list is never rewritten here: the user keeps
+  /// seeing and editing exactly the relays they configured.
   @visibleForTesting
-  static List<String> effectiveRelays(List<String> configured) =>
-      configured.isEmpty ? Config.discoveryRelays : configured;
+  static List<String> effectiveRelays(List<String> configured) {
+    if (configured.isEmpty) return Config.discoveryRelays;
+    if (!configured.any(Config.nodeRelays.contains)) return configured;
+
+    return <String>[
+      ...configured,
+      ...Config.nodeRelays.where((relay) => !configured.contains(relay)),
+    ];
+  }
+
+  /// Relays from the active set whose WebSocket handshake never completed.
+  ///
+  /// dart_nostr's `connectRelay` logs a failed handshake and returns normally
+  /// (`shouldIgnoreConnectionException` defaults to true and `init` never
+  /// passes it), so nothing throws, `onRelayConnectionError` is never called,
+  /// and — because `retryOnError` only applies to the listener that starts
+  /// *after* a successful handshake — the relay is never retried. An HTTP 503
+  /// on the upgrade request therefore left the app permanently on whichever
+  /// relays happened to answer. The supervisor below observes and retries
+  /// exactly those relays.
+  final Set<String> _unreachableRelays = {};
+  Timer? _connectRetryTimer;
+  Duration _connectRetryBackoff = Config.relayConnectRetryInitialBackoff;
+  int _connectRetryAttempt = 0;
+
+  /// Retry schedule. Overridable in tests, which must not wait minutes.
+  @visibleForTesting
+  Duration connectRetryInitialBackoff = Config.relayConnectRetryInitialBackoff;
+  @visibleForTesting
+  Duration connectRetryMaxBackoff = Config.relayConnectRetryMaxBackoff;
+
+  /// Runs one reconnect attempt. Overridable in tests, which have no sockets.
+  @visibleForTesting
+  Future<void> Function(List<String> relays)? relayReconnectOverride;
+
+  /// Relays whose WebSocket handshake has not completed; empty while every
+  /// relay in the active set is connected.
+  Set<String> get unreachableRelays => Set.unmodifiable(_unreachableRelays);
+
+  /// Handshake retries performed for the current outage, reset to 0 once every
+  /// relay is connected again.
+  int get connectRetryAttempt => _connectRetryAttempt;
+
+  /// Relays this service operates: the configured relays completed with the
+  /// node's relay pair (see [effectiveRelays]). A consumer deciding whether the
+  /// app still has a working relay must use this set rather than the saved
+  /// list, or a live fallback relay would look like an outage.
+  Set<String> get activeRelays => Set.unmodifiable(settings.relays);
+
+  /// Test seam: behaves as if [init] had just completed with [relays] as the
+  /// saved list, then runs one supervision cycle without opening a socket.
+  @visibleForTesting
+  void beginConnectivitySupervisionForTest(List<String> relays) {
+    _settings = Settings(
+      relays: relays,
+      fullPrivacyMode: false,
+      mostroPublicKey: '',
+    );
+    _isInitialized = true;
+    _superviseRelayConnectivity(relays);
+  }
+
+  /// Records which relays did not complete their handshake during init and
+  /// starts retrying them.
+  void _superviseRelayConnectivity(List<String> relays) {
+    _connectRetryTimer?.cancel();
+    _connectRetryTimer = null;
+    _connectRetryBackoff = connectRetryInitialBackoff;
+    _connectRetryAttempt = 0;
+
+    _unreachableRelays
+      ..clear()
+      ..addAll(relays.where((relay) => !_isRelaySocketOpen(relay)));
+    if (_unreachableRelays.isEmpty) return;
+
+    logger.w(
+      'No WebSocket handshake from ${_unreachableRelays.join(', ')}; retrying '
+      'in ${_connectRetryBackoff.inSeconds}s',
+    );
+    _scheduleConnectRetry();
+  }
+
+  void _scheduleConnectRetry() {
+    _connectRetryTimer?.cancel();
+    _connectRetryTimer = Timer(_connectRetryBackoff, () {
+      unawaited(_retryRelayConnections());
+    });
+  }
+
+  /// Re-attempts the handshake for every relay that is not connected yet.
+  ///
+  /// dart_nostr skips relays it considers connected, so this is additive and
+  /// never drops a working connection. Every relay that answers on an attempt
+  /// is marked alive, which bumps [relayGeneration] and makes
+  /// SubscriptionManager replay the open REQs — the kind-38385 info request
+  /// included — onto it, so the node's status recovers by itself instead of
+  /// staying blank until the user clears data or reinstalls. Retrying stops
+  /// once the whole active set is connected again.
+  Future<void> _retryRelayConnections() async {
+    _connectRetryTimer = null;
+    final relays = settings.relays;
+    if (!_isInitialized || relays.isEmpty) return;
+
+    _connectRetryAttempt++;
+    logger.i(
+      'Retrying WebSocket handshake with ${relays.length} relay(s), attempt '
+      '$_connectRetryAttempt',
+    );
+
+    try {
+      final reconnect = relayReconnectOverride;
+      if (reconnect != null) {
+        await reconnect(relays);
+      } else {
+        await _nostr.services.relays.init(
+          relaysUrl: relays,
+          connectionTimeout: Config.relayConnectionTimeout,
+          shouldReconnectToRelayOnNotice: true,
+          retryOnClose: true,
+          retryOnError: true,
+          onRelayListening: _onRelayListening,
+          onRelayConnectionError: _onRelayConnectionError,
+          onRelayConnectionDone: _onRelayConnectionDone,
+        );
+      }
+    } catch (e) {
+      logger.w('Relay handshake retry failed: $e');
+    }
+
+    final stillUnreachable = <String>[];
+    for (final relay in relays) {
+      if (_isRelaySocketOpen(relay)) {
+        if (_unreachableRelays.remove(relay)) {
+          logger.i('Relay $relay completed its handshake again');
+        }
+        _markRelayAlive(relay);
+      } else {
+        stillUnreachable.add(relay);
+      }
+    }
+
+    if (stillUnreachable.isEmpty) {
+      logger.i('Every relay in the active set is connected again');
+      _connectRetryBackoff = connectRetryInitialBackoff;
+      _connectRetryAttempt = 0;
+      return;
+    }
+
+    _unreachableRelays
+      ..clear()
+      ..addAll(stillUnreachable);
+    final doubled = _connectRetryBackoff * 2;
+    _connectRetryBackoff =
+        doubled > connectRetryMaxBackoff ? connectRetryMaxBackoff : doubled;
+    logger.w(
+      'Still no handshake from ${stillUnreachable.join(', ')}; next attempt in '
+      '${_connectRetryBackoff.inSeconds}s',
+    );
+    _scheduleConnectRetry();
+  }
+
+  /// Stops retrying; used when the service disconnects from its relays.
+  void _stopConnectivitySupervision() {
+    _connectRetryTimer?.cancel();
+    _connectRetryTimer = null;
+    _unreachableRelays.clear();
+    _connectRetryBackoff = connectRetryInitialBackoff;
+    _connectRetryAttempt = 0;
+  }
+
+  void _onRelayListening(
+    String relayUrl,
+    dynamic receivedData,
+    dynamic channel,
+  ) {
+    // Any data from a relay proves it is alive.
+    _markRelayAlive(relayUrl);
+    _unreachableRelays.remove(relayUrl);
+    if (receivedData is NostrEvent) {
+      logger.d('Event from $relayUrl: ${receivedData.id}');
+    } else if (receivedData is NostrNotice) {
+      logger.i('Notice from $relayUrl: ${receivedData.message}');
+    } else if (receivedData is NostrEventOkCommand) {
+      logger.d(
+        'OK from $relayUrl: ${receivedData.eventId} (accepted: ${receivedData.isEventAccepted})',
+      );
+    } else if (receivedData is NostrRequestEoseCommand) {
+      logger.d(
+        'EOSE from $relayUrl for subscription: ${receivedData.subscriptionId}',
+      );
+    } else if (receivedData is NostrCountResponse) {
+      logger.d('Count from $relayUrl: ${receivedData.count}');
+    }
+  }
+
+  void _onRelayConnectionError(String relay, Object? error, dynamic channel) {
+    _connectedRelays.remove(relay);
+    _unreachableRelays.add(relay);
+    logger.w('Failed to connect to relay $relay: $error');
+    // retryOnError reconnects silently; watch for the new socket so the open
+    // REQs get replayed onto it, and keep the handshake supervisor on the relay
+    // in case the recovery needs a fresh handshake instead of a reconnect.
+    watchRelayReconnect(relay);
+    if (_isInitialized && _connectRetryTimer == null) {
+      _scheduleConnectRetry();
+    }
+  }
+
+  void _onRelayConnectionDone(String relay, dynamic socket) {
+    // Fired when the relay websocket is closed (disconnected).
+    _connectedRelays.remove(relay);
+    logger.i('Relay disconnected (socket closed): $relay');
+    // retryOnClose reconnects silently; watch for the new socket so the open
+    // REQs get replayed onto it.
+    watchRelayReconnect(relay);
+  }
 
   Future<void> init(Settings settings) async {
     if (!Config.verboseLogging) {
@@ -158,41 +380,14 @@ class NostrService {
         shouldReconnectToRelayOnNotice: true,
         retryOnClose: true,
         retryOnError: true,
-        onRelayListening: (relayUrl, receivedData, channel) {
-          // Any data from a relay proves it is alive.
-          _markRelayAlive(relayUrl);
-          if (receivedData is NostrEvent) {
-            logger.d('Event from $relayUrl: ${receivedData.id}');
-          } else if (receivedData is NostrNotice) {
-            logger.i('Notice from $relayUrl: ${receivedData.message}');
-          } else if (receivedData is NostrEventOkCommand) {
-            logger.d(
-              'OK from $relayUrl: ${receivedData.eventId} (accepted: ${receivedData.isEventAccepted})',
-            );
-          } else if (receivedData is NostrRequestEoseCommand) {
-            logger.d(
-              'EOSE from $relayUrl for subscription: ${receivedData.subscriptionId}',
-            );
-          } else if (receivedData is NostrCountResponse) {
-            logger.d('Count from $relayUrl: ${receivedData.count}');
-          }
-        },
-        onRelayConnectionError: (relay, error, channel) {
-          _connectedRelays.remove(relay);
-          logger.w('Failed to connect to relay $relay: $error');
-          // retryOnError reconnects silently; watch for the new socket so
-          // the open REQs get replayed onto it.
-          watchRelayReconnect(relay);
-        },
-        onRelayConnectionDone: (relay, socket) {
-          // Fired when the relay websocket is closed (disconnected).
-          _connectedRelays.remove(relay);
-          logger.i('Relay disconnected (socket closed): $relay');
-          // retryOnClose reconnects silently; watch for the new socket so
-          // the open REQs get replayed onto it.
-          watchRelayReconnect(relay);
-        },
+        onRelayListening: _onRelayListening,
+        onRelayConnectionError: _onRelayConnectionError,
+        onRelayConnectionDone: _onRelayConnectionDone,
       );
+
+      // dart_nostr reports a failed handshake to nobody (see
+      // [_unreachableRelays]), so the service records and retries it.
+      _superviseRelayConnectivity(effectiveSettings.relays);
 
       // Relays that just connected for the first time (cold start, or added
       // later by the kind 10002 sync via additive init) also start with no
@@ -216,7 +411,12 @@ class NostrService {
   }
 
   Future<void> updateSettings(Settings newSettings) async {
-    if (!ListEquality().equals(settings.relays, newSettings.relays)) {
+    // Compare the relay sets this service operates, not the raw saved lists:
+    // completing the node's relay pair (see [effectiveRelays]) means two
+    // different saved lists can map to the same active set, and re-connecting
+    // for that is pointless churn. The saved settings stay the user's own.
+    final requestedRelays = effectiveRelays(newSettings.relays);
+    if (!ListEquality().equals(settings.relays, requestedRelays)) {
       logger.i(
         'Updating relays from ${settings.relays} to ${newSettings.relays}',
       );
@@ -329,6 +529,7 @@ class NostrService {
   }
 
   Future<void> disconnectFromRelays() async {
+    _stopConnectivitySupervision();
     if (!_isInitialized) return;
 
     await _nostr.services.relays.disconnectFromRelays();

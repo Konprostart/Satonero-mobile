@@ -58,11 +58,15 @@ void main() {
     });
 
     test('an unavailable primary relay still leaves the fallback usable', () {
-      // A fresh install seeds only the primary relay in Settings; when it is
-      // unreachable the effective relay list still contains a relay to try.
+      // A fresh install seeds only the primary relay in Settings. That relay
+      // answers new WebSocket upgrades with HTTP 503, so the fallback has to be
+      // connected as well — otherwise the node is invisible even though the
+      // fallback is healthy.
       final seeded = <String>[Config.primaryRelay];
       final effective = NostrService.effectiveRelays(seeded);
-      expect(effective, seeded, reason: 'the configured primary is kept');
+      expect(effective, [Config.primaryRelay, Config.fallbackRelay]);
+      expect(seeded, [Config.primaryRelay],
+          reason: 'the saved list itself is never rewritten');
 
       // With nothing configured at all, discovery falls back to the full
       // bootstrap list, which carries the fallback relay.
@@ -73,6 +77,98 @@ void main() {
 
     test('relay discovery timeout is a positive grace period', () {
       expect(Config.relayDiscoveryTimeout, greaterThan(Duration.zero));
+    });
+  });
+
+  group('relay selection completes the node relay pair', () {
+    test('adds the fallback when only the primary relay is saved', () {
+      expect(
+        NostrService.effectiveRelays(const [Config.primaryRelay]),
+        [Config.primaryRelay, Config.fallbackRelay],
+      );
+    });
+
+    test('adds the primary when only the fallback relay is saved', () {
+      expect(
+        NostrService.effectiveRelays(const [Config.fallbackRelay]),
+        [Config.fallbackRelay, Config.primaryRelay],
+      );
+    });
+
+    test('leaves a relay list that is the user\'s own alone', () {
+      const own = ['wss://relay.example.com', 'ws://192.168.1.10:7000'];
+
+      expect(NostrService.effectiveRelays(own), own);
+    });
+  });
+
+  group('relay connect supervision', () {
+    const primary = Config.primaryRelay;
+    const fallback = Config.fallbackRelay;
+
+    late NostrService service;
+    late Set<String> openRelays;
+    late List<List<String>> reconnectAttempts;
+
+    setUp(() {
+      service = NostrService();
+      openRelays = <String>{};
+      reconnectAttempts = <List<String>>[];
+      service
+        ..relaySocketProbeOverride = openRelays.contains
+        ..relayReconnectOverride =
+            ((relays) async => reconnectAttempts.add(relays))
+        ..connectRetryInitialBackoff = const Duration(milliseconds: 10)
+        ..connectRetryMaxBackoff = const Duration(milliseconds: 20);
+    });
+
+    /// Polls for [condition] instead of sleeping a fixed span: the retry loop
+    /// is timer driven and a loaded machine delivers those late.
+    Future<void> waitUntil(bool Function() condition) async {
+      final stopwatch = Stopwatch()..start();
+      while (!condition() && stopwatch.elapsed < const Duration(seconds: 5)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(condition(), isTrue);
+    }
+
+    test('records the relays that never completed a handshake', () {
+      service.beginConnectivitySupervisionForTest(const [primary, fallback]);
+
+      expect(service.unreachableRelays, {primary, fallback});
+    });
+
+    test('leaves relays whose handshake completed alone', () async {
+      openRelays.addAll(const [primary, fallback]);
+
+      service.beginConnectivitySupervisionForTest(const [primary, fallback]);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(service.unreachableRelays, isEmpty);
+      expect(reconnectAttempts, isEmpty);
+    });
+
+    test('retries a relay that refuses the upgrade until it answers again',
+        () async {
+      // Cloudflare answers the primary relay's upgrade request with HTTP 503.
+      service.beginConnectivitySupervisionForTest(const [primary, fallback]);
+      await waitUntil(() => reconnectAttempts.length >= 2);
+      expect(service.unreachableRelays, {primary, fallback});
+
+      // Both relays answer: the next attempt finds an open socket, so the app
+      // recovers by itself and replays its subscriptions there.
+      openRelays.addAll(const [primary, fallback]);
+      await waitUntil(() => service.unreachableRelays.isEmpty);
+
+      expect(service.connectedRelays, containsAll(const [primary, fallback]));
+      expect(service.relayGeneration, 2,
+          reason: 'each recovered relay bumps the generation once');
+
+      // Retrying stops once the whole active set is connected again.
+      final attempts = reconnectAttempts.length;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(reconnectAttempts, hasLength(attempts));
+      expect(service.connectRetryAttempt, 0);
     });
   });
 }

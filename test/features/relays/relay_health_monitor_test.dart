@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/features/relays/relay_health_monitor.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_notifier.dart';
@@ -248,6 +249,25 @@ void main() {
       verify(nostrService.ensureBootstrapConnectivity()).called(1);
       verify(subscriptionManager.subscribeAll()).called(1);
       verifyNever(subscriptionManager.subscribeToMostroRelayList(any));
+    });
+
+    test('counts a live fallback relay the service added as healthy',
+        () async {
+      // A fresh install saves only the primary relay, and that relay answers
+      // new WebSocket upgrades with HTTP 503: the fallback the service connects
+      // to is the relay keeping the node reachable. That must not read as "no
+      // operating relay is alive".
+      when(nostrService.activeRelays).thenReturn(
+        {Config.primaryRelay, Config.fallbackRelay},
+      );
+      when(nostrService.connectedRelays).thenReturn({Config.fallbackRelay});
+
+      final monitor = buildContainer(relays: [Config.primaryRelay])
+          .read(relayHealthMonitorProvider);
+      await monitor.checkNow();
+
+      verifyNever(nostrService.ensureBootstrapConnectivity());
+      verifyNever(subscriptionManager.subscribeAll());
     });
   });
 }
