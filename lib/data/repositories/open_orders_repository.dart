@@ -14,6 +14,18 @@ const orderEventKind = 38383;
 const infoEventKind = 38385;
 const orderFilterDurationHours = 48;
 
+/// How old a kind-38385 info event may be and still count as the connected
+/// node's current status.
+///
+/// The node republishes its info event every `publish_mostro_info_interval`
+/// (300 s in the shipped daemon config) on the relays it is configured with.
+/// A relay the node no longer publishes to keeps one copy forever, and that
+/// copy describes an escrow mode, order limits, PoW and protocol version the
+/// node may no longer run — reporting it as current would send orders on
+/// settings the node does not accept. Generous on purpose: a node restart or a
+/// slow relay must not turn into a false "node unavailable".
+const mostroInfoMaxAge = Duration(hours: 6);
+
 /// How long a send path waits for the node's kind-38385 info event before
 /// falling back to defaults. The info event normally arrives with the initial
 /// order subscription; this only bounds a cold start against a slow relay and
@@ -203,12 +215,16 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
         }
         _events[orderId] = event;
         _scheduleEmit();
-      } else if (event.kind == infoEventKind &&
-          event.pubkey == _settings.mostroPublicKey) {
+      } else if (_isNodeInfoEvent(event)) {
         // Kind 38385 is addressable too, and it carries pow, protocolVersion
         // and the order limits: a stale relay copy must not roll those back.
         final knownInstance = _mostroInstance;
         if (knownInstance != null && !_supersedes(event, knownInstance)) {
+          return;
+        }
+        // A copy the node published long ago is not its current status; drop it
+        // rather than report it as one (see [mostroInfoMaxAge]).
+        if (!_isCurrentInfo(event)) {
           return;
         }
         logger.i('Mostro instance info loaded: $event');
@@ -265,6 +281,52 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
     final knownId = known.id;
     if (candidateId == null || knownId == null) return false;
     return candidateId.compareTo(knownId) < 0;
+  }
+
+  /// Whether [event] is the connected node's own kind-38385 info event.
+  ///
+  /// The REQ filters on the node's pubkey, but a relay can still hand over an
+  /// event it holds under another author (a misconfigured or hostile relay, or
+  /// a replay of a different node's info), so the author is checked before the
+  /// event can become the node status. Hex pubkeys are compared
+  /// case-insensitively: relays echo the `authors` filter in lowercase hex,
+  /// while a pubkey typed or pasted in the UI may be uppercase.
+  bool _isNodeInfoEvent(NostrEvent event) {
+    if (event.kind != infoEventKind) return false;
+
+    final nodePubkey = _settings.mostroPublicKey;
+    final author = event.pubkey;
+    if (nodePubkey.isEmpty || author.isEmpty) return false;
+
+    return author.toLowerCase() == nodePubkey.toLowerCase();
+  }
+
+  /// Whether a kind-38385 copy may be treated as the node's *current* status.
+  ///
+  /// Only freshness is judged here; among the fresh copies the newest one wins
+  /// (see [_supersedes]). An event without a `created_at` cannot be judged and
+  /// is dropped, and so is one older than [mostroInfoMaxAge] — it is not
+  /// cached, so `mostroInstance` stays empty and the send paths fall back to
+  /// their documented defaults rather than using settings the node may no
+  /// longer run.
+  bool _isCurrentInfo(NostrEvent event) {
+    final at = event.createdAt;
+    if (at == null) {
+      logger.w('Node info event without created_at; ignoring it');
+      return false;
+    }
+
+    final age = DateTime.now().difference(at);
+    if (age > mostroInfoMaxAge) {
+      logger.w(
+        'Ignoring stale node info from ${event.pubkey} (${age.inHours} h old, '
+        'limit ${mostroInfoMaxAge.inHours} h): a relay copy is not the node\'s '
+        'current status',
+      );
+      return false;
+    }
+
+    return true;
   }
 
   /// A relay finished replaying its stored events. Once every live relay has,

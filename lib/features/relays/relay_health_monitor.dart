@@ -6,6 +6,7 @@ import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/features/subscriptions/subscription_manager_provider.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
+import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
 
 /// Safety net for relay connectivity.
@@ -60,17 +61,85 @@ class RelayHealthMonitor {
     _nextAttemptAfter = null;
   }
 
+  /// The relays the service operates. Best-effort: an uninitialized service or
+  /// a test double without a stub for the getter must not fail a health tick.
+  Set<String> _serviceRelays(NostrService nostrService) {
+    try {
+      return nostrService.activeRelays;
+    } catch (e) {
+      logger.d('Active relay set unavailable; using the configured relays: $e');
+      return const <String>{};
+    }
+  }
+
+  /// Backoff for retrying a relay whose WebSocket handshake never completed,
+  /// and the monotonic deadline for the next attempt. Its own schedule on
+  /// purpose: it runs while the app is otherwise healthy and must not disturb
+  /// the outage backoff above.
+  Duration _relayRetryBackoff = Config.relayConnectRetryInitialBackoff;
+  Duration? _nextRelayRetryAfter;
+
+  /// Re-attempts the handshake of every relay the service could not connect,
+  /// doubling the delay between attempts up to the cap; the schedule resets
+  /// once nothing is unreachable.
+  ///
+  /// Best-effort by construction: a test double without stubs for the relay
+  /// retry surface must not fail a health tick.
+  Future<void> _retryUnreachableRelays(
+    NostrService nostrService,
+    Duration tick,
+  ) async {
+    try {
+      final unreachable = nostrService.unreachableRelays;
+      if (unreachable.isEmpty) {
+        _relayRetryBackoff = Config.relayConnectRetryInitialBackoff;
+        _nextRelayRetryAfter = null;
+        return;
+      }
+      if (_nextRelayRetryAfter != null && tick < _nextRelayRetryAfter!) return;
+
+      _nextRelayRetryAfter = tick + _relayRetryBackoff;
+      final doubled = _relayRetryBackoff * 2;
+      _relayRetryBackoff = doubled > Config.relayConnectRetryMaxBackoff
+          ? Config.relayConnectRetryMaxBackoff
+          : doubled;
+
+      logger.i('Still no handshake from ${unreachable.join(', ')}; retrying');
+      await nostrService.retryUnreachableRelays();
+    } catch (e) {
+      logger.d('Handshake retry skipped: $e');
+    }
+  }
+
   Future<void> _check({Duration? elapsed}) async {
     if (_recovering) return;
 
     final nostrService = ref.read(nostrServiceProvider);
     if (!nostrService.isInitialized) return;
 
-    // Only relays from the operating set (discovered + user, which never
-    // includes bootstrap) count as healthy. A live bootstrap-only socket must
-    // not mask a dead discovered-relay layer, otherwise recovery would stop
-    // while the app is surviving on bootstrap connectivity alone.
-    final operatingRelays = ref.read(settingsProvider).relays.toSet();
+    final tick = elapsed ?? _elapsed.elapsed;
+
+    // A relay whose handshake never completed is retried here, with its own
+    // backoff, whether or not the app still has a live relay: the failure is
+    // invisible to the service (see [NostrService.unreachableRelays]) and the
+    // outage branch below reaches for the bootstrap relays instead of the ones
+    // that failed. Without this, a relay that started answering again would
+    // only be picked up on the next app start.
+    await _retryUnreachableRelays(nostrService, tick);
+
+    // Only relays from the operating set count as healthy: the user's saved
+    // relays plus the relays the service actually operates (that list completed
+    // with the node's relay pair). The service's set has to be part of this —
+    // a fresh install saves only the primary relay, so while the primary
+    // refuses new handshakes (HTTP 503) the fallback the service adds is the
+    // relay keeping the node reachable; ignoring it would report an outage and
+    // churn subscriptions on every tick. A live bootstrap-only socket still
+    // must not mask a dead operating layer, which is why the bootstrap set
+    // itself is not consulted here.
+    final operatingRelays = <String>{
+      ...ref.read(settingsProvider).relays,
+      ..._serviceRelays(nostrService),
+    };
     final hasLiveOperatingRelay =
         nostrService.connectedRelays.any(operatingRelays.contains);
     if (hasLiveOperatingRelay) {
@@ -82,7 +151,6 @@ class RelayHealthMonitor {
       return;
     }
 
-    final tick = elapsed ?? _elapsed.elapsed;
     if (_nextAttemptAfter != null && tick < _nextAttemptAfter!) return;
     _nextAttemptAfter = tick + _backoff;
     final doubled = _backoff * 2;

@@ -41,14 +41,21 @@ void main() {
     );
   }
 
-  NostrEvent info({required int createdAt, required int pow}) {
+  /// The node's kind-38385 info event as published [ageSeconds] ago. Age based
+  /// rather than a fixed epoch so the freshness rule is exercised without
+  /// depending on the machine's clock.
+  NostrEvent info({
+    required int ageSeconds,
+    required int pow,
+    String? pubkey,
+  }) {
     return NostrEvent(
-      id: 'info-$createdAt-$pow',
+      id: 'info-$ageSeconds-$pow',
       kind: 38385,
       content: '',
       sig: '',
-      pubkey: mostroPubkey,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(createdAt * 1000),
+      pubkey: pubkey ?? mostroPubkey,
+      createdAt: DateTime.now().subtract(Duration(seconds: ageSeconds)),
       tags: [
         ['d', 'mostro'],
         ['z', 'info'],
@@ -302,11 +309,37 @@ void main() {
     // Kind 38385 carries pow/protocol_version/order limits, so an older copy
     // replayed by a lagging relay must not overwrite the newer one.
     relay
-      ..add(info(createdAt: 200, pow: 8))
-      ..add(info(createdAt: 100, pow: 0));
+      ..add(info(ageSeconds: 5, pow: 8))
+      ..add(info(ageSeconds: 60, pow: 0));
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(repo.mostroInstance!.pow, 8);
+  });
+
+  test('ignores a node info event published long ago', () async {
+    // Regression: a relay the node stopped publishing to keeps one copy
+    // forever. Escrow mode, order limits, PoW and protocol version all come
+    // from this event, so such a copy must not become the node's status.
+    relay.add(info(ageSeconds: mostroInfoMaxAge.inSeconds + 3600, pow: 8));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(repo.mostroInstance, isNull);
+  });
+
+  test('accepts a fresh node info event', () async {
+    relay.add(info(ageSeconds: 30, pow: 8));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(repo.mostroInstance!.pow, 8);
+  });
+
+  test('ignores a node info event from another pubkey', () async {
+    // A relay can hand over an event it holds under a different author, so the
+    // author is checked before the event can become the node status.
+    relay.add(info(ageSeconds: 30, pow: 8, pubkey: 'f' * 64));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(repo.mostroInstance, isNull);
   });
 
   test('emits the mostro instance only once per distinct info event', () async {
@@ -314,11 +347,11 @@ void main() {
     final sub = repo.mostroInstanceStream.listen(seen.add);
     addTearDown(sub.cancel);
 
-    final duplicate = info(createdAt: 200, pow: 8);
+    final duplicate = info(ageSeconds: 30, pow: 8);
     relay
       ..add(duplicate)
       ..add(duplicate)
-      ..add(info(createdAt: 300, pow: 4));
+      ..add(info(ageSeconds: 10, pow: 4));
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(seen, hasLength(2));

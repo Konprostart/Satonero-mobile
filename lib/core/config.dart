@@ -11,21 +11,25 @@ class Config {
     //'ws://10.0.2.2:7000', // mobile emulator
   ];
 
+  /// Relay used first for a fresh install and relay discovery.
+  static const String primaryRelay = 'wss://relay.damus.io';
+
+  /// Fallback relay used when [primaryRelay] is unreachable, and the second
+  /// half of the node's relay pair for a fresh install.
+  static const String fallbackRelay = 'wss://nos.lol';
+
+  // The Satonero node's own relay pair: the primary and the fallback that
+  // serves the node while the primary refuses new connections. They are used
+  // together (see `NostrService.effectiveRelays`), so a relay that answers the
+  // WebSocket upgrade with HTTP 503 cannot hide the node while the other one
+  // still serves it.
+  static const List<String> nodeRelays = [primaryRelay, fallbackRelay];
+
   // Public bootstrap relays used only to discover a Mostro daemon's kind
   // 10002 relay list at cold start or when no discovered relay is reachable.
   // Satonero's primary relay is listed first, with a fallback second so one
   // unreachable relay never blocks a fresh install.
-  static const List<String> bootstrapRelays = [
-    'wss://relay.damus.io',
-    'wss://nos.lol',
-  ];
-
-  /// Relay used first for a fresh install and relay discovery.
-  static const String primaryRelay = 'wss://relay.damus.io';
-
-  /// Fallback relay used when [primaryRelay] is unreachable or when a fresh
-  /// install has no configured relays yet.
-  static const String fallbackRelay = 'wss://nos.lol';
+  static const List<String> bootstrapRelays = nodeRelays;
 
   /// Relays used for discovery when nothing else is configured. In the
   /// Mortsom test environment this is the seeded local relay list, never
@@ -76,6 +80,17 @@ class Config {
 
   // Timeout for relay connections (WebSocket handshake per relay)
   static const Duration relayConnectionTimeout = Duration(seconds: 5);
+
+  // Retry schedule for a relay whose WebSocket handshake never completed
+  // (an unreachable host, or an HTTP 503 answering the upgrade request).
+  // dart_nostr swallows that failure and never retries the handshake itself, so
+  // the relay health monitor drives the retry: the first failure is retried on
+  // the next watchdog tick, every following attempt doubles the delay up to the
+  // cap, and the schedule resets once every relay is connected. Retrying
+  // continues for as long as the app runs, so a relay that starts answering
+  // again is picked up without the user clearing data or reinstalling.
+  static const Duration relayConnectRetryInitialBackoff = Duration(seconds: 15);
+  static const Duration relayConnectRetryMaxBackoff = Duration(minutes: 1);
 
   // Timeout for relay operations (EOSE responses, publish OK)
   static const Duration nostrOperationTimeout = Duration(seconds: 20);
