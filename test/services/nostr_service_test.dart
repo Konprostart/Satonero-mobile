@@ -122,6 +122,8 @@ void main() {
         ..connectRetryMaxBackoff = const Duration(milliseconds: 20);
     });
 
+    tearDown(() => service.stopConnectivitySupervisionForTest());
+
     /// Polls for [condition] instead of sleeping a fixed span: the retry loop
     /// is timer driven and a loaded machine delivers those late.
     Future<void> waitUntil(bool Function() condition) async {

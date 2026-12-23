@@ -296,7 +296,7 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
 
     final nodePubkey = _settings.mostroPublicKey;
     final author = event.pubkey;
-    if (nodePubkey.isEmpty || author == null || author.isEmpty) return false;
+    if (nodePubkey.isEmpty || author.isEmpty) return false;
 
     return author.toLowerCase() == nodePubkey.toLowerCase();
   }

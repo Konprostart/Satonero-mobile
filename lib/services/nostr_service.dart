@@ -200,6 +200,11 @@ class NostrService {
     _superviseRelayConnectivity(relays);
   }
 
+  /// Test seam: cancels the retry schedule, which otherwise keeps rescheduling
+  /// itself for an unreachable relay and outlives the test.
+  @visibleForTesting
+  void stopConnectivitySupervisionForTest() => _stopConnectivitySupervision();
+
   /// Records which relays did not complete their handshake during init and
   /// starts retrying them.
   void _superviseRelayConnectivity(List<String> relays) {
