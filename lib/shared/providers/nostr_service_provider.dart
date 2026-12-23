@@ -10,5 +10,10 @@ final nostrServiceProvider = Provider<NostrService>((ref) {
     nostrService.updateSettings(next);
   });
 
+  // The handshake retry schedule reschedules itself while a relay stays
+  // unreachable, so a disposed service must cancel it rather than leave a timer
+  // running after the container (and the widget tree owning it) is gone.
+  ref.onDispose(nostrService.stopConnectivitySupervision);
+
   return nostrService;
 });

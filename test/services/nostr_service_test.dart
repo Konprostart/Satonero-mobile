@@ -122,7 +122,7 @@ void main() {
         ..connectRetryMaxBackoff = const Duration(milliseconds: 20);
     });
 
-    tearDown(() => service.stopConnectivitySupervisionForTest());
+    tearDown(() => service.stopConnectivitySupervision());
 
     /// Polls for [condition] instead of sleeping a fixed span: the retry loop
     /// is timer driven and a loaded machine delivers those late.

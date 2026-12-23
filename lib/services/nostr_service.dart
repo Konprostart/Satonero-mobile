@@ -200,11 +200,6 @@ class NostrService {
     _superviseRelayConnectivity(relays);
   }
 
-  /// Test seam: cancels the retry schedule, which otherwise keeps rescheduling
-  /// itself for an unreachable relay and outlives the test.
-  @visibleForTesting
-  void stopConnectivitySupervisionForTest() => _stopConnectivitySupervision();
-
   /// Records which relays did not complete their handshake during init and
   /// starts retrying them.
   void _superviseRelayConnectivity(List<String> relays) {
@@ -304,8 +299,13 @@ class NostrService {
     _scheduleConnectRetry();
   }
 
-  /// Stops retrying; used when the service disconnects from its relays.
-  void _stopConnectivitySupervision() {
+  /// Cancels the handshake retry schedule.
+  ///
+  /// Called when the service disconnects and when its provider is disposed: the
+  /// schedule reschedules itself while a relay stays unreachable, so it must be
+  /// stopped explicitly instead of outliving the app container (and the widget
+  /// tree that owns it).
+  void stopConnectivitySupervision() {
     _connectRetryTimer?.cancel();
     _connectRetryTimer = null;
     _unreachableRelays.clear();
@@ -534,7 +534,7 @@ class NostrService {
   }
 
   Future<void> disconnectFromRelays() async {
-    _stopConnectivitySupervision();
+    stopConnectivitySupervision();
     if (!_isInitialized) return;
 
     await _nostr.services.relays.disconnectFromRelays();
