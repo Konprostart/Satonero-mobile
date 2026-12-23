@@ -13,6 +13,7 @@ import 'package:satonero_mobile/data/models/session.dart';
 import 'package:satonero_mobile/data/models/text_message.dart';
 import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
+import 'package:satonero_mobile/features/mostro/transport.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
@@ -303,37 +304,59 @@ class TelegramLinkService {
       payload: TextMessage(message: jsonEncode(body)),
     );
 
+    // The node's kind-38385 info event carries *parameters* — the wire
+    // transport and the anti-spam difficulty — never the node's identity. The
+    // recipient is `settings.mostroPublicKey`, the pubkey this build already
+    // verifies the node against, and every reply is checked against it before
+    // it can settle a request (see the reply listener below). Waiting for the
+    // event is therefore not a security requirement, and blocking on it made
+    // the Telegram card unusable whenever the relays carrying it were refusing
+    // connections even though the node itself stayed reachable.
+    //
+    // `awaitMostroInstance` still bounds that wait to the same short window the
+    // trade send paths use, and the advertised values win whenever the event
+    // has arrived. When it comes back empty the app's documented defaults
+    // apply: `resolveTransport(null)` pins the live v2 transport, and the
+    // difficulty falls back to the base `pow` of 0 for a key that already has a
+    // trade, or to [Config.telegramFallbackFirstContactPow] for first contact —
+    // the difficulty a node that asks for no work accepts. A node with a
+    // stiffer first-contact toll drops such a DM silently at its own spam gate;
+    // that is the one case where the advertised value is genuinely required,
+    // and the caller then reads a timeout rather than a false success.
     final mostroInstance =
         await _ref.read(orderRepositoryProvider).awaitMostroInstance();
+    final protocolVersion = mostroInstance?.protocolVersion;
+
+    if (mostroInstance == null) {
+      logger.w(
+        'telegram: the node has not advertised its kind-38385 settings yet; '
+        'sending on the default v2 transport',
+      );
+    }
 
     // A sessionless sender is first contact as far as the node's spam gate is
     // concerned, so it mines at the advertised first-contact difficulty (the
     // same lane `restore` uses). A trade key that already has a trade keeps
     // the base `pow` it has always used.
-    //
-    // When the node's info event has not arrived we do not know its
-    // requirement. Sending first contact at PoW 0 would be rejected by any
-    // node that asks for more, and the user would read it as a Telegram
-    // failure; waiting for the info event (which `awaitMostroInstance` already
-    // blocks on) and failing clearly is the honest answer.
-    if (mostroInstance == null) {
-      // Both paths need the advertised difficulty: a known trade key needs the
-      // node's base `pow`, first contact needs `pow_first_contact`, and the
-      // value cannot be guessed. Sending at PoW 0 is only correct for a node
-      // that happens to require none — for any other node the event is
-      // silently dropped by `check_pow` and the user reads it as a Telegram
-      // failure. Refusing says what actually happened.
+    final difficulty = mostroInstance == null
+        ? (hasSession ? 0 : Config.telegramFallbackFirstContactPow)
+        : (hasSession
+            ? mostroInstance.pow
+            : mostroInstance.effectiveFirstContactPow);
+
+    // Linking rides the v2 (kind 14) DM channel: a node advertising the legacy
+    // v1 transport has no Telegram support to link to, and its answers arrive
+    // as kind-1059 gift wraps this listener does not read. Saying that is
+    // better than publishing a request that can only wait out the deadline.
+    if (resolveTransport(protocolVersion) != Transport.nip44) {
       throw const TelegramLinkException(
-        'The node has not advertised its settings yet',
-        kind: TelegramLinkFailure.unreachable,
+        'This node speaks the legacy protocol; Telegram linking needs a v2 node',
+        kind: TelegramLinkFailure.unavailable,
       );
     }
-    final difficulty = hasSession
-        ? mostroInstance.pow
-        : mostroInstance.effectiveFirstContactPow;
 
     final event = await message.wrapForTransport(
-      protocolVersion: mostroInstance.protocolVersion,
+      protocolVersion: protocolVersion,
       tradeKey: senderKey,
       recipientPubKey: settings.mostroPublicKey,
       masterKey: identitySigner,

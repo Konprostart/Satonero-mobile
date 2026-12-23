@@ -1125,10 +1125,14 @@ void main() {
   });
 
   group('node settings and protocol answers', () {
-    test('first contact is not sent at PoW 0 when the info event is missing',
-        () async {
-      // An unknown requirement is exactly the case a PoW-0 first-contact DM
-      // gets silently rejected for. Refusing is the honest answer.
+    test('first contact is still sent when the node has not advertised its '
+        'settings', () async {
+      // The kind-38385 event carries transport and difficulty, never identity:
+      // the recipient is the pubkey this build verifies the node against, and
+      // the reply is still checked against it. Blocking on the event made the
+      // Telegram card unusable while the relays carrying it refused
+      // connections, so the DM goes out on the documented defaults — the live
+      // v2 transport and the difficulty a node asking for no work accepts.
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: statusBody(),
@@ -1139,22 +1143,23 @@ void main() {
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
 
-      await expectLater(
-        container.read(telegramLinkServiceProvider).status(),
-        throwsA(isA<TelegramLinkException>().having(
-          (e) => e.kind,
-          'kind',
-          TelegramLinkFailure.unreachable,
-        )),
-      );
-      // Nothing was published: the service refused before spending the send.
-      expect(node.published, isEmpty);
+      final status = await container.read(telegramLinkServiceProvider).status();
+
+      expect(status.state, 'linked');
+      expect(node.published, hasLength(1),
+          reason: 'a missing info event must not block the control DM');
+      expect(node.published.single.kind, 14,
+          reason: 'the default transport is the live v2 DM (kind 14)');
+      expect(node.seenAuthor, masterKeys.public);
+      expect(node.seenControl?['op'], 'status');
+      expect(node.seenVerifyPassed, isTrue,
+          reason: 'the node MessageKind::verify() must accept the envelope');
     });
 
-    test('a session path also refuses to send when the info event is missing',
-        () async {
-      // The base `pow` is equally unknown, so the previous PoW-0 fallback had
-      // the same silent-drop outcome on a node that requires any work.
+    test('a session path also sends when the info event is missing', () async {
+      // The base `pow` is unknown too, and the app's documented default for a
+      // key that already has a trade is 0 — the same default the trade send
+      // paths use after their own bounded wait.
       final node = _FakeNodeNostrService(
         nodeKeys: nodeKeys,
         replyBody: statusBody(),
@@ -1176,12 +1181,37 @@ void main() {
       addTearDown(container.dispose);
       addTearDown(node.disposeController);
 
+      final status = await container.read(telegramLinkServiceProvider).status();
+
+      expect(status.state, 'linked');
+      expect(node.published, hasLength(1));
+      expect(node.seenAuthor, session.tradeKey.public);
+    });
+
+    test('a legacy v1 node is refused before spending the send', () async {
+      // A node advertising the v1 transport has no Telegram support to link to,
+      // and its answers arrive as kind-1059 gift wraps this listener does not
+      // read. Refusing says that instead of publishing a request that could
+      // only wait out the whole deadline.
+      final node = _FakeNodeNostrService(
+        nodeKeys: nodeKeys,
+        replyBody: statusBody(),
+      );
+      final container = ProviderContainer(
+        overrides: overridesFor(
+          node,
+          info: _infoEvent(nodeKeys, protocolVersion: 1),
+        ),
+      );
+      addTearDown(container.dispose);
+      addTearDown(node.disposeController);
+
       await expectLater(
         container.read(telegramLinkServiceProvider).status(),
         throwsA(isA<TelegramLinkException>().having(
           (e) => e.kind,
           'kind',
-          TelegramLinkFailure.unreachable,
+          TelegramLinkFailure.unavailable,
         )),
       );
       expect(node.published, isEmpty);
@@ -1334,7 +1364,11 @@ void main() {
 
 /// The node's kind-38385 info event: `protocol_version: 2`, `pow: 0`, which is
 /// exactly what the production daemon at 71a12fc9 advertises.
-NostrEvent _infoEvent(NostrKeyPairs nodeKeys, {int? powFirstContact}) {
+NostrEvent _infoEvent(
+  NostrKeyPairs nodeKeys, {
+  int? powFirstContact,
+  int protocolVersion = 2,
+}) {
   return NostrEvent.fromPartialData(
     kind: 38385,
     content: '',
@@ -1342,7 +1376,7 @@ NostrEvent _infoEvent(NostrKeyPairs nodeKeys, {int? powFirstContact}) {
     tags: [
       ['d', nodeKeys.public],
       ['mostro_version', '0.17.3'],
-      ['protocol_version', '2'],
+      ['protocol_version', '$protocolVersion'],
       ['pow', '0'],
       if (powFirstContact != null) ['pow_first_contact', '$powFirstContact'],
     ],

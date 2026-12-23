@@ -139,6 +139,20 @@ class Config {
   );
 
   static bool get telegramConfigured => telegramBotUsername.isNotEmpty;
+
+  /// First-contact PoW the Telegram control DM mines while the node has not
+  /// advertised its `pow_first_contact`.
+  ///
+  /// The node drops a first-contact DM below its advertised toll *silently*
+  /// (its `accept_event` spam gate), so this default is only correct for a node
+  /// that asks for no work — Satonero's own node advertises `pow = 0` and
+  /// `pow_first_contact = 0`. A build aimed at a node with a stiffer toll can
+  /// pin the value with `--dart-define=TELEGRAM_FIRST_CONTACT_POW=16` instead
+  /// of quietly failing every link attempt.
+  static const int telegramFallbackFirstContactPow = int.fromEnvironment(
+    'TELEGRAM_FIRST_CONTACT_POW',
+  );
+
   // Logger configuration
   static const int logMaxEntries = 1000;
   static const int logBatchDeleteSize = 100;
