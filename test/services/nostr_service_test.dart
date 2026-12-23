@@ -116,13 +116,14 @@ void main() {
       reconnectAttempts = <List<String>>[];
       service
         ..relaySocketProbeOverride = openRelays.contains
-        ..relayReconnectOverride =
-            ((relays) async => reconnectAttempts.add(relays))
+        ..relayReconnectOverride = ((relays) async {
+          reconnectAttempts.add(relays);
+        })
         ..connectRetryInitialBackoff = const Duration(milliseconds: 10)
         ..connectRetryMaxBackoff = const Duration(milliseconds: 20);
     });
 
-    tearDown(() => service.stopConnectivitySupervision());
+    tearDown(service.stopConnectivitySupervision);
 
     /// Polls for [condition] instead of sleeping a fixed span: the retry loop
     /// is timer driven and a loaded machine delivers those late.
@@ -155,7 +156,7 @@ void main() {
       // already in flight when the schedule is stopped must not arm the next
       // one, or the timer outlives the widget tree (or container) that owned it.
       service.beginConnectivitySupervisionForTest(const [primary]);
-      await waitUntil(() => reconnectAttempts.length >= 1);
+      await waitUntil(() => reconnectAttempts.isNotEmpty);
 
       service.stopConnectivitySupervision();
       final attempts = reconnectAttempts.length;
