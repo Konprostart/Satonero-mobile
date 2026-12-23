@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.1] - 2026-12-23
+
+### Added
+- feat(telegram): correlate control replies by request_id (F1, mobile side) (7d37a6c)
+
+### Fixed
+- fix(order): refresh amount validation when node info arrives (aa8b44c)
+- fix(telegram): draw the 53-bit request_id within nextInt's bound (5018c12)
+- fix(telegram): classify control only under send-dm; correlate refusals (a1fcc60)
+- fix(telegram): drop the now-unnecessary null-aware access (c404894)
+- fix(telegram): honest correlation, strict control detection, safe PoW and errors (4286aa5)
+- fix(telegram): compile the review fixes (681ff64)
+- fix(telegram): correlate replies, serialise control calls, isolate notifications (2bccc2f)
+- fix(telegram): fail a control request when the transport is already gone (5954a59)
+- fix(telegram): link a bot before the first trade, and send a valid SendDm id (574304b)
+
+### Documentation
+- docs(telegram): record the FullPrivacy identity limitation (F2) (16a4a2b)
+
+### Changed
+- test(order): drop the unnecessary non-null assertion (7656ad9)
+- test(order): let the mock instance reflect the emitted info event (375ab2c)
+- test(order): stub the providers the submit button reads (2b5f9ab)
+- test(order): implement getCurrencyCodes on the fake exchange service (baebca8)
+- chore: bump version to 1.15.1+1200 for the order validation refresh fix (63139df)
+- test(telegram): assert the real orderId tie-break direction (cc0569d)
+- test(telegram): assert the real key guarantee, not an impossible state (157fbe9)
+- test(telegram): seed the sessions the container is built with (42d2829)
+- test(telegram): fail only the control REQ when the node is disconnected (408a167)
+- chore(telegram): rely on the dart_nostr umbrella import (fa286e9)
+- test(telegram): keep control replies out of the orders subscription (a5066d2)
+- test(telegram): read the control DM from its real channel key (140b2cf)
+- test(telegram): record the reply readback before delivery (fbffcc1)
+- test(telegram): prove the fake reply decrypts before blaming delivery (67e9ef2)
+- test(telegram): surface reply delivery so a timeout cannot mask it (0fc729f)
+- test(telegram): answer synchronously and assert the subscriber exists (5ddbda7)
+- test(telegram): deliver the fake node's reply after publishEvent returns (1a3bd9a)
+- test(telegram): drop the two imports the analyzer flags as unused (be7852e)
+- test(telegram): import the service provider and fix the analyzer findings (8fe0eca)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
