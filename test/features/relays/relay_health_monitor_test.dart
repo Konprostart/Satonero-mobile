@@ -269,5 +269,37 @@ void main() {
       verifyNever(nostrService.ensureBootstrapConnectivity());
       verifyNever(subscriptionManager.subscribeAll());
     });
+
+    test('retries a relay that never completed its handshake, with backoff',
+        () async {
+      // The service cannot see a failed handshake (dart_nostr swallows it and
+      // never retries), so the watchdog drives the retry: immediately on the
+      // first tick, then further apart. It must not disturb the outage backoff,
+      // and a live fallback relay still counts as healthy throughout.
+      when(nostrService.activeRelays).thenReturn(
+        {Config.primaryRelay, Config.fallbackRelay},
+      );
+      when(nostrService.connectedRelays).thenReturn({Config.fallbackRelay});
+      when(nostrService.unreachableRelays).thenReturn({Config.primaryRelay});
+      when(nostrService.retryUnreachableRelays()).thenAnswer((_) async {});
+
+      final monitor = buildContainer(relays: [Config.primaryRelay])
+          .read(relayHealthMonitorProvider);
+      const t0 = Duration.zero;
+
+      await monitor.checkNow(elapsed: t0);
+      verify(nostrService.retryUnreachableRelays()).called(1);
+      verifyNever(nostrService.ensureBootstrapConnectivity());
+
+      // Backed off: a tick inside the window must not retry again.
+      await monitor.checkNow(elapsed: t0 + Config.relayDiscoveryTimeout);
+      verifyNever(nostrService.retryUnreachableRelays());
+
+      // Once the window has passed, the next tick retries again.
+      await monitor.checkNow(
+        elapsed: t0 + Config.relayConnectRetryInitialBackoff,
+      );
+      verify(nostrService.retryUnreachableRelays()).called(1);
+    });
   });
 }

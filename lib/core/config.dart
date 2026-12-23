@@ -83,13 +83,14 @@ class Config {
 
   // Retry schedule for a relay whose WebSocket handshake never completed
   // (an unreachable host, or an HTTP 503 answering the upgrade request).
-  // dart_nostr swallows that failure and never retries the handshake itself,
-  // so NostrService supervises it: the first retry waits this long, every
-  // following one doubles the delay up to the cap, and retrying continues
-  // while the relay is part of the active set, so a relay that starts
-  // answering again is picked up without the user clearing data.
-  static const Duration relayConnectRetryInitialBackoff = Duration(seconds: 5);
-  static const Duration relayConnectRetryMaxBackoff = Duration(seconds: 60);
+  // dart_nostr swallows that failure and never retries the handshake itself, so
+  // the relay health monitor drives the retry: the first failure is retried on
+  // the next watchdog tick, every following attempt doubles the delay up to the
+  // cap, and the schedule resets once every relay is connected. Retrying
+  // continues for as long as the app runs, so a relay that starts answering
+  // again is picked up without the user clearing data or reinstalling.
+  static const Duration relayConnectRetryInitialBackoff = Duration(seconds: 15);
+  static const Duration relayConnectRetryMaxBackoff = Duration(minutes: 1);
 
   // Timeout for relay operations (EOSE responses, publish OK)
   static const Duration nostrOperationTimeout = Duration(seconds: 20);

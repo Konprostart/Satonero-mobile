@@ -72,11 +72,60 @@ class RelayHealthMonitor {
     }
   }
 
+  /// Backoff for retrying a relay whose WebSocket handshake never completed,
+  /// and the monotonic deadline for the next attempt. Its own schedule on
+  /// purpose: it runs while the app is otherwise healthy and must not disturb
+  /// the outage backoff above.
+  Duration _relayRetryBackoff = Config.relayConnectRetryInitialBackoff;
+  Duration? _nextRelayRetryAfter;
+
+  /// Re-attempts the handshake of every relay the service could not connect,
+  /// doubling the delay between attempts up to the cap; the schedule resets
+  /// once nothing is unreachable.
+  ///
+  /// Best-effort by construction: a test double without stubs for the relay
+  /// retry surface must not fail a health tick.
+  Future<void> _retryUnreachableRelays(
+    NostrService nostrService,
+    Duration tick,
+  ) async {
+    try {
+      final unreachable = nostrService.unreachableRelays;
+      if (unreachable.isEmpty) {
+        _relayRetryBackoff = Config.relayConnectRetryInitialBackoff;
+        _nextRelayRetryAfter = null;
+        return;
+      }
+      if (_nextRelayRetryAfter != null && tick < _nextRelayRetryAfter!) return;
+
+      _nextRelayRetryAfter = tick + _relayRetryBackoff;
+      final doubled = _relayRetryBackoff * 2;
+      _relayRetryBackoff = doubled > Config.relayConnectRetryMaxBackoff
+          ? Config.relayConnectRetryMaxBackoff
+          : doubled;
+
+      logger.i('Still no handshake from ${unreachable.join(', ')}; retrying');
+      await nostrService.retryUnreachableRelays();
+    } catch (e) {
+      logger.d('Handshake retry skipped: $e');
+    }
+  }
+
   Future<void> _check({Duration? elapsed}) async {
     if (_recovering) return;
 
     final nostrService = ref.read(nostrServiceProvider);
     if (!nostrService.isInitialized) return;
+
+    final tick = elapsed ?? _elapsed.elapsed;
+
+    // A relay whose handshake never completed is retried here, with its own
+    // backoff, whether or not the app still has a live relay: the failure is
+    // invisible to the service (see [NostrService.unreachableRelays]) and the
+    // outage branch below reaches for the bootstrap relays instead of the ones
+    // that failed. Without this, a relay that started answering again would
+    // only be picked up on the next app start.
+    await _retryUnreachableRelays(nostrService, tick);
 
     // Only relays from the operating set count as healthy: the user's saved
     // relays plus the relays the service actually operates (that list completed
@@ -102,7 +151,6 @@ class RelayHealthMonitor {
       return;
     }
 
-    final tick = elapsed ?? _elapsed.elapsed;
     if (_nextAttemptAfter != null && tick < _nextAttemptAfter!) return;
     _nextAttemptAfter = tick + _backoff;
     final doubled = _backoff * 2;

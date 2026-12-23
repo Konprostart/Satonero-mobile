@@ -102,7 +102,7 @@ void main() {
     });
   });
 
-  group('relay connect supervision', () {
+  group('relay handshake retry', () {
     const primary = Config.primaryRelay;
     const fallback = Config.fallbackRelay;
 
@@ -118,75 +118,49 @@ void main() {
         ..relaySocketProbeOverride = openRelays.contains
         ..relayReconnectOverride = ((relays) async {
           reconnectAttempts.add(relays);
-        })
-        ..connectRetryInitialBackoff = const Duration(milliseconds: 10)
-        ..connectRetryMaxBackoff = const Duration(milliseconds: 20);
+        });
     });
 
-    tearDown(service.stopConnectivitySupervision);
-
-    /// Polls for [condition] instead of sleeping a fixed span: the retry loop
-    /// is timer driven and a loaded machine delivers those late.
-    Future<void> waitUntil(bool Function() condition) async {
-      final stopwatch = Stopwatch()..start();
-      while (!condition() && stopwatch.elapsed < const Duration(seconds: 5)) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-      expect(condition(), isTrue);
-    }
-
     test('records the relays that never completed a handshake', () {
-      service.beginConnectivitySupervisionForTest(const [primary, fallback]);
+      service.probeRelayHandshakesForTest(const [primary, fallback]);
 
       expect(service.unreachableRelays, {primary, fallback});
     });
 
-    test('leaves relays whose handshake completed alone', () async {
+    test('does not retry while every relay is connected', () async {
       openRelays.addAll(const [primary, fallback]);
+      service.probeRelayHandshakesForTest(const [primary, fallback]);
 
-      service.beginConnectivitySupervisionForTest(const [primary, fallback]);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await service.retryUnreachableRelays();
 
       expect(service.unreachableRelays, isEmpty);
       expect(reconnectAttempts, isEmpty);
     });
 
-    test('stops retrying for good once supervision is stopped', () async {
-      // What disconnect and provider disposal rely on: an attempt that is
-      // already in flight when the schedule is stopped must not arm the next
-      // one, or the timer outlives the widget tree (or container) that owned it.
-      service.beginConnectivitySupervisionForTest(const [primary]);
-      await waitUntil(() => reconnectAttempts.isNotEmpty);
-
-      service.stopConnectivitySupervision();
-      final attempts = reconnectAttempts.length;
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-
-      expect(reconnectAttempts, hasLength(attempts));
-      expect(service.unreachableRelays, isEmpty);
-    });
-
-    test('retries a relay that refuses the upgrade until it answers again',
-        () async {
-      // Cloudflare answers the primary relay's upgrade request with HTTP 503.
-      service.beginConnectivitySupervisionForTest(const [primary, fallback]);
-      await waitUntil(() => reconnectAttempts.length >= 2);
+    test('retries a relay that refused the upgrade until it answers', () async {
+      // Cloudflare answers the primary relay's upgrade request with HTTP 503,
+      // and dart_nostr reports that failure to nobody, so the retry has to be
+      // driven from outside the service; the relay health monitor calls it.
+      service.probeRelayHandshakesForTest(const [primary, fallback]);
       expect(service.unreachableRelays, {primary, fallback});
 
-      // Both relays answer: the next attempt finds an open socket, so the app
-      // recovers by itself and replays its subscriptions there.
-      openRelays.addAll(const [primary, fallback]);
-      await waitUntil(() => service.unreachableRelays.isEmpty);
+      openRelays.add(fallback);
+      await service.retryUnreachableRelays();
 
+      expect(reconnectAttempts, hasLength(1));
+      expect(service.unreachableRelays, {primary},
+          reason: 'a relay that still refuses stays on the retry list');
+      expect(service.connectedRelays, contains(fallback));
+      expect(service.relayGeneration, 1,
+          reason: 'the recovered relay bumps the generation so the open REQs, '
+              'the kind-38385 info request included, are replayed onto it');
+
+      openRelays.add(primary);
+      await service.retryUnreachableRelays();
+
+      expect(service.unreachableRelays, isEmpty);
       expect(service.connectedRelays, containsAll(const [primary, fallback]));
-      expect(service.relayGeneration, 2,
-          reason: 'each recovered relay bumps the generation once');
-
-      // Retrying stops once the whole active set is connected again.
-      final attempts = reconnectAttempts.length;
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(reconnectAttempts, hasLength(attempts));
-      expect(service.connectRetryAttempt, 0);
+      expect(service.relayGeneration, 2);
     });
   });
 }
