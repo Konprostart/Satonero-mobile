@@ -48,7 +48,6 @@ void main() {
     const orderB = '22222222-2222-2222-2222-222222222222';
 
     late ProviderContainer container;
-    late MockRef ref;
     late MockMostroService mostroService;
     late MockOpenOrdersRepository ordersRepository;
     late MockSharedPreferencesAsync prefs;
@@ -80,7 +79,6 @@ void main() {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.empty();
 
-      ref = MockRef();
       mostroService = MockMostroService();
       ordersRepository = MockOpenOrdersRepository();
       prefs = MockSharedPreferencesAsync();
@@ -88,9 +86,6 @@ void main() {
       sessionStorage = MockSessionStorage();
       keyManager = MockKeyManager();
       mostroStorage = MockMostroStorage();
-      sessionNotifier =
-          MockSessionNotifier(ref, keyManager, sessionStorage, MockSettings());
-
       published.clear();
       answers.clear();
 
@@ -101,20 +96,13 @@ void main() {
           .thenAnswer((_) async => NostrKeyPairs(private: '2' * 64));
       when(mostroStorage.getAllMessagesForOrderId(any))
           .thenAnswer((_) async => <MostroMessage>[]);
-      when(sessionNotifier.newSession(
-        orderId: anyNamed('orderId'),
-        requestId: anyNamed('requestId'),
-        role: anyNamed('role'),
-      )).thenAnswer((_) async => buildSession());
-      // mockito's matchers are statically `Null` while these parameters are
-      // non-nullable, so the stubs are registered through the mock's dynamic
-      // interface: the generated mock records them exactly as it records a
-      // statically typed matcher, and the file compiles for `flutter test`.
-      final dynamic sessions = sessionNotifier;
-      when(sessions.deleteSessionByRequestId(any)).thenAnswer((_) async {});
-      when(sessions.cleanupRequestSession(any)).thenAnswer((_) {});
-      when(sessions.registerSessionInMemory(any)).thenAnswer((_) {});
-      when(sessions.saveSession(any)).thenAnswer((_) async {});
+      // The order repository is read by the notifier base class while it wires
+      // its listeners; empty streams keep that wiring inert here.
+      when(ordersRepository.mostroInstanceStream)
+          .thenAnswer((_) => const Stream<NostrEvent>.empty());
+      when(ordersRepository.relayGenerationStream)
+          .thenAnswer((_) => const Stream<int>.empty());
+      when(ordersRepository.liveRelayCount).thenReturn(1);
       when(mostroService.submitOrder(any)).thenAnswer((invocation) async {
         published.add(invocation.positionalArguments.first as MostroMessage);
         // The Satonero node speaks v2, whose kind-14 answers carry a real
@@ -131,7 +119,32 @@ void main() {
           eventDatabaseProvider.overrideWithValue(database),
           sessionStorageProvider.overrideWithValue(sessionStorage),
           keyManagerProvider.overrideWithValue(keyManager),
-          sessionNotifierProvider.overrideWith((ref) => sessionNotifier),
+          sessionNotifierProvider.overrideWith((ref) {
+            // Built with the container's own ref, which the notifier reads
+            // through. The stubs go through the mock's dynamic interface:
+            // mockito's matchers are statically `Null` while these parameters
+            // are non-nullable, so a statically typed matcher would not
+            // compile for `flutter test`.
+            final mock = MockSessionNotifier(
+              ref,
+              keyManager,
+              sessionStorage,
+              MockSettings(),
+            );
+            final dynamic sessions = mock;
+            when(sessions.deleteSessionByRequestId(any))
+                .thenAnswer((_) async {});
+            when(sessions.cleanupRequestSession(any)).thenAnswer((_) {});
+            when(sessions.registerSessionInMemory(any)).thenAnswer((_) {});
+            when(sessions.saveSession(any)).thenAnswer((_) async {});
+            when(mock.newSession(
+              orderId: anyNamed('orderId'),
+              requestId: anyNamed('requestId'),
+              role: anyNamed('role'),
+            )).thenAnswer((_) async => buildSession());
+            sessionNotifier = mock;
+            return mock;
+          }),
           settingsProvider.overrideWith((ref) {
             final mockSettings = MockSettingsNotifier();
             mockSettings.state = MockSettings();
@@ -148,7 +161,10 @@ void main() {
       for (final controller in answers.values) {
         await controller.close();
       }
-      container.dispose();
+      // setUp may have failed before the container existed.
+      try {
+        container.dispose();
+      } catch (_) {}
     });
 
     MostroMessage<Order> confirmation(
