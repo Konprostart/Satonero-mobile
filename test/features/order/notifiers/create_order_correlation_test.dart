@@ -27,7 +27,6 @@ import 'package:satonero_mobile/shared/providers/navigation_notifier_provider.da
 import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
 import 'package:satonero_mobile/shared/providers/storage_providers.dart';
-import 'package:sembast/sembast.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -217,7 +216,7 @@ void main() {
     final id = notifier.requestId;
     expect(mostroService.published, hasLength(1));
     expect(
-      (mostroService.published.single as MostroMessage).requestId,
+      mostroService.published.single.requestId,
       id,
       reason: 'the attempt id is on the wire',
     );
