@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:satonero_mobile/features/mostro/transport.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import 'package:satonero_mobile/data/models/currency.dart';
 import 'package:satonero_mobile/background/abstract_background_service.dart';
@@ -11,7 +12,6 @@ import 'package:satonero_mobile/core/app.dart';
 import 'package:satonero_mobile/data/models/enums/action.dart' as mostro_action;
 import 'package:satonero_mobile/data/models/mostro_message.dart';
 import 'package:satonero_mobile/data/models/order.dart';
-import 'package:satonero_mobile/data/models/session.dart';
 import 'package:satonero_mobile/data/repositories/mostro_storage.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_notifier.dart';
@@ -276,7 +276,7 @@ class FakeMostroService implements MostroService {
   void init({List<NostrKeyPairs>? keys}) {}
 
   @override
-  Future<void> submitOrder(MostroMessage order) async {
+  Future<Transport> submitOrder(MostroMessage order) async {
     final storage = ref.read(mostroStorageProvider);
     final orderMsg = MostroMessage<Order>(
       action: mostro_action.Action.newOrder,
@@ -285,6 +285,7 @@ class FakeMostroService implements MostroService {
       payload: order.payload as Order,
     );
     await storage.addMessage('msg_${order.requestId}', orderMsg);
+    return Transport.nip44;
   }
 
   @override
@@ -315,7 +316,7 @@ class FakeMostroService implements MostroService {
   Future<void> submitRating(String orderId, int rating) async {}
 
   @override
-  Future<Session> publishOrder(MostroMessage order) =>
+  Future<Transport> publishOrder(MostroMessage order) =>
       throw UnimplementedError();
 
   @override

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:satonero_mobile/features/mostro/transport.dart';
 import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/data/models/session.dart';
 import 'package:satonero_mobile/features/key_manager/key_derivator.dart';
@@ -576,8 +577,9 @@ class TestableReleaseOrderService extends MostroService {
   TestableReleaseOrderService(super.ref, this.capturedMessages);
 
   @override
-  Future<void> publishOrder(MostroMessage order) async {
+  Future<Transport> publishOrder(MostroMessage order) async {
     // Capture the message instead of actually publishing
     capturedMessages.add(order);
+    return Transport.nip44;
   }
 }

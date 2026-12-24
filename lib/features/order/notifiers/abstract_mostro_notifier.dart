@@ -802,13 +802,28 @@ class AbstractMostroNotifier extends StateNotifier<OrderState> {
     }
   }
 
-  /// Starts a 10-second timer to cleanup orphan sessions for create orders (by requestId)
-  static void startSessionTimeoutCleanupForRequestId(int requestId, Ref ref) {
+  /// How long a create may wait for the node's answer before it is reported as
+  /// unconfirmed. Overridable in tests, which must not wait ten seconds.
+  @visibleForTesting
+  static Duration createAnswerTimeout = const Duration(seconds: 10);
+
+  /// Starts the create-answer deadline: it cleans up an orphan session for
+  /// [requestId] and tells the user the create was **not** confirmed, never that
+  /// it succeeded. [onTimeout] lets the create attempt record the timeout, so a
+  /// refusal arriving afterwards cannot reopen the outcome already reported.
+  static void startSessionTimeoutCleanupForRequestId(
+    int requestId,
+    Ref ref, {
+    void Function()? onTimeout,
+  }) {
     final key = 'request:$requestId';
     // Cancel existing timer if any
     _sessionTimeouts[key]?.cancel();
 
-    _sessionTimeouts[key] = Timer(const Duration(seconds: 10), () {
+    _sessionTimeouts[key] = Timer(createAnswerTimeout, () {
+      // Recorded first: the attempt is closed for late refusals even when the
+      // notification or the navigation below throws.
+      onTimeout?.call();
       try {
         ref
             .read(sessionNotifierProvider.notifier)
