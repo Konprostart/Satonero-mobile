@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.4] - 2026-12-24
+
+### Fixed
+- fix(order): satisfy the analyzer for the correlation change (a4a0803)
+- fix(order): correlate new-order answers by request_id, not by trade key (048239c)
+
+### Changed
+- chore: bump version to 1.15.4+1203 for the create-order correlation release (fcc0d13)
+- test(order): a retryable refusal starts a fresh attempt, so assert the retry (19031bd)
+- test(order): push the answer onto the attempt's controller (132fe4e)
+- test(order): seed the notifier's session and deliver answers on the attempt channel (5a7ce24)
+- test(order): drop the redundant sembast import and cast the analyzer rejects (d4326a8)
+- test(order): drive the correlation flow through real storage like the replay tests (32480f7)
+- test(order): build the session-notifier double inside its provider (d5324df)
+- test(order): register the session-notifier stubs without typed matchers (b6b91cd)
+- test(order): add the answer on the attempt's controller, not on its Stream (876868c)
+- test(order): silence mockito's Null matchers on typed session methods (f3533b2)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
