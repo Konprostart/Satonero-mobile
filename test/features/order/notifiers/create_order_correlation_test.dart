@@ -228,7 +228,8 @@ void main() {
 
   /// Delivers [message] on [requestId]'s channel and lets the notifier react.
   Future<void> deliver(int requestId, MostroMessage message) async {
-    answersFor(requestId).add(message);
+    (answers[requestId] ??= StreamController<MostroMessage?>.broadcast())
+        .add(message);
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
   }
