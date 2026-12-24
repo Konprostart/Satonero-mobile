@@ -1,9 +1,7 @@
 import 'dart:math';
 
-import 'package:satonero_mobile/data/models/enums/action.dart';
-import 'package:satonero_mobile/data/models/mostro_message.dart';
-import 'package:satonero_mobile/data/models/order.dart';
-import 'package:satonero_mobile/data/models/payload.dart';
+import 'package:satonero_mobile/data/enums.dart';
+import 'package:satonero_mobile/data/models.dart';
 
 /// What one incoming message means for a [CreateOrderAttempt].
 enum CreateOrderVerdict {

@@ -19,7 +19,6 @@ import 'package:satonero_mobile/features/order/notifiers/abstract_mostro_notifie
 import 'package:satonero_mobile/features/order/notifiers/add_order_notifier.dart';
 import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
-import 'package:satonero_mobile/shared/notifiers/navigation_notifier.dart';
 import 'package:satonero_mobile/shared/providers/mostro_database_provider.dart';
 import 'package:satonero_mobile/shared/providers/mostro_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/mostro_storage_provider.dart';
@@ -28,7 +27,6 @@ import 'package:satonero_mobile/shared/providers/order_repository_provider.dart'
 import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
 import 'package:satonero_mobile/shared/providers/session_storage_provider.dart';
 import 'package:satonero_mobile/shared/providers/storage_providers.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -108,11 +106,11 @@ void main() {
         requestId: anyNamed('requestId'),
         role: anyNamed('role'),
       )).thenAnswer((_) async => buildSession());
-      when(sessionNotifier.deleteSessionByRequestId(any))
+      when(sessionNotifier.deleteSessionByRequestId(argThat(isA<int>())))
           .thenAnswer((_) async {});
-      when(sessionNotifier.cleanupRequestSession(any)).thenAnswer((_) {});
-      when(sessionNotifier.registerSessionInMemory(any)).thenAnswer((_) {});
-      when(sessionNotifier.saveSession(any)).thenAnswer((_) async {});
+      when(sessionNotifier.cleanupRequestSession(argThat(isA<int>()))).thenAnswer((_) {});
+      when(sessionNotifier.registerSessionInMemory(argThat(isA<Session>()))).thenAnswer((_) {});
+      when(sessionNotifier.saveSession(argThat(isA<Session>()))).thenAnswer((_) async {});
       when(mostroService.submitOrder(any)).thenAnswer((invocation) async {
         published.add(invocation.positionalArguments.first as MostroMessage);
         // The Satonero node speaks v2, whose kind-14 answers carry a real
@@ -213,7 +211,7 @@ void main() {
       expect(container.read(navigationProvider).path, '/');
       expect(published, hasLength(1),
           reason: 'a stale refusal must not trigger a retry');
-      verifyNever(sessionNotifier.deleteSessionByRequestId(any));
+      verifyNever(sessionNotifier.deleteSessionByRequestId(argThat(isA<int>())));
 
       await emit(id, confirmation(id, id: 'mostro-buy-1'));
 

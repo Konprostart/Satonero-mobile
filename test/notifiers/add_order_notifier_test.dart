@@ -2,6 +2,7 @@ import 'package:dart_nostr/dart_nostr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:satonero_mobile/features/mostro/transport.dart';
 import 'package:satonero_mobile/data/models/enums/order_type.dart';
 import 'package:satonero_mobile/data/models/enums/status.dart';
 import 'package:satonero_mobile/data/models/order.dart';
@@ -101,6 +102,7 @@ void main() {
       when(mockMostroService.submitOrder(any)).thenAnswer((invocation) async {
         // Return a stream that emits the confirmation message once.
         //return Stream.value(confirmationMessage);
+        return Transport.nip44;
       });
     }
 
