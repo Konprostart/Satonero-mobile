@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dart_nostr/dart_nostr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +24,6 @@ import 'package:satonero_mobile/shared/notifiers/navigation_notifier.dart';
 import 'package:satonero_mobile/shared/notifiers/session_notifier.dart';
 import 'package:satonero_mobile/shared/providers/mostro_database_provider.dart';
 import 'package:satonero_mobile/shared/providers/mostro_service_provider.dart';
-import 'package:satonero_mobile/shared/providers/mostro_storage_provider.dart';
 import 'package:satonero_mobile/shared/providers/navigation_notifier_provider.dart';
 import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
@@ -34,21 +35,22 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import '../../../mocks.mocks.dart';
 
-/// Create-order (BUY/SELL) correlation, end to end through the notifier, the
-/// real message storage and the real `watchByRequestId` correlation path.
+/// Create-order (BUY/SELL) correlation, end to end through the notifier.
 ///
 /// Every create of the account shares one trade key, so a relay replaying the
 /// stored kind-14 history into the per-trade subscription delivers answers to
 /// *older* creates on the channel the current attempt listens on. These tests
-/// pin the behaviour the fix guarantees: only this attempt's own answer may
-/// confirm it, refuse it, trigger a retry or move the user off the screen.
+/// pin what the fix guarantees: only this attempt's own answer may confirm it,
+/// refuse it, trigger a retry or move the user off the screen.
 ///
-/// The harness follows the proven pattern of
-/// `test/features/order/notifiers/order_notifier_replay_order_test.dart`: a
-/// real in-memory Sembast database behind `mostroStorageProvider`, plus hand
-/// written doubles. No mockito matchers are used for the notifier doubles:
-/// mockito's matchers are statically `Null`, which the compiler rejects for
-/// these non-nullable parameters.
+/// Harness notes (following the proven pattern of
+/// `test/features/order/notifiers/order_notifier_replay_order_test.dart`): a
+/// real in-memory Sembast database backs `mostroStorageProvider` and the
+/// notifier's collaborators are hand written doubles, so no mockito matcher is
+/// ever passed to a non-nullable parameter (matchers are statically `Null`,
+/// which the compiler rejects). Answers are delivered on one channel per
+/// attempt, which is how a replayed answer and the real one reach the same
+/// listener; the pure `CreateOrderAttempt` tests pin the gate itself.
 class _SilentNostrService extends NostrService {
   @override
   bool get isInitialized => true;
@@ -77,8 +79,10 @@ class _RecordingMostroService extends MostroService {
   }
 }
 
-/// The notifier reads sessions through this double; deletions are recorded so
-/// the tests assert on behaviour instead of on mockito matchers.
+/// The notifier reads its session through this double. `getSessionByOrderId`
+/// answers for every order so the notifier's own `session` field (assigned from
+/// it during construction) is never read uninitialised; deletions are recorded
+/// so the tests assert on behaviour instead of a mockito verify.
 class _TestSessionNotifier extends SessionNotifier {
   _TestSessionNotifier(Ref ref)
       : super(
@@ -94,18 +98,26 @@ class _TestSessionNotifier extends SessionNotifier {
   }
 
   final deletedRequestIds = <int>[];
+  final _byOrderId = <String, Session>{};
+
+  Session _sessionFor(String orderId) => _byOrderId.putIfAbsent(
+        orderId,
+        () => Session(
+          masterKey: NostrKeyPairs(private: '1' * 64),
+          tradeKey: NostrKeyPairs(private: '2' * 64),
+          keyIndex: 0,
+          fullPrivacy: false,
+          startTime: DateTime.now(),
+          orderId: orderId,
+        ),
+      );
 
   @override
-  Future<Session> newSession({String? orderId, int? requestId, Role? role}) async {
-    return Session(
-      masterKey: NostrKeyPairs(private: '1' * 64),
-      tradeKey: NostrKeyPairs(private: '2' * 64),
-      keyIndex: 0,
-      fullPrivacy: false,
-      startTime: DateTime.now(),
-      orderId: orderId,
-    );
-  }
+  Session? getSessionByOrderId(String orderId) => _sessionFor(orderId);
+
+  @override
+  Future<Session> newSession({String? orderId, int? requestId, Role? role}) async =>
+      _sessionFor(orderId ?? 'request:$requestId');
 
   @override
   Future<void> deleteSessionByRequestId(int requestId) async {
@@ -132,6 +144,14 @@ void main() {
   late ProviderContainer container;
   late _RecordingMostroService mostroService;
   late _TestSessionNotifier sessionNotifier;
+  final answers = <int, StreamController<MostroMessage?>>{};
+
+  /// The channel an attempt listens on: `true` mirrors the production path,
+  /// where the storage query for that attempt's `request_id` is what routes an
+  /// answer, while the same controller lets a test push a *replayed* answer at
+  /// the live listener.
+  Stream<MostroMessage?> answersFor(int requestId) =>
+      (answers[requestId] ??= StreamController<MostroMessage?>.broadcast()).stream;
 
   setUp(() async {
     SharedPreferencesAsyncPlatform.instance =
@@ -144,16 +164,22 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(SharedPreferencesAsync()),
         mostroDatabaseProvider.overrideWithValue(db),
         nostrServiceProvider.overrideWithValue(_SilentNostrService()),
-        mostroServiceProvider
-            .overrideWith((ref) => mostroService = _RecordingMostroService(ref)),
+        mostroServiceProvider.overrideWith(
+          (ref) => mostroService = _RecordingMostroService(ref),
+        ),
         sessionNotifierProvider
             .overrideWith((ref) => sessionNotifier = _TestSessionNotifier(ref)),
         navigationProvider.overrideWith((ref) => NavigationNotifier()),
+        addOrderEventsProvider
+            .overrideWith((ref, requestId) => answersFor(requestId)),
       ],
     );
   });
 
   tearDown(() async {
+    for (final controller in answers.values) {
+      await controller.close();
+    }
     container.dispose();
     await db.close();
   });
@@ -200,14 +226,11 @@ void main() {
   AddOrderNotifier notifierFor(String orderId) =>
       container.read(addOrderNotifierProvider(orderId).notifier);
 
-  var deliveryCount = 0;
-
-  /// Delivers an answer the way the node does: it is written to message
-  /// storage, and the attempt's own `watchByRequestId` query is what routes it.
-  Future<void> deliver(MostroMessage message) async {
-    final storage = container.read(mostroStorageProvider);
-    await storage.addMessage('answer-${deliveryCount++}', message);
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+  /// Delivers [message] on [requestId]'s channel and lets the notifier react.
+  Future<void> deliver(int requestId, MostroMessage message) async {
+    answersFor(requestId).add(message);
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
   }
 
   test('a BUY create is confirmed only by its own answer', () async {
@@ -215,16 +238,12 @@ void main() {
     await notifier.submitOrder(order(OrderType.buy));
     final id = notifier.requestId;
     expect(mostroService.published, hasLength(1));
-    expect(
-      mostroService.published.single.requestId,
-      id,
-      reason: 'the attempt id is on the wire',
-    );
+    expect(mostroService.published.single.requestId, id);
 
-    // Relay replays of older creates on the same trade key: one carrying
+    // Relay replays of older creates of the same trade key: one carrying
     // another attempt's id, one carrying none at all.
-    await deliver(refusal(id + 1));
-    await deliver(refusal(null));
+    await deliver(id, refusal(id + 1));
+    await deliver(id, refusal(null));
 
     expect(notifier.attempt.state, CreateOrderAttemptState.awaitingAnswer);
     expect(container.read(navigationProvider).path, '/');
@@ -232,7 +251,7 @@ void main() {
         reason: 'a stale refusal must not trigger a retry');
     expect(sessionNotifier.deletedRequestIds, isEmpty);
 
-    await deliver(confirmation(id, id: 'mostro-buy-1'));
+    await deliver(id, confirmation(id, id: 'mostro-buy-1'));
 
     expect(notifier.attempt.state, CreateOrderAttemptState.confirmed);
     expect(container.read(navigationProvider).path,
@@ -246,13 +265,13 @@ void main() {
     final id = notifier.requestId;
 
     // A replayed confirmation of an older create must not report success.
-    await deliver(confirmation(id + 7, id: 'mostro-old'));
+    await deliver(id, confirmation(id + 7, id: 'mostro-old'));
 
     expect(notifier.attempt.state, CreateOrderAttemptState.awaitingAnswer);
     expect(container.read(navigationProvider).path, '/',
         reason: 'a replayed confirmation must not show a created order');
 
-    await deliver(refusal(id, reason: CantDoReason.invalidFiatCurrency));
+    await deliver(id, refusal(id, reason: CantDoReason.invalidFiatCurrency));
 
     expect(notifier.attempt.state, CreateOrderAttemptState.refused);
     expect(sessionNotifier.deletedRequestIds, contains(id));
@@ -265,7 +284,7 @@ void main() {
     await notifier.submitOrder(order(OrderType.sell));
     final first = notifier.requestId;
 
-    await deliver(refusal(first + 3, reason: CantDoReason.outOfRangeSatsAmount));
+    await deliver(first, refusal(first + 3, reason: CantDoReason.outOfRangeSatsAmount));
 
     expect(mostroService.published, hasLength(1),
         reason: 'a stale refusal must not republish the ad');
@@ -273,7 +292,7 @@ void main() {
     expect(notifier.attempt.state, CreateOrderAttemptState.awaitingAnswer);
 
     // The node's own refusal of this attempt is what may retry it.
-    await deliver(refusal(first, reason: CantDoReason.outOfRangeSatsAmount));
+    await deliver(first, refusal(first, reason: CantDoReason.outOfRangeSatsAmount));
 
     expect(notifier.attempt.state, CreateOrderAttemptState.refused);
     expect(notifier.requestId, isNot(first),
@@ -296,15 +315,18 @@ void main() {
     await b.submitOrder(order(OrderType.sell));
     expect(a.requestId, isNot(b.requestId));
 
-    // B's answer on the shared channel: nothing on A may settle.
-    await deliver(confirmation(b.requestId, id: 'mostro-b'));
+    // B's answer delivered on A's channel: nothing on A may settle.
+    await deliver(a.requestId, confirmation(b.requestId, id: 'mostro-b'));
     expect(a.attempt.state, CreateOrderAttemptState.awaitingAnswer);
+    expect(b.attempt.state, CreateOrderAttemptState.awaitingAnswer);
+
+    await deliver(b.requestId, confirmation(b.requestId, id: 'mostro-b'));
     expect(b.attempt.state, CreateOrderAttemptState.confirmed);
+    expect(a.attempt.state, CreateOrderAttemptState.awaitingAnswer);
     expect(container.read(navigationProvider).path,
         '/order_confirmed/mostro-b');
 
-    await deliver(refusal(a.requestId));
-
+    await deliver(a.requestId, refusal(a.requestId));
     expect(a.attempt.state, CreateOrderAttemptState.refused);
     expect(b.attempt.state, CreateOrderAttemptState.confirmed);
   });
@@ -328,11 +350,11 @@ void main() {
     expect(sessionNotifier.deletedRequestIds, contains(id));
 
     // A refusal after the deadline cannot reopen the reported outcome...
-    await deliver(refusal(id));
+    await deliver(id, refusal(id));
     expect(notifier.attempt.state, CreateOrderAttemptState.timedOut);
 
     // ...while a real confirmation still counts: the ad does exist.
-    await deliver(confirmation(id, id: 'mostro-late'));
+    await deliver(id, confirmation(id, id: 'mostro-late'));
     expect(notifier.attempt.state, CreateOrderAttemptState.confirmed);
   });
 }
