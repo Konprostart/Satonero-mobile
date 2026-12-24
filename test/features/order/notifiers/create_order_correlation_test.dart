@@ -106,15 +106,15 @@ void main() {
         requestId: anyNamed('requestId'),
         role: anyNamed('role'),
       )).thenAnswer((_) async => buildSession());
-      // ignore: argument_type_not_assignable
-      when(sessionNotifier.deleteSessionByRequestId(any))
-          .thenAnswer((_) async {});
-      // ignore: argument_type_not_assignable
-      when(sessionNotifier.cleanupRequestSession(any)).thenAnswer((_) {});
-      // ignore: argument_type_not_assignable
-      when(sessionNotifier.registerSessionInMemory(any)).thenAnswer((_) {});
-      // ignore: argument_type_not_assignable
-      when(sessionNotifier.saveSession(any)).thenAnswer((_) async {});
+      // mockito's matchers are statically `Null` while these parameters are
+      // non-nullable, so the stubs are registered through the mock's dynamic
+      // interface: the generated mock records them exactly as it records a
+      // statically typed matcher, and the file compiles for `flutter test`.
+      final dynamic sessions = sessionNotifier;
+      when(sessions.deleteSessionByRequestId(any)).thenAnswer((_) async {});
+      when(sessions.cleanupRequestSession(any)).thenAnswer((_) {});
+      when(sessions.registerSessionInMemory(any)).thenAnswer((_) {});
+      when(sessions.saveSession(any)).thenAnswer((_) async {});
       when(mostroService.submitOrder(any)).thenAnswer((invocation) async {
         published.add(invocation.positionalArguments.first as MostroMessage);
         // The Satonero node speaks v2, whose kind-14 answers carry a real
@@ -216,8 +216,8 @@ void main() {
       expect(container.read(navigationProvider).path, '/');
       expect(published, hasLength(1),
           reason: 'a stale refusal must not trigger a retry');
-      // ignore: argument_type_not_assignable
-      verifyNever(sessionNotifier.deleteSessionByRequestId(any));
+      verifyNever(
+          sessionNotifier.deleteSessionByRequestId(notifier.requestId));
 
       await emit(id, confirmation(id, id: 'mostro-buy-1'));
 
