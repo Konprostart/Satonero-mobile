@@ -251,46 +251,57 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Deep OLED dark palette. Strictly monochrome: pure black surfaces, pure
   /// white text and accents, and neutral grey for secondary emphasis.
+  /// Dark palette — the Zingo identity: deep navy surfaces with an emerald
+  /// accent.
+  ///
+  /// The canvas is the near-black navy `#060A12`, cards are the darker blue
+  /// `#031124` lifted off it by a hairline border, the accent is the emerald
+  /// `#149D05`, and the type is a high-contrast off-white with the blue-grey
+  /// `#9FB0C6` for secondary information. Semantic pairs (status chips, sell
+  /// lane, danger) keep their own hue inside that palette so a coloured state
+  /// still reads as itself.
   static const AppColors dark = AppColors(
-    scaffoldBackground: Color(0xFF000000),
-    cardBackground: Color(0xFF0A0A0A),
-    inputBackground: Color(0xFF141414),
-    navBarBackground: Color(0xFF000000),
-    textPrimary: Color(0xFFFFFFFF),
-    textSecondary: Color(0xFFCCCCCC),
-    textInactive: Color(0xFF8A8D98),
-    textSubtle: Color(0x99FFFFFF),
-    divider: Color(0xFF2A2A2A),
-    accent: Color(0xFFFFFFFF),
-    lightningBlue: Color(0xFFFFFFFF),
-    sell: Color(0xFFFFFFFF),
-    danger: Color(0xFFFFFFFF),
-    info: Color(0xFFFFFFFF),
-    purple: Color(0xFFFFFFFF),
-    warning: Color(0xFFFFFFFF),
-    onAccent: Color(0xFF000000),
-    onDanger: Color(0xFF000000),
-    success: Color(0xFFFFFFFF),
+    scaffoldBackground: Color(0xFF060A12),
+    cardBackground: Color(0xFF031124),
+    inputBackground: Color(0xFF0A1626),
+    navBarBackground: Color(0xFF040C16),
+    textPrimary: Color(0xFFF2F6FB),
+    textSecondary: Color(0xFF9FB0C6),
+    textInactive: Color(0xFF71829A),
+    textSubtle: Color(0xB3F2F6FB),
+    divider: Color(0xFF14263C),
+    accent: Color(0xFF149D05),
+    lightningBlue: Color(0xFF4D9BF0),
+    sell: Color(0xFFE0A45C),
+    danger: Color(0xFFE5484D),
+    info: Color(0xFF4D9BF0),
+    purple: Color(0xFF149D05),
+    warning: Color(0xFFE0A45C),
+    onAccent: Color(0xFF04120A),
+    onDanger: Color(0xFFFFFFFF),
+    success: Color(0xFF149D05),
     qrBackground: Color(0xFFFFFFFF),
     qrForeground: Color(0xFF000000),
-    statusPendingBackground: Color(0xFF1A1A1A),
-    statusPendingText: Color(0xFFFFFFFF),
-    statusWaitingBackground: Color(0xFF1A1A1A),
-    statusWaitingText: Color(0xFFCCCCCC),
-    statusActiveBackground: Color(0xFF1A1A1A),
-    statusActiveText: Color(0xFFFFFFFF),
-    statusSuccessBackground: Color(0xFF1A1A1A),
-    statusSuccessText: Color(0xFFFFFFFF),
-    statusDisputeBackground: Color(0xFF1A1A1A),
-    statusDisputeText: Color(0xFFFFFFFF),
-    statusSettledBackground: Color(0xFF1A1A1A),
-    statusSettledText: Color(0xFFFFFFFF),
-    statusInactiveBackground: Color(0xFF1A1A1A),
-    statusInactiveText: Color(0xFF8A8D98),
-    createdByYouChip: Color(0xFFFFFFFF),
-    takenByYouChip: Color(0xFFFFFFFF),
-    premiumPositiveChip: Color(0xFFFFFFFF),
-    premiumNegativeChip: Color(0xFFFFFFFF),
+    statusPendingBackground: Color(0xFF2A2213),
+    statusPendingText: Color(0xFFE0A45C),
+    statusWaitingBackground: Color(0xFF16223A),
+    statusWaitingText: Color(0xFF9FB0C6),
+    statusActiveBackground: Color(0xFF102B23),
+    statusActiveText: Color(0xFF35C46A),
+    statusSuccessBackground: Color(0xFF102B1E),
+    statusSuccessText: Color(0xFF149D05),
+    statusDisputeBackground: Color(0xFF33161A),
+    statusDisputeText: Color(0xFFE5484D),
+    statusSettledBackground: Color(0xFF16223A),
+    statusSettledText: Color(0xFF4D9BF0),
+    statusInactiveBackground: Color(0xFF101B2C),
+    statusInactiveText: Color(0xFF71829A),
+    createdByYouChip: Color(0xFF149D05),
+    takenByYouChip: Color(0xFF4D9BF0),
+    premiumPositiveChip: Color(0xFF149D05),
+    premiumNegativeChip: Color(0xFFE0A45C),
+    subtleFillBackground: Color(0xFF16202B),
+    subtleBorder: Color(0xFF22364F),
   );
 
   /// Bitcoin Mode palette.
@@ -566,9 +577,9 @@ class AppTheme {
   /// Destructive-action accent (monochrome).
   static const Color red1 = Color(0xFFFFFFFF);
 
-  // Colors for backgrounds — deep OLED blacks.
-  static const Color dark1 = Color(0xFF0A0A0A);
-  static const Color dark2 = Color(0xFF1A1A1A);
+  // Colors for backgrounds — Zingo navy surfaces.
+  static const Color dark1 = Color(0xFF0C1A2C);
+  static const Color dark2 = Color(0xFF16202B);
   static const Color cream1 = Color(0xFFFFFFFF);
 
   // New colors
@@ -737,28 +748,34 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
         systemOverlayStyle: systemOverlayStyle,
         iconTheme: IconThemeData(color: colors.appBarInk),
         titleTextStyle: GoogleFonts.robotoCondensed(
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           fontSize: 20.0,
+          letterSpacing: 0.2,
           color: colors.appBarInk,
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.cardBackground,
+        surfaceTintColor: Colors.transparent,
         titleTextStyle: GoogleFonts.robotoCondensed(
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           fontSize: 20.0,
           color: colors.textPrimary,
         ),
         contentTextStyle: GoogleFonts.robotoCondensed(
           fontWeight: FontWeight.w400,
-          fontSize: 16.0,
+          fontSize: 15.0,
           color: colors.textSecondary,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: colors.divider),
         ),
       ),
       textTheme: _buildTextTheme(colors.textPrimary),
@@ -766,56 +783,81 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           foregroundColor: colors.onAccent,
           backgroundColor: colors.accent,
+          disabledBackgroundColor: colors.subtleFillBackground,
+          disabledForegroundColor: colors.textInactive,
           elevation: 0,
           textStyle: GoogleFonts.robotoCondensed(
-            fontWeight: FontWeight.w500,
-            fontSize: 14.0,
+            fontWeight: FontWeight.w600,
+            fontSize: 15.0,
+            letterSpacing: 0.2,
           ),
-          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 30),
-          fixedSize: const Size.fromHeight(48),
+          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 26),
+          fixedSize: const Size.fromHeight(52),
           minimumSize: Size.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: const StadiumBorder(),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: colors.accentText,
+          disabledForegroundColor: colors.textInactive,
           textStyle: GoogleFonts.robotoCondensed(
-            fontWeight: FontWeight.w500,
-            fontSize: 14.0,
+            fontWeight: FontWeight.w600,
+            fontSize: 15.0,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: colors.accentText,
-          side: BorderSide(color: colors.accentText),
+          foregroundColor: colors.textPrimary,
+          disabledForegroundColor: colors.textInactive,
+          side: BorderSide(color: colors.subtleBorder),
           textStyle: GoogleFonts.robotoCondensed(
-            fontWeight: FontWeight.w500,
-            fontSize: 14.0,
+            fontWeight: FontWeight.w600,
+            fontSize: 15.0,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 30),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 26),
+          fixedSize: const Size.fromHeight(48),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.inputBackground,
         labelStyle: TextStyle(color: colors.textSecondary),
+        floatingLabelStyle: TextStyle(color: colors.accentText),
         hintStyle: TextStyle(color: colors.hintText),
-        enabledBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: colors.textSecondary),
+        prefixIconColor: colors.textInactive,
+        suffixIconColor: colors.textInactive,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.divider),
         ),
-        focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: colors.accentText),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.divider),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.accentText, width: 1.4),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.danger),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colors.danger, width: 1.4),
         ),
       ),
       // Only Bitcoin Mode sets an accentText override; every other palette
       // keeps Flutter's default selection colours untouched.
-      textSelectionTheme: colors.accentTextOverride == null
+      textSelectionTheme: (colors.accentTextOverride == null && !isDark)
           ? null
           : TextSelectionThemeData(
               cursorColor: colors.accentText,
@@ -824,9 +866,12 @@ class AppTheme {
             ),
       cardTheme: CardThemeData(
         color: colors.cardBackground,
+        surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: colors.divider),
         ),
       ),
@@ -835,12 +880,73 @@ class AppTheme {
         size: 24.0,
       ),
       listTileTheme: ListTileThemeData(
+        iconColor: colors.textInactive,
         titleTextStyle: TextStyle(
-          color: colors.textSecondary,
+          color: colors.textPrimary,
+          fontWeight: FontWeight.w500,
+          fontSize: 15.0,
           fontFamily: GoogleFonts.robotoCondensed().fontFamily,
+        ),
+        subtitleTextStyle: TextStyle(
+          color: colors.textSecondary,
+          fontSize: 13.0,
+          fontFamily: GoogleFonts.robotoCondensed().fontFamily,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
         ),
       ),
       dividerColor: colors.divider,
+      dividerTheme: DividerThemeData(
+        color: colors.divider,
+        thickness: 1,
+        space: 1,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF0B1A2E),
+        contentTextStyle: TextStyle(
+          color: colors.textPrimary,
+          fontSize: 14.0,
+          fontFamily: GoogleFonts.robotoCondensed().fontFamily,
+        ),
+        actionTextColor: colors.accentText,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        elevation: 0,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: const Color(0xFF0B1A2E),
+        surfaceTintColor: Colors.transparent,
+        textStyle: TextStyle(
+          color: colors.textPrimary,
+          fontSize: 14.0,
+          fontFamily: GoogleFonts.robotoCondensed().fontFamily,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.divider),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: const Color(0xFF0E1E33),
+        side: BorderSide(color: colors.divider),
+        labelStyle: TextStyle(
+          color: colors.textSecondary,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          fontFamily: GoogleFonts.robotoCondensed().fontFamily,
+        ),
+        shape: const StadiumBorder(),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: const Color(0xFF071A2E),
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: const Color(0xFF071A2E),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colors.accent,
         foregroundColor: colors.onAccent,
@@ -921,23 +1027,26 @@ class AppTheme {
         selectedItemColor: colors.accentText,
         unselectedItemColor: colors.textInactive,
         backgroundColor: colors.navBarBackground,
+        elevation: 0,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colors.navBarBackground,
-        indicatorColor: colors.accent,
+        elevation: 0,
+        indicatorColor: colors.subtleFillBackground,
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: colors.onAccent);
+            return IconThemeData(color: colors.accentText, size: 24);
           }
-          return IconThemeData(color: colors.textInactive);
+          return IconThemeData(color: colors.textInactive, size: 24);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
           return TextStyle(
             color: states.contains(WidgetState.selected)
-                ? colors.onAccent
+                ? colors.accentText
                 : colors.textInactive,
             fontSize: 12,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
+            fontFamily: GoogleFonts.robotoCondensed().fontFamily,
           );
         }),
       ),
@@ -959,27 +1068,27 @@ class AppTheme {
       return ColorScheme.dark(
         primary: colors.accent,
         onPrimary: colors.onAccent,
-        primaryContainer: const Color(0xFF1A1A1A),
-        onPrimaryContainer: const Color(0xFFFFFFFF),
+        primaryContainer: const Color(0xFF0E1E33),
+        onPrimaryContainer: const Color(0xFFF2F6FB),
         secondary: colors.accent,
         onSecondary: colors.onAccent,
-        secondaryContainer: const Color(0xFF1A1A1A),
-        onSecondaryContainer: const Color(0xFFFFFFFF),
+        secondaryContainer: const Color(0xFF0E1E33),
+        onSecondaryContainer: const Color(0xFFF2F6FB),
         tertiary: colors.textSecondary,
-        onTertiary: const Color(0xFF000000),
-        tertiaryContainer: const Color(0xFF1A1A1A),
-        onTertiaryContainer: const Color(0xFFFFFFFF),
+        onTertiary: const Color(0xFF04120A),
+        tertiaryContainer: const Color(0xFF16223A),
+        onTertiaryContainer: const Color(0xFFF2F6FB),
         error: colors.danger,
         onError: colors.onDanger,
-        errorContainer: const Color(0xFF1A1A1A),
-        onErrorContainer: const Color(0xFFFFFFFF),
+        errorContainer: const Color(0xFF33161A),
+        onErrorContainer: const Color(0xFFF2F6FB),
         surface: colors.scaffoldBackground,
         onSurface: colors.textPrimary,
-        outline: const Color(0xFF3A3A3A),
-        outlineVariant: const Color(0xFF2A2A2A),
-        inversePrimary: const Color(0xFF000000),
-        inverseSurface: const Color(0xFFFFFFFF),
-        onInverseSurface: const Color(0xFF000000),
+        outline: const Color(0xFF243A55),
+        outlineVariant: const Color(0xFF14263C),
+        inversePrimary: const Color(0xFF04120A),
+        inverseSurface: const Color(0xFFF2F6FB),
+        onInverseSurface: const Color(0xFF060A12),
         surfaceTint: Colors.transparent,
       );
     }
@@ -1015,43 +1124,61 @@ class AppTheme {
     return GoogleFonts.robotoCondensedTextTheme(
       const TextTheme(
         displayLarge: TextStyle(
-          fontSize: 24.0,
+          fontWeight: FontWeight.w700,
+          fontSize: 34.0,
+          letterSpacing: -0.5,
         ),
         displayMedium: TextStyle(
           fontWeight: FontWeight.w700,
-          fontSize: 20.0,
+          fontSize: 26.0,
+          letterSpacing: -0.3,
         ),
         displaySmall: TextStyle(
           fontWeight: FontWeight.w700,
-          fontSize: 16.0,
+          fontSize: 20.0,
         ),
         headlineMedium: TextStyle(
           fontWeight: FontWeight.w700,
-          fontSize: 16.0,
+          fontSize: 18.0,
         ),
         headlineSmall: TextStyle(
-          fontWeight: FontWeight.w500,
-          fontSize: 14.0,
+          fontWeight: FontWeight.w600,
+          fontSize: 15.0,
+          letterSpacing: 0.2,
         ),
         titleMedium: TextStyle(
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           fontSize: 16.0,
         ),
         titleLarge: TextStyle(
-          fontWeight: FontWeight.w500,
-          fontSize: 18.0,
+          fontWeight: FontWeight.w700,
+          fontSize: 20.0,
+          letterSpacing: -0.2,
         ),
         bodyLarge: TextStyle(
           fontWeight: FontWeight.w400,
           fontSize: 16.0,
+          height: 1.35,
         ),
         bodyMedium: TextStyle(
           fontWeight: FontWeight.w400,
           fontSize: 14.0,
+          height: 1.35,
+        ),
+        bodySmall: TextStyle(
+          fontWeight: FontWeight.w400,
+          fontSize: 12.5,
+          height: 1.3,
         ),
         labelLarge: TextStyle(
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           fontSize: 14.0,
+          letterSpacing: 0.2,
+        ),
+        labelMedium: TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 12.0,
+          letterSpacing: 0.3,
         ),
       ),
     ).apply(
