@@ -16,6 +16,7 @@ import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
+import 'package:satonero_mobile/features/mostro/transport.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
 class MostroService {
@@ -338,9 +339,7 @@ class MostroService {
     );
   }
 
-  Future<void> submitOrder(MostroMessage order) async {
-    await publishOrder(order);
-  }
+  Future<Transport> submitOrder(MostroMessage order) => publishOrder(order);
 
   Future<void> takeBuyOrder(String orderId, int? amount) async {
     final amt = amount != null ? Amount(amount: amount) : null;
@@ -475,7 +474,12 @@ class MostroService {
     );
   }
 
-  Future<void> publishOrder(MostroMessage order) async {
+  /// Publishes one outbound message and reports the transport it went out on.
+  ///
+  /// The transport is the create flow's business: the kind-14 (v2) answer
+  /// carries a real `created_at` that bounds the replay window, while gift-wrap
+  /// timestamps are randomized and cannot be used for that.
+  Future<Transport> publishOrder(MostroMessage order) async {
     final session = await _getSession(order);
 
     // Read PoW difficulty and protocol version from the connected Mostro
@@ -508,6 +512,7 @@ class MostroService {
       '(PoW: $difficulty) with payload: ${order.toJson()}',
     );
     await ref.read(nostrServiceProvider).publishEvent(event);
+    return resolveTransport(mostroInstance?.protocolVersion);
   }
 
   Future<Session> _getSession(MostroMessage order) async {
