@@ -292,12 +292,14 @@ void main() {
     expect(notifier.requestId, first);
     expect(notifier.attempt.state, CreateOrderAttemptState.awaitingAnswer);
 
-    // The node's own refusal of this attempt is what may retry it.
+    // The node's own refusal of this attempt is what may retry it: the refusal
+    // proved the ad was not created, so a retry is safe.
     await deliver(first, refusal(first, reason: CantDoReason.outOfRangeSatsAmount));
 
-    expect(notifier.attempt.state, CreateOrderAttemptState.refused);
     expect(notifier.requestId, isNot(first),
         reason: 'the retry is a new request with a fresh id');
+    expect(notifier.attempt.state, CreateOrderAttemptState.awaitingAnswer,
+        reason: 'the retry is a fresh attempt awaiting its own answer');
 
     // The screen resubmits after a retryable refusal: exactly one publish per
     // attempt, so no duplicate ad.
@@ -306,6 +308,22 @@ void main() {
     expect(mostroService.published, hasLength(2));
     expect(mostroService.published[0].requestId, first);
     expect(mostroService.published[1].requestId, notifier.requestId);
+
+    // A replayed answer to the *refused* attempt cannot settle the retry.
+    await deliver(
+      notifier.requestId,
+      refusal(first, reason: CantDoReason.outOfRangeSatsAmount),
+    );
+    expect(notifier.attempt.state, CreateOrderAttemptState.awaitingAnswer);
+    expect(mostroService.published, hasLength(2),
+        reason: 'a foreign refusal must not retry the retry');
+
+    // The retry's own answer settles it.
+    await deliver(
+      notifier.requestId,
+      confirmation(notifier.requestId, id: 'mostro-retried'),
+    );
+    expect(notifier.attempt.state, CreateOrderAttemptState.confirmed);
   });
 
   test('two concurrent creates never mix their answers', () async {
