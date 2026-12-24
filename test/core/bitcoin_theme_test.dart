@@ -157,12 +157,15 @@ void main() {
       expect(AppColors.light.subtleFillBackground, const Color(0xFF303030));
       expect(AppColors.light.subtleBorder, const Color(0xFF616161));
 
-      expect(AppColors.dark.scaffoldBackground, const Color(0xFF000000));
-      expect(AppColors.dark.cardBackground, const Color(0xFF0A0A0A));
-      expect(AppColors.dark.textPrimary, const Color(0xFFFFFFFF));
-      expect(AppColors.dark.accent, const Color(0xFFFFFFFF));
-      expect(AppColors.dark.subtleFillBackground, const Color(0xFF303030));
-      expect(AppColors.dark.subtleBorder, const Color(0xFF616161));
+      // The dark palette carries the Zingo identity now: navy canvas, card and
+      // status colours with an emerald accent. The Bitcoin work still touches
+      // neither palette, which the null overrides below keep proving.
+      expect(AppColors.dark.scaffoldBackground, const Color(0xFF060A12));
+      expect(AppColors.dark.cardBackground, const Color(0xFF031124));
+      expect(AppColors.dark.textPrimary, const Color(0xFFF2F6FB));
+      expect(AppColors.dark.accent, const Color(0xFF149D05));
+      expect(AppColors.dark.subtleFillBackground, const Color(0xFF16202B));
+      expect(AppColors.dark.subtleBorder, const Color(0xFF22364F));
 
       // No overrides in the two existing palettes, so they render unchanged.
       expect(AppColors.light.accentTextOverride, isNull);
