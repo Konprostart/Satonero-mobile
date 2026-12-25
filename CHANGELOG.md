@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.5] - 2026-12-25
+
+### Added
+- feat(theme): add Zingo as its own selectable theme (0750310)
+- feat(design): Zingo visual identity for the dark theme (83a85fd)
+
+### Changed
+- chore: bump version to 1.15.5+1204 for the Zingo theme release (7b8dfde)
+- test(theme): fix the Zingo theme test's binding and palette assertions (5a0d5f7)
+- test(theme): expect the Zingo dark palette in the Bitcoin guard (30a5b35)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
