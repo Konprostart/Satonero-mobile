@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.7] - 2026-12-25
+
+### Added
+- feat(settings): Support and About pages in the grouped settings style (cb9034e)
+
+### Changed
+- chore: bump version to 1.15.7+1206 for the Support & About release (12947ad)
+- test(settings): keep About's back button the first IconButton, drain the snackbar timer (e1ac7ba)
+- test(settings): inject the support launcher instead of importing transitive packages (3cd63a5)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
