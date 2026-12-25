@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.6] - 2026-12-25
+
+### Added
+- feat(settings): grouped row layout following the Mostro reference (29883ca)
+
+### Changed
+- chore: bump version to 1.15.6+1205 for the Settings redesign release (6cec85a)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
