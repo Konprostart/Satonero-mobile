@@ -1848,6 +1848,7 @@
     "themeLight": "Claro",
     "themeDark": "Escuro",
     "themeBitcoin": "Bitcoin",
+    "themeZingo": "Zingo",
     "cashuMint": "Mint Cashu",
     "cashuMintDescription": "Escolha o mint Cashu que custodiará o escrow deste pedido.",
     "selectCashuMint": "Selecionar mint",

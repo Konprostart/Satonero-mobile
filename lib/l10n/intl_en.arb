@@ -1860,6 +1860,7 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeBitcoin": "Bitcoin",
+    "themeZingo": "Zingo",
     "cashuMint": "Cashu mint",
     "cashuMintDescription": "Choose the Cashu mint that will hold this order's escrow.",
     "selectCashuMint": "Select mint",

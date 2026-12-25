@@ -202,11 +202,17 @@ class _SatoneroAppState extends ConsumerState<SatoneroApp> {
         // here, not by the platform brightness. Light and Dark keep using the
         // slots exactly as before.
         final isBitcoinMode = themePreference == ThemeModePreference.bitcoin;
+        // Zingo is a fourth, equally separate ThemeData. It rides the same
+        // `darkTheme` slot (it is a dark theme) and paints no backdrop: the
+        // Bitcoin artwork stays exclusive to Bitcoin Mode.
+        final isZingoMode = themePreference == ThemeModePreference.zingo;
         return MaterialApp.router(
           title: 'Satonero',
           theme: AppTheme.lightTheme,
-          darkTheme: isBitcoinMode ? AppTheme.bitcoinTheme : AppTheme.darkTheme,
-          themeMode: isBitcoinMode
+          darkTheme: isBitcoinMode
+              ? AppTheme.bitcoinTheme
+              : (isZingoMode ? AppTheme.zingoTheme : AppTheme.darkTheme),
+          themeMode: (isBitcoinMode || isZingoMode)
               ? ThemeMode.dark
               : switch (themePreference) {
                   ThemeModePreference.light => ThemeMode.light,
@@ -215,6 +221,7 @@ class _SatoneroAppState extends ConsumerState<SatoneroApp> {
                   // Handled above; a theme preference that is not a valid
                   // ThemeMode falls back to the platform default.
                   ThemeModePreference.bitcoin => ThemeMode.system,
+                  ThemeModePreference.zingo => ThemeMode.system,
                 },
           routerConfig: _router!,
           builder: (context, child) {

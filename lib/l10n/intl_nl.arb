@@ -1848,6 +1848,7 @@
     "themeLight": "Licht",
     "themeDark": "Donker",
     "themeBitcoin": "Bitcoin",
+    "themeZingo": "Zingo",
     "cashuMint": "Cashu-mint",
     "cashuMintDescription": "Kies de Cashu-mint die de escrow van deze order bewaart.",
     "selectCashuMint": "Mint selecteren",

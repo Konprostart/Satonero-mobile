@@ -139,7 +139,8 @@ void main() {
       await disposeScreen(tester);
     });
 
-    testWidgets('offers Bitcoin as a fourth theme mode', (tester) async {
+    testWidgets('offers Bitcoin and Zingo as fourth and fifth theme modes',
+        (tester) async {
       await pumpScreen(tester, const SettingsScreen());
 
       // The Appearance card is the first item in the list, so the selector
@@ -149,8 +150,8 @@ void main() {
       );
       expect(
         selector.segments.length,
-        4,
-        reason: 'System, Light, Dark and Bitcoin',
+        5,
+        reason: 'System, Light, Dark, Bitcoin and Zingo',
       );
 
       final values = selector.segments.map((segment) => segment.value).toList();
@@ -159,14 +160,15 @@ void main() {
         ThemeModePreference.light,
         ThemeModePreference.dark,
         ThemeModePreference.bitcoin,
+        ThemeModePreference.zingo,
       ]);
 
       await disposeScreen(tester);
     });
 
-    testWidgets('the four-segment selector is wrapped in a horizontal scroll',
+    testWidgets('the five-segment selector is wrapped in a horizontal scroll',
         (tester) async {
-      // Four labelled segments are wider than a phone in portrait, so the
+      // Five labelled segments are wider than a phone in portrait, so the
       // selector is wrapped in a horizontal SingleChildScrollView: it scrolls
       // instead of overflowing its own row. This checks that layout guarantee
       // for the selector only — it does not assert that the whole Settings
