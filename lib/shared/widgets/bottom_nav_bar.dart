@@ -25,14 +25,14 @@ class BottomNavBar extends ConsumerWidget {
       bottom: true,
       child: Container(
         width: double.infinity,
-        height: 80,
+        height: 68,
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         decoration: BoxDecoration(
           color: colors.navBarBackground,
-          border: Border(
-            top: BorderSide(
-              color: colors.divider,
-              width: 1,
-            ),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(
+            color: colors.divider,
+            width: 1,
           ),
         ),
         child: Row(
@@ -77,8 +77,8 @@ class BottomNavBar extends ConsumerWidget {
     bool isActive = _isActive(context, index);
     final colors = AppTheme.colors(context);
 
-    Color iconColor = isActive ? AppTheme.colors(context).accentText : colors.textPrimary;
-    Color textColor = isActive ? AppTheme.colors(context).accentText : colors.textPrimary;
+    Color iconColor = isActive ? colors.accentText : colors.textInactive;
+    Color textColor = isActive ? colors.accentText : colors.textInactive;
 
     return Expanded(
       child: Semantics(
@@ -93,9 +93,16 @@ class BottomNavBar extends ConsumerWidget {
             borderRadius: BorderRadius.circular(8),
             splashColor: AppTheme.colors(context).accent.withValues(alpha: 0.1),
             highlightColor: AppTheme.colors(context).accent.withValues(alpha: 0.05),
-            child: SizedBox(
+            child: Container(
               height: double.infinity,
               width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: isActive
+                    ? colors.subtleFillBackground
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(18),
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

@@ -238,7 +238,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              // Four segments are too wide for a phone in portrait at the
+              // Five segments are too wide for a phone in portrait at the
               // default label size: the button scrolls horizontally instead of
               // overflowing, and the labels stay readable at any width.
               child: SingleChildScrollView(
@@ -264,6 +264,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       value: ThemeModePreference.bitcoin,
                       label: Text(S.of(context)!.themeBitcoin),
                       icon: const Icon(LucideIcons.bitcoin, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: ThemeModePreference.zingo,
+                      label: Text(S.of(context)!.themeZingo),
+                      icon: const Icon(LucideIcons.leaf, size: 16),
                     ),
                   ],
                   selected: {themeMode},
