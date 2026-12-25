@@ -2,7 +2,7 @@ import 'package:equatable/equatable.dart';
 
 /// User-facing theme preference, persisted independently of Flutter so the
 /// settings model stays free of a `material` import and unit-testable.
-enum ThemeModePreference { system, light, dark, bitcoin, zingo }
+enum ThemeModePreference { system, light, dark, bitcoin }
 
 /// Parses [name] into a [ThemeModePreference]; defaults to [ThemeModePreference.dark]
 /// (the app's historical default) for null or unrecognized values.
@@ -16,8 +16,6 @@ ThemeModePreference themeModePreferenceFromName(String? name) {
       return ThemeModePreference.dark;
     case 'bitcoin':
       return ThemeModePreference.bitcoin;
-    case 'zingo':
-      return ThemeModePreference.zingo;
     default:
       return ThemeModePreference.dark;
   }
