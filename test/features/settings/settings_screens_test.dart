@@ -121,6 +121,16 @@ void main() {
         (tester) async {
       await pumpScreen(tester, const SettingsScreen());
 
+      // The row layout keeps the node controls inside the Server row's panel,
+      // so the row is opened first.
+      await tester.scrollUntilVisible(
+        find.text('Server'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Server'));
+      await tester.pumpAndSettle();
+
       await tester.scrollUntilVisible(
         find.text('Add your server'),
         300,
@@ -143,8 +153,10 @@ void main() {
         (tester) async {
       await pumpScreen(tester, const SettingsScreen());
 
-      // The Appearance card is the first item in the list, so the selector
-      // is already on screen when the screen is pumped.
+      // The selector lives in the Appearance row's panel: open the row first.
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
+
       final selector = tester.widget<SegmentedButton<ThemeModePreference>>(
         find.byType(SegmentedButton<ThemeModePreference>),
       );
@@ -175,6 +187,9 @@ void main() {
       // screen is overflow-free at 320px, because other rows on the screen
       // predate Bitcoin Mode and are outside this test's scope.
       await pumpScreen(tester, const SettingsScreen());
+
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
 
       final selector = find.byType(SegmentedButton<ThemeModePreference>);
       expect(selector, findsOneWidget);

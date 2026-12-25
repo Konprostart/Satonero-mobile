@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,25 +12,32 @@ import 'package:satonero_mobile/features/mostro/widgets/add_custom_node_dialog.d
 import 'package:satonero_mobile/features/mostro/widgets/mostro_node_avatar.dart';
 import 'package:satonero_mobile/features/mostro/widgets/mostro_node_selector.dart';
 import 'package:satonero_mobile/features/mostro/widgets/trusted_badge.dart';
+import 'package:satonero_mobile/features/relays/relays_provider.dart';
 import 'package:satonero_mobile/features/relays/widgets/relay_selector.dart';
 import 'package:satonero_mobile/features/restore/restore_manager.dart';
-import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
+import 'package:satonero_mobile/features/settings/settings_provider.dart';
+import 'package:satonero_mobile/features/settings/widgets/settings_row.dart';
 import 'package:satonero_mobile/features/telegram/telegram_deep_link.dart';
 import 'package:satonero_mobile/features/telegram/telegram_link_provider.dart';
 import 'package:satonero_mobile/features/telegram/telegram_link_service.dart';
+import 'package:satonero_mobile/features/updater/updater_dialog.dart';
+import 'package:satonero_mobile/features/wallet/providers/nwc_provider.dart';
+import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
-import 'package:satonero_mobile/shared/widgets/currency_selection_dialog.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
+import 'package:satonero_mobile/shared/utils/snack_bar_helper.dart';
+import 'package:satonero_mobile/shared/widgets/currency_selection_dialog.dart';
 import 'package:satonero_mobile/shared/widgets/language_selector.dart';
 import 'package:satonero_mobile/shared/widgets/mostro_switch.dart';
 import 'package:satonero_mobile/shared/widgets/trade_history_selector.dart';
-import 'package:satonero_mobile/shared/utils/snack_bar_helper.dart';
-import 'package:satonero_mobile/features/wallet/widgets/wallet_status_card.dart';
-import 'package:satonero_mobile/features/cashu/widgets/cashu_wallet_card.dart';
-import 'package:satonero_mobile/features/updater/updater_dialog.dart';
-import 'package:satonero_mobile/generated/l10n.dart';
 
+/// Settings screen laid out as grouped rows with disclosure panels, following
+/// the Mostro reference: a headerless general group, then PAYMENTS, NETWORK,
+/// NOTIFICATIONS, PRIVACY and HELP, each a rounded card of rows with an icon,
+/// a title, the current value and a chevron. Every Satonero option that was on
+/// this screen before is still here with the same behaviour — only the
+/// presentation changed.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -50,6 +55,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   bool _telegramTokenVisible = false;
   bool _switchingServerNode = false;
 
+  /// Ids of the rows whose panel is currently open. One row at a time keeps the
+  /// screen short, like the sub-pages of the reference design.
+  String? _expandedRow;
+
+  static const _rowLanguage = 'language';
+  static const _rowAppearance = 'appearance';
+  static const _rowFiat = 'fiat';
+  static const _rowLightning = 'lightning';
+  static const _rowServer = 'server';
+  static const _rowRelays = 'relays';
+  static const _rowPrivateMode = 'privateMode';
+  static const _rowTradeHistory = 'tradeHistory';
+  static const _rowTelegram = 'telegram';
+  static const _rowDevTools = 'devTools';
+
+  bool _isExpanded(String id) => _expandedRow == id;
+
+  void _toggle(String id) => setState(() {
+        _expandedRow = _expandedRow == id ? null : id;
+      });
+
   @override
   void initState() {
     super.initState();
@@ -58,8 +84,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     _lightningAddressController =
         TextEditingController(text: settings.defaultLightningAddress ?? '');
     // Ask the node for the current Telegram link state as soon as Settings
-    // opens, so the card reflects the node's truth (including after a
-    // restart) instead of showing "Not connected" until a Connect is done.
+    // opens, so the row reflects the node's truth (including after a restart)
+    // instead of showing "Not connected" until a Connect is done.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _refreshTelegramStatus();
     });
@@ -76,7 +102,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Coming back from Telegram is the moment a pending /start becomes
-    // linked on the node: refresh so the card shows Connected without the
+    // linked on the node: refresh so the row shows Connected without the
     // user having to re-enter a token.
     if (state == AppLifecycleState.resumed && mounted) {
       _refreshTelegramStatus();
@@ -86,6 +112,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
+    final settings = ref.watch(settingsProvider);
+    final s = S.of(context)!;
 
     // Listen to settings changes and update controllers
     ref.listen<Settings>(settingsProvider, (previous, next) {
@@ -106,7 +134,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           onPressed: () => context.pop(),
         ).withAutomationId(AutomationIds.appBarBack),
         title: Text(
-          S.of(context)!.settings,
+          s.settings,
           style: TextStyle(
             color: colors.textPrimary,
             fontSize: 20,
@@ -115,562 +143,728 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ),
       ),
       backgroundColor: colors.scaffoldBackground,
-      body: Column(
+      body: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 4,
+          bottom: 24 + MediaQuery.of(context).viewPadding.bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsGroup(
+              children: [
+                _languageRow(context, settings),
+                _appearanceRow(context, settings),
+                _fiatRow(context, settings),
+                SettingsRow(
+                  icon: LucideIcons.bell,
+                  title: s.pushNotifications,
+                  value: settings.pushNotificationsEnabled
+                      ? s.privateModeOn
+                      : s.privateModeOff,
+                  onTap: () => context.push('/notification_settings'),
+                ),
+              ],
+            ),
+            SettingsSectionHeader(s.settingsSectionPayments),
+            SettingsGroup(
+              children: [
+                _lightningRow(context, s),
+                _nwcWalletRow(context, s),
+                SettingsRow(
+                  icon: LucideIcons.coins,
+                  title: s.cashuMintWallet,
+                  onTap: () => context.push('/cashu_wallet'),
+                ),
+              ],
+            ),
+            SettingsSectionHeader(s.settingsSectionNetwork),
+            SettingsGroup(
+              children: [
+                _serverRow(context, s),
+                _relaysRow(context, s),
+              ],
+            ),
+            SettingsSectionHeader(s.notifications),
+            SettingsGroup(children: [_telegramRow(context, s)]),
+            SettingsSectionHeader(s.privacy),
+            SettingsGroup(
+              children: [
+                _privateModeRow(context, s),
+                _tradeHistoryRow(context, s),
+              ],
+            ),
+            SettingsSectionHeader(s.settingsSectionHelp),
+            SettingsGroup(
+              children: [
+                SettingsRow(
+                  icon: LucideIcons.fileText,
+                  title: s.logsReport,
+                  onTap: () => context.push('/logs'),
+                ),
+                SettingsRow(
+                  icon: LucideIcons.share2,
+                  title: s.shareSatoneroTitle,
+                  onTap: () => context.push('/share_satonero'),
+                ),
+                SettingsRow(
+                  icon: LucideIcons.download,
+                  title: s.updaterMenuTitle,
+                  onTap: () => UpdaterDialog.show(context),
+                ),
+                _devToolsRow(context, s),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _languageLabel(BuildContext context, String? code) {
+    final s = S.of(context)!;
+    switch (code) {
+      case 'en':
+        return s.english;
+      case 'es':
+        return s.spanish;
+      case 'it':
+        return s.italian;
+      case 'fr':
+        return s.french;
+      case 'de':
+        return s.german;
+      case 'pt':
+        return s.portuguese;
+      case 'nl':
+        return s.dutch;
+      default:
+        return s.systemDefault;
+    }
+  }
+
+  String _themeLabel(BuildContext context, ThemeModePreference mode) {
+    final s = S.of(context)!;
+    switch (mode) {
+      case ThemeModePreference.system:
+        return s.themeSystem;
+      case ThemeModePreference.light:
+        return s.themeLight;
+      case ThemeModePreference.dark:
+        return s.themeDark;
+      case ThemeModePreference.bitcoin:
+        return s.themeBitcoin;
+      case ThemeModePreference.zingo:
+        return s.themeZingo;
+    }
+  }
+
+  Widget _languageRow(BuildContext context, Settings settings) {
+    final s = S.of(context)!;
+    return SettingsRow(
+      icon: LucideIcons.globe,
+      title: s.language,
+      value: _languageLabel(context, settings.selectedLanguage),
+      onTap: () => _toggle(_rowLanguage),
+      onInfo: () => _showInfoDialog(
+        context,
+        s.language,
+        s.languageInfoText,
+      ),
+      expanded: _isExpanded(_rowLanguage),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 16,
-                bottom: 16 + MediaQuery.of(context).viewPadding.bottom,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Appearance Card
-                  _buildAppearanceCard(context),
-                  const SizedBox(height: 16),
-
-                  // Language Card
-                  _buildLanguageCard(context),
-                  const SizedBox(height: 16),
-
-                  // Currency Card
-                  _buildCurrencyCard(context),
-                  const SizedBox(height: 16),
-
-                  // Lightning Address Card
-                  _buildLightningAddressCard(context),
-                  const SizedBox(height: 16),
-
-                  // Wallet Card (Lightning / NWC)
-                  const WalletStatusCard(),
-                  const SizedBox(height: 16),
-
-                  // Cashu Mint Wallet Card (separate from the Lightning wallet)
-                  const CashuWalletCard(),
-                  const SizedBox(height: 16),
-
-                  // Relays Card
-                  _buildRelaysCard(context),
-                  const SizedBox(height: 16),
-
-                  // Server (Mostro node) Card
-                  _buildMostroCard(context),
-                  const SizedBox(height: 16),
-
-                  // Private Mode Card
-                  _buildPrivateModeCard(context),
-                  const SizedBox(height: 16),
-
-                  // Notification Settings Card
-                  _buildNotificationSettingsCard(context),
-                  const SizedBox(height: 16),
-
-                  // Telegram Notifications Card
-                  _buildTelegramNotificationsCard(context),
-                  const SizedBox(height: 16),
-
-                  // Share Satonero Card
-                  _buildShareCard(context),
-                  const SizedBox(height: 16),
-
-                  // Update Card (GitHub Releases)
-                  _buildUpdateCard(context),
-                  const SizedBox(height: 16),
-
-                  // Trade History Card
-                  _buildTradeHistoryCard(context),
-                  const SizedBox(height: 16),
-
-                  // Dev Tools Card
-                  _buildDevToolsCard(context),
-                  const SizedBox(height: 16),
-                ],
-              ),
+          Text(
+            s.chooseLanguageDescription,
+            style: TextStyle(
+              color: AppTheme.colors(context).textSecondary,
+              fontSize: 13,
             ),
-          )
+          ),
+          const SizedBox(height: 12),
+          const LanguageSelector(),
         ],
       ),
     );
   }
 
-  Widget _buildAppearanceCard(BuildContext context) {
+  Widget _appearanceRow(BuildContext context, Settings settings) {
+    final s = S.of(context)!;
+    final themeMode = settings.themeMode;
+    return SettingsRow(
+      icon: LucideIcons.sunMoon,
+      title: s.appearance,
+      value: _themeLabel(context, themeMode),
+      onTap: () => _toggle(_rowAppearance),
+      onInfo: () => _showInfoDialog(
+        context,
+        s.appearance,
+        s.appearanceDescription,
+      ),
+      expanded: _isExpanded(_rowAppearance),
+      child: SizedBox(
+        width: double.infinity,
+        // Five segments are too wide for a phone in portrait at the default
+        // label size: the button scrolls horizontally instead of overflowing.
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<ThemeModePreference>(
+            segments: [
+              ButtonSegment(
+                value: ThemeModePreference.system,
+                label: Text(s.themeSystem),
+                icon: const Icon(LucideIcons.monitor, size: 16),
+              ),
+              ButtonSegment(
+                value: ThemeModePreference.light,
+                label: Text(s.themeLight),
+                icon: const Icon(LucideIcons.sun, size: 16),
+              ),
+              ButtonSegment(
+                value: ThemeModePreference.dark,
+                label: Text(s.themeDark),
+                icon: const Icon(LucideIcons.moon, size: 16),
+              ),
+              ButtonSegment(
+                value: ThemeModePreference.bitcoin,
+                label: Text(s.themeBitcoin),
+                icon: const Icon(LucideIcons.bitcoin, size: 16),
+              ),
+              ButtonSegment(
+                value: ThemeModePreference.zingo,
+                label: Text(s.themeZingo),
+                icon: const Icon(LucideIcons.leaf, size: 16),
+              ),
+            ],
+            selected: {themeMode},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) {
+              ref
+                  .read(settingsProvider.notifier)
+                  .updateThemeMode(selection.first);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fiatRow(BuildContext context, Settings settings) {
+    final s = S.of(context)!;
+    return SettingsRow(
+      icon: LucideIcons.coins,
+      title: s.currency,
+      value: settings.defaultFiatCode ?? s.noCurrencySelected,
+      onTap: () => _toggle(_rowFiat),
+      onInfo: () => _showInfoDialog(context, s.currency, s.currencyInfoText),
+      expanded: _isExpanded(_rowFiat),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.setDefaultFiatCurrency,
+            style: TextStyle(
+              color: AppTheme.colors(context).textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _buildCurrencySelector(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _lightningRow(BuildContext context, S s) {
+    final address = ref.watch(settingsProvider).defaultLightningAddress;
+    return SettingsRow(
+      icon: LucideIcons.zap,
+      title: s.defaultLightningAddress,
+      value: address,
+      onTap: () => _toggle(_rowLightning),
+      onInfo: () => _showInfoDialog(
+        context,
+        s.defaultLightningAddress,
+        s.lightningAddressInfoText,
+      ),
+      expanded: _isExpanded(_rowLightning),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.setDefaultLightningAddress,
+            style: TextStyle(
+              color: AppTheme.colors(context).textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppTheme.colors(context).inputBackground,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppTheme.colors(context).divider,
+              ),
+            ),
+            child: TextFormField(
+              controller: _lightningAddressController,
+              style: TextStyle(color: AppTheme.colors(context).textPrimary),
+              onChanged: (value) {
+                final cleanValue = value.trim().isEmpty ? null : value.trim();
+                ref
+                    .read(settingsProvider.notifier)
+                    .updateDefaultLightningAddress(cleanValue);
+                if (cleanValue == null) {
+                  _lightningAddressController.text = '';
+                }
+              },
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                labelText: s.lightningAddressOptional,
+                labelStyle:
+                    TextStyle(color: AppTheme.colors(context).textSecondary),
+                hintText: s.enterLightningAddress,
+                hintStyle:
+                    TextStyle(color: AppTheme.colors(context).textSecondary),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _nwcWalletRow(BuildContext context, S s) {
+    final nwcState = ref.watch(nwcProvider);
     final colors = AppTheme.colors(context);
-    final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.divider),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(LucideIcons.sunMoon,
-                    color: AppTheme.colors(context).lightningBlue, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  S.of(context)!.appearance,
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              S.of(context)!.appearanceDescription,
-              style: TextStyle(
-                color: colors.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              // Five segments are too wide for a phone in portrait at the
-              // default label size: the button scrolls horizontally instead of
-              // overflowing, and the labels stay readable at any width.
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SegmentedButton<ThemeModePreference>(
-                  segments: [
-                    ButtonSegment(
-                      value: ThemeModePreference.system,
-                      label: Text(S.of(context)!.themeSystem),
-                      icon: const Icon(LucideIcons.monitor, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: ThemeModePreference.light,
-                      label: Text(S.of(context)!.themeLight),
-                      icon: const Icon(LucideIcons.sun, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: ThemeModePreference.dark,
-                      label: Text(S.of(context)!.themeDark),
-                      icon: const Icon(LucideIcons.moon, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: ThemeModePreference.bitcoin,
-                      label: Text(S.of(context)!.themeBitcoin),
-                      icon: const Icon(LucideIcons.bitcoin, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: ThemeModePreference.zingo,
-                      label: Text(S.of(context)!.themeZingo),
-                      icon: const Icon(LucideIcons.leaf, size: 16),
-                    ),
-                  ],
-                  selected: {themeMode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    ref
-                        .read(settingsProvider.notifier)
-                        .updateThemeMode(selection.first);
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final isConnected = nwcState.status == NwcStatus.connected;
+    return SettingsRow(
+      icon: LucideIcons.plug,
+      title: s.wallet,
+      value: isConnected
+          ? (nwcState.walletAlias ?? s.walletConnected)
+          : s.walletDisconnected,
+      valueColor: isConnected ? null : colors.warning,
+      onTap: () => context.push('/wallet_settings'),
     );
   }
 
-  Widget _buildPrivateModeCard(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
+  Widget _serverRow(BuildContext context, S s) {
+    ref.watch(mostroNodesProvider);
+    final notifier = ref.read(mostroNodesProvider.notifier);
+    final selectedNode = notifier.selectedNode;
+    final colors = AppTheme.colors(context);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(LucideIcons.shield,
-                    color: AppTheme.colors(context).accent, size: 24),
-                const SizedBox(width: 12),
-                Text(S.of(context)!.privateModeTitle,
-                    style: TextStyle(
-                        color: AppTheme.colors(context).textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () => _showPrivateModeInfo(context),
-                  child: Icon(Icons.help_outline,
-                      color: AppTheme.colors(context).textSecondary, size: 20),
+    return SettingsRow(
+      icon: LucideIcons.server,
+      title: s.serverNode,
+      value: selectedNode?.displayName ?? s.selectMostroNode,
+      onTap: () => _toggle(_rowServer),
+      onInfo: () => _showInfoDialog(context, s.serverNode, s.mostroInfoText),
+      expanded: _isExpanded(_rowServer),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.serverNodeDescription,
+            style: TextStyle(color: colors.textSecondary, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => MostroNodeSelector.show(context),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colors.inputBackground,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.divider),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(S.of(context)!.privateModeDescription,
-                style: TextStyle(
-                    color: AppTheme.colors(context).textSecondary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500)),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                    settings.privateMode
-                        ? S.of(context)!.privateModeOn
-                        : S.of(context)!.privateModeOff,
-                    style: TextStyle(
-                        color: AppTheme.colors(context).textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500)),
-                Switch(
-                  value: settings.privateMode,
-                  onChanged: (value) async {
-                    if (!value) {
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (dialogContext) => AlertDialog(
-                          title: Text(S.of(context)!.privateModeTitle),
-                          content:
-                              Text(S.of(context)!.privateModeDisableWarning),
-                          actions: [
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(false),
-                              child: Text(S.of(context)!.cancel),
-                            ),
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(true),
-                              child: Text(S.of(context)!.privateModeClose),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirmed != true) return;
-                    }
-                    if (!mounted) return;
-                    await ref
-                        .read(settingsProvider.notifier)
-                        .updatePrivateMode(value);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              settings.privateMode
-                  ? S.of(context)!.privateModeStatusOn
-                  : S.of(context)!.privateModeStatusOff,
-              style:
-                  TextStyle(color: AppTheme.colors(context).textSecondary, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showPrivateModeInfo(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(S.of(context)!.privateModeTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(S.of(context)!.privateModeInfoText),
-            const SizedBox(height: 12),
-            Text(S.of(context)!.privateModeSetupText),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(S.of(context)!.privateModeClose)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNotificationSettingsCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.bell,
-                  color: AppTheme.colors(context).accent,
-                  size: 24,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  S.of(context)!.notificationSettings,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              S.of(context)!.notificationSettingsDescription,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => context.push('/notification_settings'),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.colors(context).inputBackground,
-                    borderRadius: BorderRadius.circular(8),
-                    border:
-                        Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        LucideIcons.settings,
-                        color: AppTheme.colors(context).accent,
-                        size: 20,
-                      ),
+                child: Row(
+                  children: [
+                    if (selectedNode != null) ...[
+                      MostroNodeAvatar(node: selectedNode),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              S.of(context)!.pushNotifications,
-                              style: TextStyle(
-                                color: AppTheme.colors(context).textPrimary,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    selectedNode.displayName,
+                                    style: TextStyle(
+                                      color: colors.textPrimary,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (selectedNode.isTrusted) ...[
+                                  const SizedBox(width: 8),
+                                  const TrustedBadge(),
+                                ],
+                              ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             Text(
-                              S.of(context)!.pushNotificationsDescription,
+                              selectedNode.pubkey,
                               style: TextStyle(
-                                color: AppTheme.colors(context).textSecondary,
-                                fontSize: 13,
+                                color: colors.textSecondary,
+                                fontSize: 12,
                               ),
-                              maxLines: 2,
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                            ).withAutomationId(
+                                AutomationIds.settingsMostroNodePubkey),
+                            const SizedBox(height: 2),
+                            Text(
+                              s.tapToSelectNode,
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      Icon(
-                        Icons.chevron_right,
-                        color: AppTheme.colors(context).textSecondary,
-                        size: 20,
+                    ] else
+                      Expanded(
+                        child: Text(
+                          s.selectMostroNode,
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 15,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      color: colors.textSecondary,
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: _switchingServerNode ? null : _addServerNode,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colors.inputBackground,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: colors.accent.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(LucideIcons.plus, color: colors.accent, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      s.addYourServer,
+                      style: TextStyle(
+                        color: colors.accentText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ).withAutomationId(AutomationIds.settingsMostroNodeAdd,
+              merge: false),
+          const SizedBox(height: 10),
+          Text(
+            s.communityDisclaimerBody,
+            style: TextStyle(color: colors.textSecondary, fontSize: 12),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildTelegramNotificationsCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
+  Widget _relaysRow(BuildContext context, S s) {
+    final relays = ref.watch(relaysProvider);
+    final healthy = relays.where((r) => r.isHealthy).length;
+    return SettingsRow(
+      icon: LucideIcons.radio,
+      title: s.relays,
+      value: relays.isEmpty ? null : '$healthy/${relays.length}',
+      valueColor: relays.isNotEmpty && healthy == relays.length
+          ? AppTheme.colors(context).success
+          : null,
+      onTap: () => _toggle(_rowRelays),
+      onInfo: () => _showInfoDialog(context, s.relays, s.relaysInfoText),
+      expanded: _isExpanded(_rowRelays),
+      child: const RelaySelector(),
+    );
+  }
+
+  Widget _privateModeRow(BuildContext context, S s) {
+    final settings = ref.watch(settingsProvider);
+    return SettingsRow(
+      icon: LucideIcons.shield,
+      title: s.privateModeTitle,
+      value: settings.privateMode ? s.privateModeOn : s.privateModeOff,
+      onTap: () => _toggle(_rowPrivateMode),
+      onInfo: () => _showPrivateModeInfo(context),
+      expanded: _isExpanded(_rowPrivateMode),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.privateModeDescription,
+            style: TextStyle(
+              color: AppTheme.colors(context).textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  settings.privateMode
+                      ? s.privateModeStatusOn
+                      : s.privateModeStatusOff,
+                  style: TextStyle(
+                    color: AppTheme.colors(context).textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              Switch(
+                value: settings.privateMode,
+                onChanged: (value) async {
+                  if (!value) {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text(s.privateModeTitle),
+                        content: Text(s.privateModeDisableWarning),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(false),
+                            child: Text(s.cancel),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(true),
+                            child: Text(s.privateModeClose),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true) return;
+                  }
+                  if (!mounted) return;
+                  await ref
+                      .read(settingsProvider.notifier)
+                      .updatePrivateMode(value);
+                },
+              ),
+            ],
+          ),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    );
+  }
+
+  Widget _tradeHistoryRow(BuildContext context, S s) {
+    return SettingsRow(
+      icon: LucideIcons.history,
+      title: s.tradeHistory,
+      onTap: () => _toggle(_rowTradeHistory),
+      expanded: _isExpanded(_rowTradeHistory),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.tradeHistoryDescription,
+            style: TextStyle(
+              color: AppTheme.colors(context).textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 10),
+          const TradeHistorySelector(),
+        ],
+      ),
+    );
+  }
+
+  Widget _telegramRow(BuildContext context, S s) {
+    final colors = AppTheme.colors(context);
+    final hasBot = _telegramStatus.hasBot;
+    return SettingsRow(
+      icon: Icons.telegram,
+      title: s.telegramNotifications,
+      value: hasBot
+          ? (_telegramStatus.botUsername != null
+              ? '@${_telegramStatus.botUsername}'
+              : s.walletConnected)
+          : null,
+      valueColor: _telegramStatus.linked ? colors.success : null,
+      onTap: () => _toggle(_rowTelegram),
+      expanded: _isExpanded(_rowTelegram),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.telegramNotificationsDescription,
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13),
+                ),
+              ),
+              const SizedBox(width: 8),
+              MostroSwitch(
+                key: const Key('telegramNotificationsSwitch'),
+                value: _telegramSwitchValue,
+                onChanged: hasBot && !_telegramBusy
+                    ? _handleTelegramToggle
+                    : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('telegramTokenField'),
+            controller: _telegramTokenController,
+            obscureText: !_telegramTokenVisible,
+            style: TextStyle(color: colors.textPrimary, fontSize: 14),
+            decoration: InputDecoration(
+              labelText: s.telegramTokenLabel,
+              labelStyle: TextStyle(color: colors.textSecondary),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _telegramTokenVisible ? Icons.visibility_off : Icons.visibility,
+                  size: 20,
+                  color: colors.textSecondary,
+                ),
+                onPressed: () {
+                  setState(() => _telegramTokenVisible = !_telegramTokenVisible);
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ElevatedButton(
+                key: const Key('telegramConnectButton'),
+                onPressed: _linkingTelegram ? null : _connectTelegram,
+                child: Text(s.telegramConnect),
+              ),
+              if (hasBot)
+                OutlinedButton(
+                  key: const Key('telegramOpenBotButton'),
+                  onPressed: _openTelegramBot,
+                  child: Text(s.telegramOpenBot),
+                ),
+              if (_telegramStatus.state != 'none')
+                TextButton(
+                  key: const Key('telegramDisconnectButton'),
+                  onPressed: _linkingTelegram ? null : _disconnectTelegram,
+                  child: Text(s.telegramDisconnect),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _telegramStatusLabel(),
+            key: const Key('telegramStatusLabel'),
+            style: TextStyle(
+              color: _telegramStatus.linked
+                  ? AppTheme.colors(context).accentText
+                  : colors.textSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (_linkingTelegram) ...[
+            const SizedBox(height: 10),
             Row(
               children: [
-                Icon(
-                  Icons.telegram,
-                  color: AppTheme.colors(context).accent,
-                  size: 24,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    S.of(context)!.telegramNotifications,
-                    style: TextStyle(
-                      color: AppTheme.colors(context).textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
+                SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colors.accent,
                   ),
                 ),
-                MostroSwitch(
-                  key: const Key('telegramNotificationsSwitch'),
-                  value: _telegramSwitchValue,
-                  onChanged:
-                      _telegramStatus.hasBot && !_telegramBusy
-                          ? _handleTelegramToggle
-                          : null,
+                const SizedBox(width: 8),
+                Text(
+                  s.telegramLinking,
+                  style: TextStyle(color: colors.textSecondary, fontSize: 13),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              S.of(context)!.telegramNotificationsDescription,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Personal bot token: the user brings their own bot from
-            // @BotFather. The token is sent to the node over the normal DM
-            // channel (NIP-44), never as public text.
-            TextField(
-              key: const Key('telegramTokenField'),
-              controller: _telegramTokenController,
-              obscureText: !_telegramTokenVisible,
-              autocorrect: false,
-              enableSuggestions: false,
-              style: TextStyle(
-                color: AppTheme.colors(context).textPrimary,
-                fontSize: 14,
-              ),
-              decoration: InputDecoration(
-                labelText: S.of(context)!.telegramTokenLabel,
-                hintText: '123456789:AAH…',
-                hintStyle: TextStyle(
-                  color: AppTheme.colors(context).textInactive,
-                  fontSize: 13,
-                ),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _telegramTokenVisible ? Icons.visibility_off : Icons.visibility,
-                    size: 20,
-                    color: AppTheme.colors(context).textSecondary,
-                  ),
-                  onPressed: () => setState(
-                    () => _telegramTokenVisible = !_telegramTokenVisible,
-                  ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: AppTheme.colors(context).divider),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: AppTheme.colors(context).accentText),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ElevatedButton(
-                  key: const Key('telegramConnectButton'),
-                  onPressed: _linkingTelegram ? null : _connectTelegram,
-                  child: Text(S.of(context)!.telegramConnect),
-                ),
-                if (_telegramStatus.hasBot)
-                  OutlinedButton(
-                    key: const Key('telegramOpenBotButton'),
-                    onPressed: _openTelegramBot,
-                    child: Text(S.of(context)!.telegramOpenBot),
-                  ),
-                if (_telegramStatus.state != 'none')
-                  TextButton(
-                    key: const Key('telegramDisconnectButton'),
-                    onPressed: _linkingTelegram ? null : _disconnectTelegram,
-                    child: Text(S.of(context)!.telegramDisconnect),
-                  ),
-              ],
-            ),
+          ],
+          if (!Config.telegramConfigured) ...[
             const SizedBox(height: 8),
             Text(
-              _telegramStatusLabel(),
-              key: const Key('telegramStatusLabel'),
+              s.telegramBotNotConfigured,
               style: TextStyle(
-                color: _telegramStatus.linked
-                    ? AppTheme.colors(context).accentText
-                    : AppTheme.colors(context).textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+                color: colors.textSecondary,
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
               ),
             ),
-            if (_linkingTelegram) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppTheme.colors(context).accent,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    S.of(context)!.telegramLinking,
-                    style: TextStyle(
-                      color: AppTheme.colors(context).textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (!Config.telegramConfigured) ...[
-              const SizedBox(height: 8),
-              Text(
-                S.of(context)!.telegramBotNotConfigured,
-                style: TextStyle(
-                  color: AppTheme.colors(context).textSecondary,
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
+      ),
+    );
+  }
+
+  Widget _devToolsRow(BuildContext context, S s) {
+    final colors = AppTheme.colors(context);
+    return SettingsRow(
+      icon: LucideIcons.bug,
+      title: s.devTools,
+      onTap: () => _toggle(_rowDevTools),
+      expanded: _isExpanded(_rowDevTools),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.devToolsWarning,
+            style: TextStyle(color: colors.textSecondary, fontSize: 13),
+          ),
+          const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: () => context.push('/logs'),
+            icon: const Icon(LucideIcons.fileText, size: 18),
+            label: Text(s.logsReport),
+          ),
+        ],
       ),
     );
   }
@@ -855,753 +1049,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     }
   }
 
-  Widget _buildShareCard(BuildContext context) {
-    final colors = AppTheme.colors(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.divider),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => context.push('/share_satonero'),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Icon(LucideIcons.share2, color: colors.accentText, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        S.of(context)!.shareSatoneroTitle,
-                        style: TextStyle(
-                          color: colors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        S.of(context)!.shareSatoneroCardDescription,
-                        style: TextStyle(
-                          color: colors.textSecondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(LucideIcons.chevronRight,
-                    color: colors.textInactive, size: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildUpdateCard(BuildContext context) {
-    final colors = AppTheme.colors(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.divider),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => UpdaterDialog.show(context),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.download,
-                  color: colors.accentText,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        S.of(context)!.updaterMenuTitle,
-                        style: TextStyle(
-                          color: colors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        S.of(context)!.updaterMenuDescription,
-                        style: TextStyle(
-                          color: colors.textSecondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  LucideIcons.chevronRight,
-                  color: colors.textInactive,
-                  size: 20,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTradeHistoryCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.history,
-                  color: AppTheme.colors(context).accent,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  S.of(context)!.tradeHistory,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(
-              S.of(context)!.tradeHistoryDescription,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const TradeHistorySelector(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDevToolsCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.bug,
-                  color: AppTheme.colors(context).accent,
-                  size: 24,
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  S.of(context)!.devTools,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              S.of(context)!.devToolsWarning,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => context.push('/logs'),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.colors(context).inputBackground,
-                    borderRadius: BorderRadius.circular(8),
-                    border:
-                        Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        LucideIcons.fileText,
-                        color: AppTheme.colors(context).accent,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              S.of(context)!.logsReport,
-                              style: TextStyle(
-                                color: AppTheme.colors(context).textPrimary,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              S.of(context)!.viewAndExportLogs,
-                              style: TextStyle(
-                                color: AppTheme.colors(context).textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.chevron_right,
-                        color: AppTheme.colors(context).textSecondary,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLanguageCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.globe,
-                  color: AppTheme.colors(context).accent,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  S.of(context)!.language,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => _showInfoDialog(
-                    context,
-                    S.of(context)!.language,
-                    S.of(context)!.languageInfoText,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: AppTheme.colors(context).textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(
-              S.of(context)!.chooseLanguageDescription,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const LanguageSelector(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCurrencyCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.coins,
-                  color: AppTheme.colors(context).accent,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  S.of(context)!.currency,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => _showInfoDialog(
-                    context,
-                    S.of(context)!.currency,
-                    S.of(context)!.currencyInfoText,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: AppTheme.colors(context).textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(
-              S.of(context)!.setDefaultFiatCurrency,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildCurrencySelector(context),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLightningAddressCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.zap,
-                  color: AppTheme.colors(context).accent,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  S.of(context)!.defaultLightningAddress,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => _showInfoDialog(
-                    context,
-                    S.of(context)!.defaultLightningAddress,
-                    S.of(context)!.lightningAddressInfoText,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: AppTheme.colors(context).textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text(
-              S.of(context)!.setDefaultLightningAddress,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
-              decoration: BoxDecoration(
-                color: AppTheme.colors(context).inputBackground,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-              ),
-              child: TextFormField(
-                controller: _lightningAddressController,
-                style: TextStyle(color: AppTheme.colors(context).textPrimary),
-                onChanged: (value) {
-                  final cleanValue = value.trim().isEmpty ? null : value.trim();
-                  ref
-                      .read(settingsProvider.notifier)
-                      .updateDefaultLightningAddress(cleanValue);
-
-                  // Force sync immediately for empty values
-                  if (cleanValue == null) {
-                    _lightningAddressController.text = '';
-                  }
-                },
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  labelText: S.of(context)!.lightningAddressOptional,
-                  labelStyle: TextStyle(color: AppTheme.colors(context).textSecondary),
-                  hintText: S.of(context)!.enterLightningAddress,
-                  hintStyle: TextStyle(color: AppTheme.colors(context).textSecondary),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRelaysCard(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.radio,
-                  color: AppTheme.colors(context).accent,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  S.of(context)!.relays,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => _showInfoDialog(
-                    context,
-                    S.of(context)!.relays,
-                    S.of(context)!.relaysInfoText,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: AppTheme.colors(context).textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            RelaySelector(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMostroCard(BuildContext context) {
-    ref.watch(mostroNodesProvider);
-    ref.watch(settingsProvider);
-    final notifier = ref.read(mostroNodesProvider.notifier);
-    final selectedNode = notifier.selectedNode;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.server,
-                  color: AppTheme.colors(context).accent,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  S.of(context)!.serverNode,
-                  style: TextStyle(
-                    color: AppTheme.colors(context).textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => _showInfoDialog(
-                    context,
-                    S.of(context)!.serverNode,
-                    S.of(context)!.mostroInfoText,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: AppTheme.colors(context).textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              S.of(context)!.serverNodeDescription,
-              style: TextStyle(
-                color: AppTheme.colors(context).textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => MostroNodeSelector.show(context),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.colors(context).inputBackground,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      if (selectedNode != null) ...[
-                        MostroNodeAvatar(node: selectedNode),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      selectedNode.displayName,
-                                      style: TextStyle(
-                                        color: AppTheme.colors(context).textPrimary,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (selectedNode.isTrusted) ...[
-                                    const SizedBox(width: 8),
-                                    const TrustedBadge(),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                selectedNode.pubkey,
-                                style: TextStyle(
-                                  color: AppTheme.colors(context).textSecondary,
-                                  fontSize: 12,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ).withAutomationId(
-                                  AutomationIds.settingsMostroNodePubkey),
-                              const SizedBox(height: 2),
-                              Text(
-                                S.of(context)!.tapToSelectNode,
-                                style: TextStyle(
-                                  color: AppTheme.colors(context).textSecondary,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else
-                        Expanded(
-                          child: Text(
-                            S.of(context)!.selectMostroNode,
-                            style: TextStyle(
-                              color: AppTheme.colors(context).textSecondary,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                      Icon(
-                        Icons.arrow_drop_down,
-                        color: AppTheme.colors(context).textSecondary,
-                      ),
-                    ],
-                  ),
-                ),
-              ).withAutomationId(AutomationIds.settingsMostroNode,
-                  merge: false),
-            ),
-            const SizedBox(height: 12),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: _switchingServerNode ? null : _addServerNode,
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.colors(context).inputBackground,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.colors(context).accent.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        LucideIcons.plus,
-                        color: AppTheme.colors(context).accent,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        S.of(context)!.addYourServer,
-                        style: TextStyle(
-                          color: AppTheme.colors(context).accentText,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ).withAutomationId(AutomationIds.settingsMostroNodeAdd,
-                  merge: false),
-            ),
-            Container(
-              margin: const EdgeInsets.only(top: 16),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.colors(context).inputBackground,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.colors(context).divider),
-              ),
-              child: Text(
-                S.of(context)!.communityDisclaimerBody,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.colors(context).textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Opens the "add server" dialog directly, then connects the newly added
-  /// node so the user's own daemon is actually used (not just listed).
   Future<void> _addServerNode() async {
     final pubkeysBefore =
         ref.read(mostroNodesProvider).map((n) => n.pubkey).toSet();
@@ -1652,7 +1099,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         backgroundColor: colors.success,
       );
     } catch (e) {
-      logger.w('Server node switch failed', error: e);
       if (mounted) {
         SnackBarHelper.showTopSnackBar(
           context,
@@ -1671,12 +1117,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final currenciesAsync = ref.watch(currencyCodesProvider);
     final settings = ref.watch(settingsProvider);
     final selectedFiatCode = settings.defaultFiatCode;
+    final colors = AppTheme.colors(context);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.colors(context).cardBackground,
-        borderRadius: BorderRadius.circular(8),
+        color: colors.inputBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.divider),
       ),
       child: currenciesAsync.when(
         loading: () => const Center(
@@ -1720,41 +1168,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     .updateDefaultFiatCode(selectedCode);
               }
             },
+            borderRadius: BorderRadius.circular(10),
             child: Padding(
               padding: const EdgeInsets.all(12.0),
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          S.of(context)!.defaultFiatCurrency,
-                          style: TextStyle(
-                            color: AppTheme.colors(context).textInactive,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          displayText,
-                          style: TextStyle(
-                            color: AppTheme.colors(context).textPrimary,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      displayText,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                   Icon(
                     Icons.arrow_drop_down,
-                    color: AppTheme.colors(context).textInactive,
+                    color: colors.textInactive,
                   ),
                 ],
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  void _showPrivateModeInfo(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(S.of(context)!.privateModeTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(S.of(context)!.privateModeInfoText),
+            const SizedBox(height: 12),
+            Text(S.of(context)!.privateModeSetupText),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(S.of(context)!.privateModeClose)),
+        ],
       ),
     );
   }
@@ -1767,7 +1226,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           backgroundColor: AppTheme.colors(context).cardBackground,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
+            side: BorderSide(color: AppTheme.colors(context).divider),
           ),
           title: Text(
             title,

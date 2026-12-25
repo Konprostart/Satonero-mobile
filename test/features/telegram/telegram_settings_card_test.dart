@@ -108,8 +108,18 @@ Future<void> _dispose(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 30));
 }
 
-/// Scrolls the Settings list until the Telegram card is on screen.
+/// Scrolls the Settings list until the Telegram row is on screen, opens its
+/// panel (the row layout keeps the controls inside it), then brings the status
+/// label into view.
 Future<void> _scrollToTelegram(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.text('Telegram Notifications'),
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pump();
+  await tester.tap(find.text('Telegram Notifications'));
+  await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
     find.byKey(const Key('telegramStatusLabel')),
     300,
