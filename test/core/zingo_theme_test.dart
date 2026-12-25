@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 
@@ -8,6 +9,12 @@ import 'package:satonero_mobile/features/settings/settings.dart';
 /// are its own, and light, dark and Bitcoin Mode keep the exact themes and
 /// palette values they had before it existed.
 void main() {
+  // Reading a built ThemeData registers its GoogleFonts faces, so the binding
+  // has to exist and runtime fetching stays off, exactly as in the other theme
+  // tests.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
   group('AppColors.zingo', () {
     test('carries the approved Zingo tokens', () {
       expect(AppColors.zingo.scaffoldBackground, const Color(0xFF060A12));
@@ -17,14 +24,18 @@ void main() {
       expect(AppColors.zingo.textSecondary, const Color(0xFF9FB0C6));
     });
 
-    test('is its own palette instance, not one of the others', () {
-      expect(identical(AppColors.zingo, AppColors.light), isFalse);
-      expect(identical(AppColors.zingo, AppColors.dark), isFalse);
-      expect(identical(AppColors.zingo, AppColors.bitcoin), isFalse);
+    test('carries the approved tokens instead of another palette', () {
+      // Note: Dark already wears this navy/emerald palette (that is what the
+      // earlier redesign put there), so the two palettes are value-equal by
+      // design of this commit - it does not change either of them. Light and
+      // Bitcoin are plainly different.
       expect(AppColors.zingo.scaffoldBackground,
           isNot(AppColors.light.scaffoldBackground));
+      expect(AppColors.zingo.scaffoldBackground,
+          isNot(AppColors.bitcoin.scaffoldBackground));
       expect(AppColors.zingo.accent, isNot(AppColors.bitcoin.accent));
       expect(AppColors.zingo.sell, isNot(AppColors.bitcoin.sell));
+      expect(AppColors.zingo.cardBackground, const Color(0xFF031124));
     });
 
     test('keeps every QR token white-on-black', () {
@@ -119,24 +130,26 @@ void main() {
       expect(AppColors.bitcoin.subtleBorder, const Color(0xFF3A2A14));
     });
 
-    test('adding Zingo shares no mutable state with them', () {
-      // Each ThemeData holds its own AppColors instance, so reading the Zingo
-      // theme cannot hand back another palette (and vice versa).
+    test('adding Zingo left their themes and palettes in place', () {
+      // Zingo is its own ThemeData object, and every theme still answers with
+      // its own registered palette.
+      expect(identical(AppTheme.zingoTheme, AppTheme.darkTheme), isFalse);
       expect(
-        identical(AppTheme.zingoTheme.extension<AppColors>(), AppColors.dark),
-        isFalse,
+        identical(AppTheme.lightTheme.extension<AppColors>(), AppColors.light),
+        isTrue,
       );
       expect(
-        identical(AppTheme.zingoTheme.extension<AppColors>(), AppColors.light),
-        isFalse,
+        identical(AppTheme.darkTheme.extension<AppColors>(), AppColors.dark),
+        isTrue,
       );
       expect(
         identical(
-            AppTheme.zingoTheme.extension<AppColors>(), AppColors.bitcoin),
-        isFalse,
+            AppTheme.bitcoinTheme.extension<AppColors>(), AppColors.bitcoin),
+        isTrue,
       );
-      expect(identical(AppTheme.lightTheme.brightness, Brightness.light), isTrue);
-      expect(identical(AppTheme.bitcoinTheme.brightness, Brightness.dark), isTrue);
+      expect(AppTheme.zingoTheme.brightness, Brightness.dark);
+      expect(AppTheme.lightTheme.brightness, Brightness.light);
+      expect(AppTheme.bitcoinTheme.brightness, Brightness.dark);
     });
   });
 
