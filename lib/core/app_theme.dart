@@ -207,46 +207,54 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// High-contrast light palette. Strictly monochrome: pure white surfaces,
   /// pure black text and accents, and neutral grey for secondary emphasis.
+  /// Light palette — the light twin of the Zingo identity.
+  ///
+  /// A white canvas with pale blue-grey cards, dark navy text and the emerald
+  /// accent. The emerald is the Zingo green deepened a step so white-on-fill
+  /// and green-on-white both clear WCAG AA (the dark Zingo palette keeps
+  /// `#149D05` on its dark surface).
   static const AppColors light = AppColors(
     scaffoldBackground: Color(0xFFFFFFFF),
-    cardBackground: Color(0xFFFFFFFF),
-    inputBackground: Color(0xFFF5F5F5),
+    cardBackground: Color(0xFFF3F7FB),
+    inputBackground: Color(0xFFEDF2F8),
     navBarBackground: Color(0xFFFFFFFF),
-    textPrimary: Color(0xFF000000),
-    textSecondary: Color(0xFF3A3A3A),
-    textInactive: Color(0xFF8A8A8A),
-    textSubtle: Color(0x8A000000),
-    divider: Color(0xFFE5E5E5),
-    accent: Color(0xFF000000),
-    lightningBlue: Color(0xFF000000),
-    sell: Color(0xFF000000),
-    danger: Color(0xFF000000),
-    info: Color(0xFF000000),
-    purple: Color(0xFF000000),
-    warning: Color(0xFF000000),
+    textPrimary: Color(0xFF0A1522),
+    textSecondary: Color(0xFF44566B),
+    textInactive: Color(0xFF5B6A7E),
+    textSubtle: Color(0x990A1522),
+    divider: Color(0xFFD9E2EC),
+    accent: Color(0xFF0E8A04),
+    lightningBlue: Color(0xFF1565C0),
+    sell: Color(0xFFA8620A),
+    danger: Color(0xFFC62828),
+    info: Color(0xFF1565C0),
+    purple: Color(0xFF0E8A04),
+    warning: Color(0xFFA8620A),
     onAccent: Color(0xFFFFFFFF),
     onDanger: Color(0xFFFFFFFF),
-    success: Color(0xFF000000),
+    success: Color(0xFF0E8A04),
     qrBackground: Color(0xFFFFFFFF),
     qrForeground: Color(0xFF000000),
-    statusPendingBackground: Color(0xFFF0F0F0),
-    statusPendingText: Color(0xFF000000),
-    statusWaitingBackground: Color(0xFFF0F0F0),
-    statusWaitingText: Color(0xFF3A3A3A),
-    statusActiveBackground: Color(0xFFF0F0F0),
-    statusActiveText: Color(0xFF000000),
-    statusSuccessBackground: Color(0xFFF0F0F0),
-    statusSuccessText: Color(0xFF000000),
-    statusDisputeBackground: Color(0xFFF0F0F0),
-    statusDisputeText: Color(0xFF000000),
-    statusSettledBackground: Color(0xFFF0F0F0),
-    statusSettledText: Color(0xFF000000),
-    statusInactiveBackground: Color(0xFFF0F0F0),
-    statusInactiveText: Color(0xFF8A8A8A),
-    createdByYouChip: Color(0xFF000000),
-    takenByYouChip: Color(0xFF000000),
-    premiumPositiveChip: Color(0xFF000000),
-    premiumNegativeChip: Color(0xFF000000),
+    statusPendingBackground: Color(0xFFFBF0DC),
+    statusPendingText: Color(0xFF8A5200),
+    statusWaitingBackground: Color(0xFFE9F0F8),
+    statusWaitingText: Color(0xFF44566B),
+    statusActiveBackground: Color(0xFFE3F4E1),
+    statusActiveText: Color(0xFF0A6B03),
+    statusSuccessBackground: Color(0xFFE3F4E1),
+    statusSuccessText: Color(0xFF0A6B03),
+    statusDisputeBackground: Color(0xFFFBE4E4),
+    statusDisputeText: Color(0xFFB71C1C),
+    statusSettledBackground: Color(0xFFE9F0F8),
+    statusSettledText: Color(0xFF1565C0),
+    statusInactiveBackground: Color(0xFFEDF2F8),
+    statusInactiveText: Color(0xFF5B6A7E),
+    createdByYouChip: Color(0xFFDDF2DA),
+    takenByYouChip: Color(0xFFDCE8F6),
+    premiumPositiveChip: Color(0xFFDDF2DA),
+    premiumNegativeChip: Color(0xFFFBEBD5),
+    subtleFillBackground: Color(0xFFE3EBF3),
+    subtleBorder: Color(0xFFC3CFDD),
   );
 
   /// Deep OLED dark palette. Strictly monochrome: pure black surfaces, pure
@@ -734,9 +742,12 @@ class AppTheme {
   }
 
   static ThemeData _buildLightTheme() {
-    return _buildThemeData(
-      brightness: Brightness.light,
+    // Light carries the same Zingo component identity as Dark (pill buttons,
+    // filled rounded inputs, 20px cards, the same type scale); only the palette
+    // is the light one.
+    return _buildZingoStyleTheme(
       colors: AppColors.light,
+      brightness: Brightness.light,
       systemOverlayStyle: SystemUiOverlayStyle.dark,
     );
   }
@@ -791,23 +802,37 @@ class AppTheme {
   /// That isolation is the point: selecting Zingo cannot reach Light, Dark or
   /// Bitcoin Mode, and restyling any of those cannot reach Zingo. The four
   /// themes meet only at the `AppColors` interface the widgets already read.
-  static ThemeData _buildZingoTheme() {
-    const zingo = AppColors.zingo;
+  static ThemeData _buildZingoTheme() => _buildZingoStyleTheme(
+        colors: AppColors.zingo,
+        brightness: Brightness.dark,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+      );
+
+  /// The Zingo component system: pill buttons with the ink on the emerald fill,
+  /// filled rounded inputs with a green focus ring, 20px cards, navy chips,
+  /// menus, snackbars and sheets, the emerald selection and progress colours
+  /// and the pill-navigation styling. Shared by the Zingo theme and by the
+  /// light theme, which uses the same components on its light palette.
+  static ThemeData _buildZingoStyleTheme({
+    required AppColors colors,
+    required Brightness brightness,
+    required SystemUiOverlayStyle systemOverlayStyle,
+  }) {
     return ThemeData(
-      brightness: Brightness.dark,
-      extensions: const [zingo],
-      colorScheme: _buildZingoColorScheme(),
-      scaffoldBackgroundColor: zingo.scaffoldBackground,
-      canvasColor: zingo.cardBackground,
-      primaryColor: zingo.accent,
-      dividerColor: zingo.divider,
-      hoverColor: zingo.subtleFillBackground,
-      splashColor: zingo.accent.withValues(alpha: 0.10),
-      highlightColor: zingo.accent.withValues(alpha: 0.05),
+      brightness: brightness,
+      extensions: [colors],
+      colorScheme: _buildZingoColorScheme(colors, brightness),
+      scaffoldBackgroundColor: colors.scaffoldBackground,
+      canvasColor: colors.cardBackground,
+      primaryColor: colors.accent,
+      dividerColor: colors.divider,
+      hoverColor: colors.subtleFillBackground,
+      splashColor: colors.accent.withValues(alpha: 0.10),
+      highlightColor: colors.accent.withValues(alpha: 0.05),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: zingo.accent,
-        selectionColor: zingo.accent.withValues(alpha: 0.32),
-        selectionHandleColor: zingo.accent,
+        cursorColor: colors.accent,
+        selectionColor: colors.accent.withValues(alpha: 0.32),
+        selectionHandleColor: colors.accent,
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -815,40 +840,40 @@ class AppTheme {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        iconTheme: IconThemeData(color: zingo.appBarInk),
+        systemOverlayStyle: systemOverlayStyle,
+        iconTheme: IconThemeData(color: colors.appBarInk),
         titleTextStyle: GoogleFonts.robotoCondensed(
           fontWeight: FontWeight.w700,
           fontSize: 20.0,
           letterSpacing: 0.2,
-          color: zingo.appBarInk,
+          color: colors.appBarInk,
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: zingo.cardBackground,
+        backgroundColor: colors.cardBackground,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: GoogleFonts.robotoCondensed(
           fontWeight: FontWeight.w700,
           fontSize: 20.0,
-          color: zingo.textPrimary,
+          color: colors.textPrimary,
         ),
         contentTextStyle: GoogleFonts.robotoCondensed(
           fontWeight: FontWeight.w400,
           fontSize: 15.0,
-          color: zingo.textSecondary,
+          color: colors.textSecondary,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: zingo.divider),
+          side: BorderSide(color: colors.divider),
         ),
       ),
-      textTheme: _buildZingoTypography(zingo.textPrimary),
+      textTheme: _buildZingoTypography(colors.textPrimary),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          foregroundColor: zingo.onAccent,
-          backgroundColor: zingo.accent,
-          disabledBackgroundColor: zingo.subtleFillBackground,
-          disabledForegroundColor: zingo.textInactive,
+          foregroundColor: colors.onAccent,
+          backgroundColor: colors.accent,
+          disabledBackgroundColor: colors.subtleFillBackground,
+          disabledForegroundColor: colors.textInactive,
           elevation: 0,
           textStyle: GoogleFonts.robotoCondensed(
             fontWeight: FontWeight.w600,
@@ -864,8 +889,8 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: zingo.accentText,
-          disabledForegroundColor: zingo.textInactive,
+          foregroundColor: colors.accentText,
+          disabledForegroundColor: colors.textInactive,
           textStyle: GoogleFonts.robotoCondensed(
             fontWeight: FontWeight.w600,
             fontSize: 15.0,
@@ -874,9 +899,9 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: zingo.textPrimary,
-          disabledForegroundColor: zingo.textInactive,
-          side: BorderSide(color: zingo.subtleBorder),
+          foregroundColor: colors.textPrimary,
+          disabledForegroundColor: colors.textInactive,
+          side: BorderSide(color: colors.subtleBorder),
           textStyle: GoogleFonts.robotoCondensed(
             fontWeight: FontWeight.w600,
             fontSize: 15.0,
@@ -890,60 +915,60 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: zingo.inputBackground,
-        labelStyle: TextStyle(color: zingo.textSecondary),
-        floatingLabelStyle: TextStyle(color: zingo.accentText),
-        hintStyle: TextStyle(color: zingo.hintText),
-        prefixIconColor: zingo.textInactive,
-        suffixIconColor: zingo.textInactive,
+        fillColor: colors.inputBackground,
+        labelStyle: TextStyle(color: colors.textSecondary),
+        floatingLabelStyle: TextStyle(color: colors.accentText),
+        hintStyle: TextStyle(color: colors.hintText),
+        prefixIconColor: colors.textInactive,
+        suffixIconColor: colors.textInactive,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: zingo.divider),
+          borderSide: BorderSide(color: colors.divider),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: zingo.divider),
+          borderSide: BorderSide(color: colors.divider),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: zingo.accentText, width: 1.4),
+          borderSide: BorderSide(color: colors.accentText, width: 1.4),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: zingo.danger),
+          borderSide: BorderSide(color: colors.danger),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: zingo.danger, width: 1.4),
+          borderSide: BorderSide(color: colors.danger, width: 1.4),
         ),
       ),
       cardTheme: CardThemeData(
-        color: zingo.cardBackground,
+        color: colors.cardBackground,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         elevation: 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: zingo.divider),
+          side: BorderSide(color: colors.divider),
         ),
       ),
       iconTheme: IconThemeData(
-        color: zingo.textPrimary,
+        color: colors.textPrimary,
         size: 24.0,
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: zingo.textInactive,
+        iconColor: colors.textInactive,
         titleTextStyle: TextStyle(
-          color: zingo.textPrimary,
+          color: colors.textPrimary,
           fontWeight: FontWeight.w500,
           fontSize: 15.0,
           fontFamily: GoogleFonts.robotoCondensed().fontFamily,
         ),
         subtitleTextStyle: TextStyle(
-          color: zingo.textSecondary,
+          color: colors.textSecondary,
           fontSize: 13.0,
           fontFamily: GoogleFonts.robotoCondensed().fontFamily,
         ),
@@ -952,41 +977,41 @@ class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: zingo.divider,
+        color: colors.divider,
         thickness: 1,
         space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: zingo.inputBackground,
+        backgroundColor: colors.inputBackground,
         contentTextStyle: TextStyle(
-          color: zingo.textPrimary,
+          color: colors.textPrimary,
           fontSize: 14.0,
           fontFamily: GoogleFonts.robotoCondensed().fontFamily,
         ),
-        actionTextColor: zingo.accentText,
+        actionTextColor: colors.accentText,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
         ),
         elevation: 0,
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: zingo.inputBackground,
+        color: colors.inputBackground,
         surfaceTintColor: Colors.transparent,
         textStyle: TextStyle(
-          color: zingo.textPrimary,
+          color: colors.textPrimary,
           fontSize: 14.0,
           fontFamily: GoogleFonts.robotoCondensed().fontFamily,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: zingo.divider),
+          side: BorderSide(color: colors.divider),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: zingo.subtleFillBackground,
-        side: BorderSide(color: zingo.divider),
+        backgroundColor: colors.subtleFillBackground,
+        side: BorderSide(color: colors.divider),
         labelStyle: TextStyle(
-          color: zingo.textSecondary,
+          color: colors.textSecondary,
           fontSize: 12.5,
           fontWeight: FontWeight.w500,
           fontFamily: GoogleFonts.robotoCondensed().fontFamily,
@@ -994,30 +1019,30 @@ class AppTheme {
         shape: const StadiumBorder(),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: zingo.cardBackground,
+        backgroundColor: colors.cardBackground,
         surfaceTintColor: Colors.transparent,
-        modalBackgroundColor: zingo.cardBackground,
+        modalBackgroundColor: colors.cardBackground,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: zingo.accent,
-        foregroundColor: zingo.onAccent,
+        backgroundColor: colors.accent,
+        foregroundColor: colors.onAccent,
         elevation: 0,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return zingo.onAccent;
+            return colors.onAccent;
           }
-          return zingo.textInactive;
+          return colors.textInactive;
         }),
         trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return zingo.accent;
+            return colors.accent;
           }
-          return zingo.divider;
+          return colors.divider;
         }),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
@@ -1025,80 +1050,80 @@ class AppTheme {
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
             if (states.contains(WidgetState.selected)) {
-              return zingo.accent;
+              return colors.accent;
             }
             return Colors.transparent;
           }),
           foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
             if (states.contains(WidgetState.selected)) {
-              return zingo.onAccent;
+              return colors.onAccent;
             }
-            return zingo.textPrimary;
+            return colors.textPrimary;
           }),
           iconColor: WidgetStateProperty.resolveWith<Color?>((states) {
             if (states.contains(WidgetState.selected)) {
-              return zingo.onAccent;
+              return colors.onAccent;
             }
-            return zingo.textSecondary;
+            return colors.textSecondary;
           }),
-          side: WidgetStateProperty.all(BorderSide(color: zingo.divider)),
+          side: WidgetStateProperty.all(BorderSide(color: colors.divider)),
         ),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: zingo.accentText,
-        unselectedLabelColor: zingo.textInactive,
-        indicatorColor: zingo.accent,
+        labelColor: colors.accentText,
+        unselectedLabelColor: colors.textInactive,
+        indicatorColor: colors.accent,
         indicatorSize: TabBarIndicatorSize.tab,
       ),
       toggleButtonsTheme: ToggleButtonsThemeData(
-        selectedColor: zingo.onAccent,
-        fillColor: zingo.accent,
-        color: zingo.textPrimary,
-        borderColor: zingo.divider,
-        selectedBorderColor: zingo.accent,
+        selectedColor: colors.onAccent,
+        fillColor: colors.accent,
+        color: colors.textPrimary,
+        borderColor: colors.divider,
+        selectedBorderColor: colors.accent,
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return zingo.accent;
+            return colors.accent;
           }
           return Colors.transparent;
         }),
-        checkColor: WidgetStateProperty.all(zingo.onAccent),
-        side: BorderSide(color: zingo.subtleBorder),
+        checkColor: WidgetStateProperty.all(colors.onAccent),
+        side: BorderSide(color: colors.subtleBorder),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return zingo.accent;
+            return colors.accent;
           }
-          return zingo.textInactive;
+          return colors.textInactive;
         }),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: zingo.accent,
+        color: colors.accent,
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        selectedItemColor: zingo.accentText,
-        unselectedItemColor: zingo.textInactive,
-        backgroundColor: zingo.navBarBackground,
+        selectedItemColor: colors.accentText,
+        unselectedItemColor: colors.textInactive,
+        backgroundColor: colors.navBarBackground,
         elevation: 0,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: zingo.navBarBackground,
+        backgroundColor: colors.navBarBackground,
         elevation: 0,
-        indicatorColor: zingo.subtleFillBackground,
+        indicatorColor: colors.subtleFillBackground,
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: zingo.accentText, size: 24);
+            return IconThemeData(color: colors.accentText, size: 24);
           }
-          return IconThemeData(color: zingo.textInactive, size: 24);
+          return IconThemeData(color: colors.textInactive, size: 24);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
           return TextStyle(
             color: states.contains(WidgetState.selected)
-                ? zingo.accentText
-                : zingo.textInactive,
+                ? colors.accentText
+                : colors.textInactive,
             fontSize: 12,
             fontWeight: FontWeight.w600,
             fontFamily: GoogleFonts.robotoCondensed().fontFamily,
@@ -1108,33 +1133,67 @@ class AppTheme {
     );
   }
 
-  /// Navy [ColorScheme] for the Zingo theme, built from its own palette.
-  static ColorScheme _buildZingoColorScheme() {
-    const zingo = AppColors.zingo;
+  /// [ColorScheme] for the Zingo component theme.
+  ///
+  /// The dark branch is the original Zingo navy scheme. The light branch is its
+  /// light twin (white surface, soft green/blue containers, a grey outline) and
+  /// is what [lightTheme] uses.
+  static ColorScheme _buildZingoColorScheme(
+    AppColors colors,
+    Brightness brightness,
+  ) {
+    if (brightness == Brightness.light) {
+      return ColorScheme.light(
+        primary: colors.accent,
+        onPrimary: colors.onAccent,
+        primaryContainer: const Color(0xFFDDF2DA),
+        onPrimaryContainer: colors.textPrimary,
+        secondary: colors.sell,
+        onSecondary: colors.onSell,
+        secondaryContainer: const Color(0xFFE9F0F8),
+        onSecondaryContainer: colors.textPrimary,
+        tertiary: colors.textSecondary,
+        onTertiary: colors.cardBackground,
+        tertiaryContainer: const Color(0xFFE9F0F8),
+        onTertiaryContainer: colors.textPrimary,
+        error: colors.danger,
+        onError: colors.onDanger,
+        errorContainer: const Color(0xFFFBE4E4),
+        onErrorContainer: colors.textPrimary,
+        surface: colors.scaffoldBackground,
+        onSurface: colors.textPrimary,
+        outline: const Color(0xFFB8C4D2),
+        outlineVariant: colors.divider,
+        inversePrimary: colors.cardBackground,
+        inverseSurface: colors.textPrimary,
+        onInverseSurface: colors.scaffoldBackground,
+        surfaceTint: Colors.transparent,
+      );
+    }
     return ColorScheme.dark(
-      primary: zingo.accent,
-      onPrimary: zingo.onAccent,
+      primary: colors.accent,
+      onPrimary: colors.onAccent,
       primaryContainer: const Color(0xFF0E1E33),
-      onPrimaryContainer: zingo.textPrimary,
-      secondary: zingo.sell,
-      onSecondary: zingo.onSell,
+      onPrimaryContainer: colors.textPrimary,
+      secondary: colors.sell,
+      onSecondary: colors.onSell,
       secondaryContainer: const Color(0xFF16223A),
-      onSecondaryContainer: zingo.textPrimary,
-      tertiary: zingo.textSecondary,
-      onTertiary: zingo.cardBackground,
+      onSecondaryContainer: colors.textPrimary,
+      tertiary: colors.textSecondary,
+      onTertiary: colors.cardBackground,
       tertiaryContainer: const Color(0xFF16223A),
-      onTertiaryContainer: zingo.textPrimary,
-      error: zingo.danger,
-      onError: zingo.onDanger,
+      onTertiaryContainer: colors.textPrimary,
+      error: colors.danger,
+      onError: colors.onDanger,
       errorContainer: const Color(0xFF33161A),
-      onErrorContainer: zingo.textPrimary,
-      surface: zingo.scaffoldBackground,
-      onSurface: zingo.textPrimary,
+      onErrorContainer: colors.textPrimary,
+      surface: colors.scaffoldBackground,
+      onSurface: colors.textPrimary,
       outline: const Color(0xFF243A55),
-      outlineVariant: zingo.divider,
-      inversePrimary: zingo.cardBackground,
-      inverseSurface: zingo.textPrimary,
-      onInverseSurface: zingo.scaffoldBackground,
+      outlineVariant: colors.divider,
+      inversePrimary: colors.cardBackground,
+      inverseSurface: colors.textPrimary,
+      onInverseSurface: colors.scaffoldBackground,
       surfaceTint: Colors.transparent,
     );
   }

@@ -151,11 +151,14 @@ void main() {
     });
 
     test('dark and light palettes are unchanged by the Bitcoin work', () {
+      // Light carries the light twin of the Zingo identity (white canvas, dark
+      // navy ink, emerald accent); the Bitcoin work still touches neither
+      // palette, which the null overrides below keep proving.
       expect(AppColors.light.scaffoldBackground, const Color(0xFFFFFFFF));
-      expect(AppColors.light.textPrimary, const Color(0xFF000000));
-      expect(AppColors.light.accent, const Color(0xFF000000));
-      expect(AppColors.light.subtleFillBackground, const Color(0xFF303030));
-      expect(AppColors.light.subtleBorder, const Color(0xFF616161));
+      expect(AppColors.light.textPrimary, const Color(0xFF0A1522));
+      expect(AppColors.light.accent, const Color(0xFF0E8A04));
+      expect(AppColors.light.subtleFillBackground, const Color(0xFFE3EBF3));
+      expect(AppColors.light.subtleBorder, const Color(0xFFC3CFDD));
 
       // The dark palette carries the Zingo identity now: navy canvas, card and
       // status colours with an emerald accent. The Bitcoin work still touches

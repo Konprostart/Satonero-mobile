@@ -266,8 +266,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         return s.themeDark;
       case ThemeModePreference.bitcoin:
         return s.themeBitcoin;
-      case ThemeModePreference.zingo:
-        return s.themeZingo;
     }
   }
 
@@ -317,7 +315,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       expanded: _isExpanded(_rowAppearance),
       child: SizedBox(
         width: double.infinity,
-        // Five segments are too wide for a phone in portrait at the default
+        // Four segments are too wide for a phone in portrait at the default
         // label size: the button scrolls horizontally instead of overflowing.
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -342,11 +340,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 value: ThemeModePreference.bitcoin,
                 label: Text(s.themeBitcoin),
                 icon: const Icon(LucideIcons.bitcoin, size: 16),
-              ),
-              ButtonSegment(
-                value: ThemeModePreference.zingo,
-                label: Text(s.themeZingo),
-                icon: const Icon(LucideIcons.leaf, size: 16),
               ),
             ],
             selected: {themeMode},
