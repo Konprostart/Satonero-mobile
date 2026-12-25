@@ -215,6 +215,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   onTap: () => UpdaterDialog.show(context),
                 ),
                 _devToolsRow(context, s),
+                SettingsRow(
+                  icon: LucideIcons.lifeBuoy,
+                  title: s.support,
+                  onTap: () => context.push('/support'),
+                ),
+                SettingsRow(
+                  icon: LucideIcons.info,
+                  title: s.about,
+                  onTap: () => context.push('/about'),
+                ),
               ],
             ),
           ],
