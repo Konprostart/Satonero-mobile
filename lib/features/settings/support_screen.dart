@@ -60,7 +60,11 @@ class SupportChannels {
 /// No in-app stand-in screens: a tap hands the URL to the system so the user
 /// lands in their Telegram / browser app.
 class SupportScreen extends StatelessWidget {
-  const SupportScreen({super.key});
+  const SupportScreen({super.key, this.launcher});
+
+  /// Opens [uri] with [mode]; defaults to `launchUrl`. Only a test seam: the
+  /// production path always goes through the platform's link handling.
+  final Future<bool> Function(Uri uri, LaunchMode mode)? launcher;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +122,10 @@ class SupportScreen extends StatelessWidget {
                     if (i > 0)
                       Divider(
                           height: 1, thickness: 1, color: colors.divider),
-                    _SupportChannelRow(channel: SupportChannels.all[i]),
+                    _SupportChannelRow(
+                      channel: SupportChannels.all[i],
+                      launcher: launcher,
+                    ),
                   ],
                 ],
               ),
@@ -140,9 +147,10 @@ class SupportScreen extends StatelessWidget {
 }
 
 class _SupportChannelRow extends StatelessWidget {
-  const _SupportChannelRow({required this.channel});
+  const _SupportChannelRow({required this.channel, this.launcher});
 
   final SupportChannel channel;
+  final Future<bool> Function(Uri uri, LaunchMode mode)? launcher;
 
   @override
   Widget build(BuildContext context) {
@@ -204,13 +212,14 @@ class _SupportChannelRow extends StatelessWidget {
   /// link must land in Telegram or the browser, never in an in-app shell.
   Future<void> _openChannel(BuildContext context) async {
     final uri = Uri.parse(channel.url);
+    final open = launcher ?? launchUrl;
     final modes = <LaunchMode>[
       LaunchMode.externalApplication,
       LaunchMode.platformDefault,
     ];
     for (final mode in modes) {
       try {
-        final opened = await launchUrl(uri, mode: mode);
+        final opened = await open(uri, mode);
         if (opened) return;
       } catch (_) {
         // try the next mode
