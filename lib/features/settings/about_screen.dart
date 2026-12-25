@@ -70,20 +70,30 @@ class AboutRow extends StatelessWidget {
                 ),
               ),
               if (onInfo != null)
-                IconButton(
-                  onPressed: onInfo,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  icon: Icon(Icons.info_outline,
-                      size: 18, color: colors.textInactive),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: InkResponse(
+                    onTap: onInfo,
+                    radius: 20,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(Icons.info_outline,
+                          size: 18, color: colors.textInactive),
+                    ),
+                  ),
                 ),
               if (onCopy != null)
-                IconButton(
-                  onPressed: onCopy,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  icon: Icon(LucideIcons.copy,
-                      size: 18, color: colors.accentText),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: InkResponse(
+                    onTap: onCopy,
+                    radius: 20,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(LucideIcons.copy,
+                          size: 18, color: colors.accentText),
+                    ),
+                  ),
                 ),
               if (trailing != null) trailing!,
             ],

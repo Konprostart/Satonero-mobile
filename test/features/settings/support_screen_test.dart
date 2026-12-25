@@ -120,6 +120,9 @@ void main() {
         'https://t.me/MostroP2P',
       ]);
       expect(tester.takeException(), isNull);
+      // Let the error snackbar's timer run out so the binding's "no pending
+      // timers" invariant holds.
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('a plain render does not open anything', (tester) async {
