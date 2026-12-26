@@ -54,6 +54,10 @@ void main() {
     when(nostrService.liveRelayCount).thenReturn(1);
     when(nostrService.subscribeToEvents(any, onEose: anyNamed('onEose')))
         .thenAnswer((_) => eventController.stream);
+    // The repository also issues a one-shot, on-demand kind-38385 REQ (without
+    // the onEose callback) when the info is not cached yet.
+    when(nostrService.subscribeToEvents(any))
+        .thenAnswer((_) => eventController.stream);
     repository = OpenOrdersRepository(nostrService, settings);
   });
 
