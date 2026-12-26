@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dart_nostr/nostr/model/event/event.dart';
 import 'package:dart_nostr/nostr/model/request/request.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:satonero_mobile/data/models/nostr_event.dart';
+import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
 import 'package:satonero_mobile/data/repositories/open_orders_repository.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
