@@ -20,11 +20,6 @@ enum CreateOrderVerdict {
   /// older create's answer looks like when the per-trade subscription opens.
   foreignRequestId,
 
-  /// The node's own event time predates this attempt's publish, so the message
-  /// was already on the relay when the request went out. Only judgeable on the
-  /// v2 transport, whose kind-14 timestamps are real.
-  replayedBeforeRequest,
-
   /// This attempt already has an outcome that must not be overwritten.
   alreadySettled,
 
@@ -63,11 +58,9 @@ enum CreateOrderAttemptState { awaitingAnswer, confirmed, refused, timedOut }
 ///   the attempt it answered, and a missing id parses as `0`, which no generated
 ///   id can be — so no foreign answer is ever accepted, with or without a
 ///   timestamp.
-/// - the answer may not predate the publish ([publishedAt], minus
-///   [replaySkew]): the create-window `since` bound, applied on the v2 transport
-///   where the node's `created_at` is real. Gift-wrap (v1) timestamps are
-///   randomized ±48 h, so there the `request_id` match is the whole guard and
-///   [trustsEventTimestamps] stays false.
+/// - the answer's own `created_at` is never used to accept or reject it: the
+///   node stamps it with its clock, which is not the phone's. Only the
+///   `request_id` proves which attempt an answer belongs to.
 /// - an attempt that already has an outcome accepts nothing that would
 ///   overwrite it, so a second replay cannot flip what the user was shown.
 class CreateOrderAttempt {
@@ -79,10 +72,6 @@ class CreateOrderAttempt {
   /// a missing id, so the range stays at 31 bits and never includes zero.
   static const int maxRequestId = 0x7FFFFFFF;
 
-  /// Slack for the node's one-second `created_at` resolution and for the
-  /// difference between this device's clock and the node's.
-  static const Duration replaySkew = Duration(seconds: 5);
-
   /// A fresh id for a create attempt: non-zero, and not derivable from the
   /// local order id, so it cannot repeat across attempts or sessions.
   static int newRequestId({Random? random}) =>
@@ -91,23 +80,10 @@ class CreateOrderAttempt {
   /// The id this attempt puts on the wire.
   final int requestId;
 
-  /// When the attempt was published; null until [markPublished] runs.
-  DateTime? publishedAt;
-
-  /// Whether [publishedAt] may be compared against an answer's own event time.
-  /// True only for the v2 (kind-14) transport.
-  bool trustsEventTimestamps = false;
-
   CreateOrderAttemptState state = CreateOrderAttemptState.awaitingAnswer;
 
   /// Whether this attempt already reached an outcome.
   bool get isSettled => state != CreateOrderAttemptState.awaitingAnswer;
-
-  /// Records the publish, arming the replay bound for the v2 transport.
-  void markPublished({DateTime? at, bool timestampsTrustworthy = false}) {
-    publishedAt = at ?? DateTime.now();
-    trustsEventTimestamps = timestampsTrustworthy;
-  }
 
   /// The create deadline passed without an accepted answer: the attempt is
   /// reported to the user as unconfirmed. A *confirmation* that arrives later is
@@ -138,10 +114,6 @@ class CreateOrderAttempt {
       // after the deadline is not actionable and must not undo that report.
       return CreateOrderVerdict.alreadySettled;
     }
-    if (_predatesPublish(message)) {
-      return CreateOrderVerdict.replayedBeforeRequest;
-    }
-
     switch (kind) {
       case _AnswerKind.confirmation:
         return CreateOrderVerdict.confirmation;
@@ -172,19 +144,10 @@ class CreateOrderAttempt {
         return true;
       case CreateOrderVerdict.bondStep:
       case CreateOrderVerdict.foreignRequestId:
-      case CreateOrderVerdict.replayedBeforeRequest:
       case CreateOrderVerdict.alreadySettled:
       case CreateOrderVerdict.unrelated:
         return false;
     }
-  }
-
-  bool _predatesPublish(MostroMessage message) {
-    if (!trustsEventTimestamps) return false;
-    final published = publishedAt;
-    final at = message.eventCreatedAt;
-    if (published == null || at == null) return false;
-    return at < published.subtract(replaySkew).millisecondsSinceEpoch;
   }
 
   static _AnswerKind _answerKindOf(MostroMessage message) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -568,6 +569,85 @@ void main() {
       expect(payload, isNull);
     });
   });
+  group('Publish timeout', () {
+    test('a publish that never gets a relay OK fails with a bounded timeout',
+        () async {
+      const orderId = 'timeout-order';
+      const tradeIndex = 1;
+      final mnemonic = keyDerivator.generateMnemonic();
+      final extendedPrivateKey = keyDerivator.extendedKeyFromMnemonic(mnemonic);
+      final userPrivKey = keyDerivator.derivePrivateKey(extendedPrivateKey, 0);
+      final tradePrivKey =
+          keyDerivator.derivePrivateKey(extendedPrivateKey, tradeIndex);
+      final tradeKeyPair = NostrKeyPairs(private: tradePrivKey);
+      final identityKeyPair = NostrKeyPairs(private: userPrivKey);
+
+      final session = Session(
+        startTime: DateTime.now(),
+        masterKey: identityKeyPair,
+        keyIndex: tradeIndex,
+        tradeKey: tradeKeyPair,
+        orderId: orderId,
+        fullPrivacy: false,
+      );
+      mockSessionNotifier.setMockSession(session);
+
+      // No relay acknowledges the event: dart_nostr's sendEventToRelaysAsync
+      // never completes (with nothing connected there is not even a completer
+      // to complete), so the publish await must be bounded by its own timeout.
+      when(mockNostrService.publishEvent(any))
+          .thenAnswer((_) => Completer<void>().future);
+
+      final previous = MostroService.publishTimeout;
+      MostroService.publishTimeout = const Duration(milliseconds: 50);
+      addTearDown(() => MostroService.publishTimeout = previous);
+
+      await expectLater(
+        mostroService.takeSellOrder(orderId, 100, 'lnbc1234invoice'),
+        throwsA(isA<PublishOutcomeUnknownException>()),
+        reason: 'a publish that timed out waiting for a relay OK is reported '
+            'as an unknown delivery outcome, not a confirmed failure',
+      );
+
+      verify(mockNostrService.publishEvent(any)).called(1);
+    });
+
+    test('a definite guard error before sending stays a definite failure',
+        () async {
+      const orderId = 'not-sent-order';
+      const tradeIndex = 1;
+      final mnemonic = keyDerivator.generateMnemonic();
+      final extendedPrivateKey = keyDerivator.extendedKeyFromMnemonic(mnemonic);
+      final userPrivKey = keyDerivator.derivePrivateKey(extendedPrivateKey, 0);
+      final tradePrivKey =
+          keyDerivator.derivePrivateKey(extendedPrivateKey, tradeIndex);
+      final tradeKeyPair = NostrKeyPairs(private: tradePrivKey);
+      final identityKeyPair = NostrKeyPairs(private: userPrivKey);
+
+      final session = Session(
+        startTime: DateTime.now(),
+        masterKey: identityKeyPair,
+        keyIndex: tradeIndex,
+        tradeKey: tradeKeyPair,
+        orderId: orderId,
+        fullPrivacy: false,
+      );
+      mockSessionNotifier.setMockSession(session);
+
+      when(mockNostrService.publishEvent(any)).thenAnswer(
+        (_) async => throw const PublishNotSentException(
+          'Cannot publish event: No relays configured.',
+        ),
+      );
+
+      await expectLater(
+        mostroService.takeSellOrder(orderId, 100, 'lnbc1234invoice'),
+        throwsA(isA<PublishNotSentException>()),
+        reason: 'an error before the send is definite, not an unknown outcome',
+      );
+    });
+  });
+
 }
 
 // Testable service that captures publishOrder calls

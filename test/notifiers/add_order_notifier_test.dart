@@ -9,6 +9,7 @@ import 'package:satonero_mobile/data/models/order.dart';
 import 'package:satonero_mobile/data/models/mostro_message.dart';
 import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
 import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
+import 'package:satonero_mobile/features/subscriptions/subscription_manager_provider.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/shared/providers/mostro_database_provider.dart';
 import 'package:satonero_mobile/shared/providers/mostro_service_provider.dart';
@@ -70,10 +71,17 @@ void main() {
       when(mockMostroStorage.getAllMessagesForOrderId(any))
           .thenAnswer((_) async => <MostroMessage>[]);
 
+      final subscriptionManager = MockSubscriptionManagerSpy();
+      when(subscriptionManager.ensureOrdersSubscription())
+          .thenAnswer((_) async => true);
+      when(subscriptionManager.subscribeCreateOrderAnswer(any))
+          .thenAnswer((_) async => true);
+
       container = ProviderContainer(
         overrides: [
           mostroServiceProvider.overrideWithValue(mockMostroService),
           orderRepositoryProvider.overrideWithValue(mockOrdersRepository),
+          subscriptionManagerProvider.overrideWithValue(subscriptionManager),
           sharedPreferencesProvider
               .overrideWithValue(mockSharedPreferencesAsync),
           mostroDatabaseProvider.overrideWithValue(mockDatabase),

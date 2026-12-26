@@ -43,6 +43,12 @@ class SubscriptionManager {
   final _disputeChatController = StreamController<NostrEvent>.broadcast();
   final _relayListController = StreamController<RelayListEvent>.broadcast();
 
+  /// The live-only REQ that carries the node's answer to a create-order
+  /// (`kind 14` to the attempt's trade key). Not part of [_subscriptions]: it
+  /// is a one-purpose REQ for the create flow, not a session-derived type.
+  StreamSubscription<NostrEvent>? _createAnswerSubscription;
+  NostrRequest? _createAnswerRequest;
+
   Stream<NostrEvent> get orders => _ordersController.stream;
   Stream<NostrEvent> get chat => _chatController.stream;
   Stream<NostrEvent> get disputeChat => _disputeChatController.stream;
@@ -246,6 +252,30 @@ class SubscriptionManager {
     for (final type in _sessionSubscriptionTypes) {
       unsubscribeByType(type);
     }
+  }
+
+  /// Ensures the orders (kind-14) subscription for the current session set is
+  /// applied to the relays, and reports whether it actually is.
+  ///
+  /// Returns `false` when the manager is suspended, has no session to
+  /// subscribe for, or the subscription could not be applied (the update is
+  /// best-effort and logs its own errors). The create-order flow treats that
+  /// as a refusal to publish: the node's answer arrives on this subscription,
+  /// so a request sent without it would only guarantee a missed answer. The
+  /// await covers local work only — the queued update and its cursor warm-up
+  /// — never a network round-trip.
+  Future<bool> ensureOrdersSubscription() async {
+    if (_isSuspended) return false;
+    final sessions = ref.read(sessionNotifierProvider);
+    if (sessions.isEmpty) return false;
+    await _updateSubscription(SubscriptionType.orders, sessions);
+
+    final filter = _subscriptions[SubscriptionType.orders]?.request.filters;
+    final subscribed = filter == null || filter.isEmpty
+        ? null
+        : filter.first.p?.toSet();
+    if (subscribed == null) return false;
+    return sessions.every((s) => subscribed.contains(s.tradeKey.public));
   }
 
   Future<void> _updateSubscription(
@@ -627,6 +657,7 @@ class SubscriptionManager {
     // service owns the filters; resume() rebuilds everything anyway.
     _relayResubscribeTimer?.cancel();
     _relayResubscribeTimer = null;
+    cancelCreateOrderAnswer();
     unsubscribeAll();
   }
 
@@ -733,11 +764,76 @@ class SubscriptionManager {
     logger.i('Unsubscribed from Mostro relay list');
   }
 
+  /// Opens a live-only (`limit: 0`) kind-14 REQ for the answer the node sends
+  /// to [tradeKey], the trade key of a create-order attempt.
+  ///
+  /// Mirrors Mostro's `subscribe_daemon_messages`: `limit: 0` makes the relay
+  /// return no stored events, so no `since` cutoff (which the standing orders
+  /// filter carries) can drop the genuine reply — e.g. when the client clock
+  /// runs ahead of the node's and the filter falls back to a session-start
+  /// `since` — and replayed history never reaches the attempt. The events go
+  /// into the same `orders` stream as the standing subscription, so decrypt,
+  /// storage and `request_id` correlation apply unchanged. It is one-purpose
+  /// and lives only for the create attempt ([cancelCreateOrderAnswer]).
+  ///
+  /// Returns `false` while the manager is suspended or has no node selected:
+  /// the create flow must not publish without a subscription that can carry
+  /// the answer.
+  Future<bool> subscribeCreateOrderAnswer(String tradeKey) async {
+    if (_isSuspended) return false;
+    final mostroPubkey = ref.read(settingsProvider).mostroPublicKey;
+    if (mostroPubkey.isEmpty || tradeKey.isEmpty) return false;
+
+    _createAnswerSubscription?.cancel();
+    _createAnswerSubscription = null;
+
+    final request = NostrRequest(
+      filters: [
+        NostrFilter(
+          kinds: [14],
+          authors: [mostroPubkey],
+          p: [tradeKey],
+          limit: 0,
+        ),
+      ],
+    );
+    final stream = ref.read(nostrServiceProvider).subscribeToEvents(request);
+    _createAnswerRequest = request;
+    _createAnswerSubscription = stream.listen(
+      (event) => _handleEvent(SubscriptionType.orders, event),
+      onError: (Object error, StackTrace stackTrace) {
+        logger.e('Error in create-answer subscription',
+            error: error, stackTrace: stackTrace);
+      },
+    );
+    logger.i('Create-answer live-only REQ active for trade ${tradeKey.substring(0, 8)}');
+    return true;
+  }
+
+  /// Closes the live-only create-answer REQ opened by
+  /// [subscribeCreateOrderAnswer] and tells the relays to CLOSE it. Safe to
+  /// call when none is open.
+  void cancelCreateOrderAnswer() {
+    final subscription = _createAnswerSubscription;
+    final request = _createAnswerRequest;
+    _createAnswerSubscription = null;
+    _createAnswerRequest = null;
+    subscription?.cancel();
+    final subscriptionId = request?.subscriptionId;
+    if (subscriptionId == null) return;
+    try {
+      ref.read(nostrServiceProvider).unsubscribe(subscriptionId);
+    } catch (e) {
+      logger.w('Could not CLOSE the create-answer subscription: $e');
+    }
+  }
+
   void dispose() {
     _sessionListener.close();
     _mostroInstanceListener?.cancel();
     _relayGenerationListener?.cancel();
     _relayResubscribeTimer?.cancel();
+    cancelCreateOrderAnswer();
     unsubscribeAll();
     _ordersController.close();
     _chatController.close();

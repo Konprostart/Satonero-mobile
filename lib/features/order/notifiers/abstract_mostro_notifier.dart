@@ -12,6 +12,7 @@ import 'package:satonero_mobile/features/chat/providers/chat_room_providers.dart
 import 'package:satonero_mobile/features/notifications/providers/notifications_provider.dart';
 import 'package:satonero_mobile/features/notifications/utils/notification_data_extractor.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
+import 'package:satonero_mobile/features/subscriptions/subscription_manager_provider.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/utils/bond_cancel_helpers.dart';
 import 'package:satonero_mobile/shared/utils/bond_payout_helpers.dart';
@@ -807,40 +808,96 @@ class AbstractMostroNotifier extends StateNotifier<OrderState> {
   @visibleForTesting
   static Duration createAnswerTimeout = const Duration(seconds: 10);
 
-  /// Starts the create-answer deadline: it cleans up an orphan session for
-  /// [requestId] and tells the user the create was **not** confirmed, never that
-  /// it succeeded. [onTimeout] lets the create attempt record the timeout, so a
-  /// refusal arriving afterwards cannot reopen the outcome already reported.
+  /// How long an attempt whose publish outcome is **unknown** (the publish
+  /// timed out waiting for a relay OK) keeps its session and `request_id`
+  /// correlation alive, so a late node answer can still confirm or refuse it.
+  /// Bounded: once it expires unanswered the session is cleaned up like any
+  /// other unanswered create. There is no indefinite retention.
+  @visibleForTesting
+  static Duration publishOutcomeUnknownWindow = const Duration(seconds: 60);
+
+  /// How long a pending create session is kept **after** the answer deadline
+  /// (or the unknown-outcome window) expired without a reply, so a late node
+  /// answer can still confirm the order.
+  ///
+  /// Mostro's create flow keeps its pending record after the 10 s timeout and
+  /// reconciles it with a late reply; the record is dropped only with its
+  /// subscription. Satonero has no per-trade subscription end to hook, so the
+  /// retention is bounded by this window and then the pending session is
+  /// deleted. Bounded on purpose — there is no indefinite retention.
+  @visibleForTesting
+  static Duration lateAnswerRetention = const Duration(seconds: 60);
+
+  /// Starts the create-answer deadline: it tells the user the create was
+  /// **not** confirmed (never that it succeeded) and marks the attempt timed
+  /// out. [onTimeout] lets the create attempt record the timeout, so a refusal
+  /// arriving afterwards cannot reopen the outcome already reported.
+  ///
+  /// The pending session is **not** deleted here: a late node answer must
+  /// still be able to confirm the order (Mostro keeps its pending record on
+  /// timeout too). It is kept for [lateAnswerRetention], then deleted by the
+  /// bounded retention cleanup.
+  /// [timeout] overrides [createAnswerTimeout] (the unknown-outcome window
+  /// uses it to stay longer than one answer round-trip).
   static void startSessionTimeoutCleanupForRequestId(
     int requestId,
     Ref ref, {
     void Function()? onTimeout,
+    Duration? timeout,
   }) {
     final key = 'request:$requestId';
-    // Cancel existing timer if any
+    final deadline = timeout ?? createAnswerTimeout;
+    // Cancel existing timers (deadline and a retention from an earlier arming).
     _sessionTimeouts[key]?.cancel();
+    _sessionTimeouts['$key:retention']?.cancel();
+    _sessionTimeouts.remove('$key:retention');
 
-    _sessionTimeouts[key] = Timer(createAnswerTimeout, () {
+    _sessionTimeouts[key] = Timer(deadline, () {
+      _sessionTimeouts.remove(key);
       // Recorded first: the attempt is closed for late refusals even when the
       // notification or the navigation below throws.
       onTimeout?.call();
       try {
+        // Tell the user the answer did not arrive and navigate to the book.
+        _showTimeoutNotificationAndNavigate(ref);
+      } catch (e) {
+        logger.e('Failed to report timeout for requestId: $requestId',
+            error: e);
+      }
+      _schedulePendingCreateRetentionCleanup(requestId, ref);
+    });
+
+    logger.i('Started ${deadline.inSeconds}s timeout timer for requestId: '
+        '$requestId');
+  }
+
+  /// Drops the pending create session once [lateAnswerRetention] has passed
+  /// after the answer deadline without a reply. Until then the session (and
+  /// its `request_id` mapping) stays available to a late node answer.
+  static void _schedulePendingCreateRetentionCleanup(
+    int requestId,
+    Ref ref,
+  ) {
+    final key = 'request:$requestId:retention';
+    _sessionTimeouts[key]?.cancel();
+    _sessionTimeouts[key] = Timer(lateAnswerRetention, () {
+      _sessionTimeouts.remove(key);
+      try {
         ref
             .read(sessionNotifierProvider.notifier)
             .deleteSessionByRequestId(requestId);
-        logger.i(
-            'Session cleaned up after 10s timeout for requestId: $requestId');
-
-        // Show timeout message to user and navigate to order book
-        _showTimeoutNotificationAndNavigate(ref);
+        logger.i('Pending create session cleaned up after the late-answer '
+            'window for requestId: $requestId');
+        try {
+          ref.read(subscriptionManagerProvider).cancelCreateOrderAnswer();
+        } catch (e) {
+          logger.w('Could not close the create-answer subscription: $e');
+        }
       } catch (e) {
         logger.e('Failed to cleanup session for requestId: $requestId',
             error: e);
       }
-      _sessionTimeouts.remove(key);
     });
-
-    logger.i('Started 10s timeout timer for requestId: $requestId');
   }
 
   /// Whether the orphan-session cleanup is still armed for [orderId].
@@ -862,12 +919,13 @@ class AbstractMostroNotifier extends StateNotifier<OrderState> {
   /// Cancels the timeout timer for a specific requestId
   static void cancelSessionTimeoutCleanupForRequestId(int requestId) {
     final key = 'request:$requestId';
-    final timer = _sessionTimeouts[key];
-    if (timer != null) {
-      timer.cancel();
-      _sessionTimeouts.remove(key);
+    final timer = _sessionTimeouts.remove(key);
+    final retention = _sessionTimeouts.remove('$key:retention');
+    timer?.cancel();
+    retention?.cancel();
+    if (timer != null || retention != null) {
       logger.i(
-          'Cancelled 10s timeout timer for requestId: $requestId - Mostro responded');
+          'Cancelled timeout timer for requestId: $requestId - Mostro responded');
     }
   }
 

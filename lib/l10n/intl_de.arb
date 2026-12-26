@@ -600,6 +600,9 @@
     },
     "exchangeRateNotAvailable": "Wechselkurs nicht verfügbar, bitte warten oder aktualisieren",
     "mostroInstanceNotAvailable": "Mostro-Instanzdaten nicht verfügbar, bitte warten",
+    "orderPublishFailed": "Ihre Anzeige konnte nicht veröffentlicht werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "orderPublishOutcomeUnknownTitle": "Veröffentlichung nicht bestätigt",
+    "orderPublishOutcomeUnknown": "Ihre Anzeige existiert möglicherweise bereits: Der Node hat sie noch nicht bestätigt. Veröffentlichen Sie sie nicht sofort erneut – warten Sie, bis das Orderbuch aktualisiert wird.",
     "enterAmountYouWantToReceiveCurrency": "Gib den Betrag in {currency} ein, den du erhalten möchtest",
     "@enterAmountYouWantToReceiveCurrency": {
         "placeholders": {

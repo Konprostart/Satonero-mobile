@@ -600,6 +600,9 @@
     },
     "exchangeRateNotAvailable": "Taxa de câmbio não disponível, aguarde ou atualize",
     "mostroInstanceNotAvailable": "Dados da instância Mostro não disponíveis, aguarde",
+    "orderPublishFailed": "Não foi possível publicar o seu anúncio. Verifique a ligação e tente novamente.",
+    "orderPublishOutcomeUnknownTitle": "Publicação não confirmada",
+    "orderPublishOutcomeUnknown": "A sua oferta pode já existir: o nó ainda não a confirmou. Não a publique novamente de imediato — aguarde a atualização do livro de ordens.",
     "enterAmountYouWantToReceiveCurrency": "Digite o valor de {currency} que você quer receber",
     "@enterAmountYouWantToReceiveCurrency": {
         "placeholders": {

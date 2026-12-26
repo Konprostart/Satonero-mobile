@@ -4,13 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:satonero_mobile/data/enums.dart';
 import 'package:satonero_mobile/data/models.dart';
 import 'package:satonero_mobile/shared/providers.dart';
-import 'package:satonero_mobile/features/mostro/transport.dart';
+import 'package:satonero_mobile/features/subscriptions/subscription_manager_provider.dart';
 import 'package:satonero_mobile/features/order/models/create_order_attempt.dart';
 import 'package:satonero_mobile/features/order/notifiers/abstract_mostro_notifier.dart';
 import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/features/order/models/order_state.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/services/mostro_service.dart';
+import 'package:satonero_mobile/services/nostr_service.dart';
 
 class AddOrderNotifier extends AbstractMostroNotifier {
   late final MostroService mostroService;
@@ -87,6 +88,7 @@ class AddOrderNotifier extends AbstractMostroNotifier {
   void _handleRefusal(MostroMessage msg) {
     // Cancel timer on ANY response from Mostro
     AbstractMostroNotifier.cancelSessionTimeoutCleanupForRequestId(requestId);
+    _closeCreateAnswerSubscription();
 
     unawaited(handleEvent(msg));
 
@@ -106,6 +108,7 @@ class AddOrderNotifier extends AbstractMostroNotifier {
   Future<void> _confirmOrder(MostroMessage message) async {
     // Cancel timeout timer - order was successfully created
     AbstractMostroNotifier.cancelSessionTimeoutCleanupForRequestId(requestId);
+    _closeCreateAnswerSubscription();
     
     state = state.updateWith(message);
     session.orderId = message.id;
@@ -127,6 +130,10 @@ class AddOrderNotifier extends AbstractMostroNotifier {
   void _handleMakerBondInvoice(MostroMessage message) {
     // A response arrived: stop the create-order timeout cleanup.
     AbstractMostroNotifier.cancelSessionTimeoutCleanupForRequestId(requestId);
+    // The bond ack and the publication ack still arrive on this requestId;
+    // the standing subscription keeps carrying them, so the one-purpose
+    // live-only REQ is no longer needed.
+    _closeCreateAnswerSubscription();
 
     state = state.updateWith(message);
     session.orderId = message.id;
@@ -136,6 +143,11 @@ class AddOrderNotifier extends AbstractMostroNotifier {
   }
 
   Future<void> submitOrder(Order order) async {
+    // Capture the attempt this call publishes for. A refusal arriving while the
+    // publish await runs can replace [attempt] with a retry attempt; this call
+    // must not set a timer or touch state for the new one.
+    final publishedAttempt = attempt;
+    final requestId = publishedAttempt.requestId;
     final message = MostroMessage<Order>(
       action: Action.newOrder,
       id: null,
@@ -155,23 +167,112 @@ class AddOrderNotifier extends AbstractMostroNotifier {
         role: order.kind == OrderType.buy ? Role.buyer : Role.seller,
       );
 
-      // Start the create-answer deadline. Timing out reports the create as
-      // unconfirmed (never as a success), and marks the attempt so a refusal
-      // arriving after the deadline cannot reopen what the user was told.
+      // Step 1 - make the orders REQ for this trade key active first. Anything
+      // that fails here is definite: nothing was sent, so the ephemeral session
+      // can be dropped and the failure reported to the screen.
+      final bool subscribed;
+      try {
+        subscribed = await ref
+            .read(subscriptionManagerProvider)
+            .ensureOrdersSubscription();
+      } catch (e) {
+        await sessionNotifier.deleteSessionByRequestId(requestId);
+        rethrow;
+      }
+      if (!subscribed) {
+        await sessionNotifier.deleteSessionByRequestId(requestId);
+        throw const PublishNotSentException(
+          'Orders subscription is not active',
+        );
+      }
+
+      // The standing orders filter carries a `since` cursor (last daemon event
+      // minus the overlap, or the session start minus the overlap). A create
+      // answer is additionally awaited on a live-only (`limit: 0`) REQ for
+      // this trade key, like Mostro's daemon-message subscription: the relay
+      // then returns no stored events, so no `since` cutoff can drop the
+      // genuine reply and replayed history cannot reach the attempt. Its
+      // events go into the same orders stream, so decrypt, storage and the
+      // `request_id` correlation are unchanged.
+      final bool listening;
+      try {
+        listening = await ref
+            .read(subscriptionManagerProvider)
+            .subscribeCreateOrderAnswer(session.tradeKey.public);
+      } catch (e) {
+        await sessionNotifier.deleteSessionByRequestId(requestId);
+        rethrow;
+      }
+      if (!listening) {
+        await sessionNotifier.deleteSessionByRequestId(requestId);
+        throw const PublishNotSentException(
+          'Create-answer subscription is not active',
+        );
+      }
+
+      // Step 2 - publish. Three outcomes, kept apart on purpose:
+      //    - success: arm the answer deadline and wait for the node;
+      //    - definite failure (PublishNotSentException or an error before the
+      //      send): clean this request's session and rethrow;
+      //    - unknown (PublishOutcomeUnknownException: the relay never
+      //      acknowledged): the event may have reached the node, so the
+      //      session and its request_id correlation stay alive for a bounded
+      //      window and a late answer can still settle it. Never republish.
+      try {
+        await mostroService.submitOrder(message);
+      } on PublishOutcomeUnknownException {
+        if (!identical(attempt, publishedAttempt) ||
+            publishedAttempt.isSettled) {
+          logger.w(
+            'Publish was not acknowledged after the attempt was already '
+            'settled; keeping that outcome',
+          );
+          return;
+        }
+        AbstractMostroNotifier.startSessionTimeoutCleanupForRequestId(
+          requestId,
+          ref,
+          timeout: AbstractMostroNotifier.publishOutcomeUnknownWindow,
+          onTimeout: publishedAttempt.markTimedOut,
+        );
+        rethrow;
+      } catch (e) {
+        // A definite failure: the event never reached a relay. Drop only this
+        // request's ephemeral session — and never a session whose attempt
+        // already got its answer while this future was completing.
+        if (identical(attempt, publishedAttempt) &&
+            !publishedAttempt.isSettled) {
+          await sessionNotifier.deleteSessionByRequestId(requestId);
+          _closeCreateAnswerSubscription();
+          rethrow;
+        }
+        logger.w(
+          'Publish failed after the attempt was already settled: $e',
+        );
+        return;
+      }
+
+      // The node can answer as soon as its relay forwards the request, which
+      // may be before the relay's OK reaches us. If the attempt was settled
+      // while the publish future was completing (handleAnswer already updated
+      // the state, persisted the session and navigated), or a retry replaced
+      // it, leave that outcome alone and arm no deadline for an answer that
+      // already arrived.
+      if (!identical(attempt, publishedAttempt) || publishedAttempt.isSettled) {
+        return;
+      }
+
+      state = state.updateWith(message);
+
+      // The request is on the wire: start the create-answer deadline. Timing
+      // out reports the create as unconfirmed (never as a success), and marks
+      // the attempt so a refusal arriving after the deadline cannot reopen
+      // what the user was told.
       AbstractMostroNotifier.startSessionTimeoutCleanupForRequestId(
         requestId,
         ref,
-        onTimeout: attempt.markTimedOut,
+        onTimeout: publishedAttempt.markTimedOut,
       );
-
-      // The transport the node speaks also decides whether an answer's own
-      // `created_at` can bound the replay window: kind-14 timestamps are real,
-      // gift-wrap ones are randomized ±48 h and cannot be trusted for that.
-      final transport = await mostroService.submitOrder(message);
-      attempt.markPublished(
-        timestampsTrustworthy: transport == Transport.nip44,
-      );
-      state = state.updateWith(message);
     });
   }
 
@@ -185,6 +286,7 @@ class AddOrderNotifier extends AbstractMostroNotifier {
     // cannot settle the retry, and the node sees a first-time request rather
     // than a repeat that could publish the ad twice.
     AbstractMostroNotifier.cancelSessionTimeoutCleanupForRequestId(requestId);
+    _closeCreateAnswerSubscription();
     attempt = CreateOrderAttempt();
 
     // Reset state to initial clean state
@@ -205,6 +307,7 @@ class AddOrderNotifier extends AbstractMostroNotifier {
     
     // Delete the session from SessionNotifier
     ref.read(sessionNotifierProvider.notifier).deleteSessionByRequestId(requestId);
+    _closeCreateAnswerSubscription();
     
     // Navigate back to home/order book
     ref.read(navigationProvider.notifier).go('/');
@@ -213,10 +316,21 @@ class AddOrderNotifier extends AbstractMostroNotifier {
     ref.invalidateSelf();
   }
   
+  /// Closes the one-purpose live-only REQ opened for this attempt's answer.
+  /// Safe when the manager is gone or no REQ was opened.
+  void _closeCreateAnswerSubscription() {
+    try {
+      ref.read(subscriptionManagerProvider).cancelCreateOrderAnswer();
+    } catch (e) {
+      logger.w('Could not close the create-answer subscription: $e');
+    }
+  }
+
   @override
   void dispose() {
     // Cancel timer for requestId when notifier is disposed
     AbstractMostroNotifier.cancelSessionTimeoutCleanupForRequestId(requestId);
+    _closeCreateAnswerSubscription();
     super.dispose();
   }
 }
