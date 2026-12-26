@@ -665,7 +665,7 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
         await notifier.submitOrder(order);
       } catch (e) {
         logger.w('Publishing the order failed', error: e);
-        if (context.mounted) {
+        if (mounted) {
           // The two failure kinds need different wording: a definite failure
           // means nothing was sent, while a publish timeout leaves the delivery
           // outcome unknown — the order may already exist, so the user must

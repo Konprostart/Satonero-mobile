@@ -478,7 +478,6 @@ class NostrService {
   /// keeps all of them. Nothing reads them after our publish attempt ends, so
   /// they are removed here instead of growing for the app's lifetime. Does not
   /// touch the library itself.
-  @visibleForTesting
   void discardPublishCallbacks(String? eventId) {
     if (eventId == null) return;
     try {

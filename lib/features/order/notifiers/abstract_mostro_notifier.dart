@@ -813,7 +813,6 @@ class AbstractMostroNotifier extends StateNotifier<OrderState> {
   /// correlation alive, so a late node answer can still confirm or refuse it.
   /// Bounded: once it expires unanswered the session is cleaned up like any
   /// other unanswered create. There is no indefinite retention.
-  @visibleForTesting
   static Duration publishOutcomeUnknownWindow = const Duration(seconds: 60);
 
   /// How long a pending create session is kept **after** the answer deadline
