@@ -92,6 +92,28 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
   /// docs/architecture/OPEN_ORDERS_38383_MISSING_BUG_REPORT.md).
   StreamSubscription<int>? _relayGenerationSubscription;
 
+  /// Debounce for the re-subscribe a relay generation change triggers. A burst
+  /// of relays coming alive at once (a reconnect storm, several kind-10002
+  /// relays) must produce one REQ, not one per relay.
+  @visibleForTesting
+  static Duration relayResubscribeDebounce = const Duration(milliseconds: 350);
+
+  /// Minimum spacing between two on-demand kind-38385 REQs, so the form, the
+  /// restore flow and the send paths awaiting the info at once cannot multiply
+  /// the REQ on every relay.
+  @visibleForTesting
+  static Duration infoRequestMinInterval = const Duration(seconds: 2);
+
+  /// Lifetime of the one-shot info REQ's listener.
+  @visibleForTesting
+  static Duration infoRequestLifetime = const Duration(seconds: 8);
+
+  Timer? _relayResubscribeTimer;
+  StreamSubscription<NostrEvent>? _infoRequestSubscription;
+  Timer? _infoRequestTimeout;
+  DateTime? _lastInfoRequestAt;
+  bool _disposed = false;
+
   static const _initRetryInterval = Duration(milliseconds: 200);
   static const _maxInitRetries = 150; // ~30s before giving up
 
@@ -116,6 +138,14 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
     final cached = _mostroInstance;
     if (cached != null) return cached;
     if (_mostroInstanceController.isClosed) return null;
+
+    // Nothing cached: ask the connected relays for it now instead of waiting
+    // for a copy the standing subscription may never receive (the relay it
+    // reached can be refusing new connections while another one serves the
+    // node). A timeout still returns null so the caller degrades instead of
+    // blocking the form.
+    _requestFreshMostroInfo();
+
     try {
       return await _mostroInstanceController.stream.first.timeout(timeout);
     } on TimeoutException {
@@ -132,12 +162,23 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
 
   OpenOrdersRepository(this._nostrService, this._settings) {
     _relayGenerationSubscription =
-        _nostrService.relayGenerationStream.listen((_) {
-      if (_lastEventAt == null && !_replayComplete) return;
-      logger.i('Relay set changed; order cache is no longer known complete '
-          'for it, falling back to the cold-start lookback');
+        _nostrService.relayGenerationStream.listen((generation) {
+      if (_disposed) return;
+      if (_lastEventAt != null || _replayComplete) {
+        logger.i('Relay set changed; order cache is no longer known complete '
+            'for it, falling back to the cold-start lookback');
+      }
       _lastEventAt = null;
       _replayComplete = false;
+      // A relay that just came alive - first connect, a recovered handshake
+      // after the relay refused one (HTTP 503), or a relay added from the
+      // node's kind-10002 list - has no REQ on its socket: dart_nostr sends a
+      // REQ only to the sockets registered at subscription time and never
+      // replays it. Without re-issuing, the node's info event and its orders
+      // never arrive over the new relay, and the create-order form stays
+      // blocked until the app restarts. Debounced so one reconnect produces
+      // one REQ.
+      _scheduleResubscribe(generation);
     });
     // Subscribe to orders and initialize data
     _subscribeToOrders();
@@ -203,43 +244,111 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
     );
 
     _subscription =
-        _nostrService.subscribeToEvents(request, onEose: _onEose).listen((event) {
-      _recordEventTime(event);
-      if (event.type == 'order') {
-        final orderId = event.orderId!;
-        // Drop duplicate/stale relay copies: kind 38383 is addressable, only
-        // the surviving replacement per order id matters.
-        final known = _events[orderId];
-        if (known != null && !_supersedes(event, known)) {
-          return;
-        }
-        _events[orderId] = event;
-        _scheduleEmit();
-      } else if (_isNodeInfoEvent(event)) {
-        // Kind 38385 is addressable too, and it carries pow, protocolVersion
-        // and the order limits: a stale relay copy must not roll those back.
-        final knownInstance = _mostroInstance;
-        if (knownInstance != null && !_supersedes(event, knownInstance)) {
-          return;
-        }
-        // A copy the node published long ago is not its current status; drop it
-        // rather than report it as one (see [mostroInfoMaxAge]).
-        if (!_isCurrentInfo(event)) {
-          return;
-        }
-        logger.i('Mostro instance info loaded: $event');
-        _mostroInstance = event;
-        if (!_mostroInstanceController.isClosed) {
-          _mostroInstanceController.add(event);
-        }
-      }
-    }, onError: (error) {
-      logger.e('Error in order subscription: $error');
-      // Optionally, you could auto-resubscribe here if desired
-    });
+        _nostrService.subscribeToEvents(request, onEose: _onEose).listen(
+      _handleEvent,
+      onError: (error) {
+        logger.e('Error in order subscription: $error');
+      },
+    );
 
     // Ensure listeners receive at least one snapshot right after (re)subscription
     _emitEvents();
+  }
+
+  /// Re-issues the subscription after [relayResubscribeDebounce], collapsing a
+  /// burst of relays coming alive into a single REQ.
+  void _scheduleResubscribe(int generation) {
+    _relayResubscribeTimer?.cancel();
+    _relayResubscribeTimer = Timer(relayResubscribeDebounce, () {
+      _relayResubscribeTimer = null;
+      if (_disposed) return;
+      logger.i(
+        'Relay generation $generation: re-issuing the order and node-info REQ',
+      );
+      // _subscribeToOrders cancels the previous subscription first, so the
+      // re-issued REQ replaces the old one instead of stacking on top of it.
+      _subscribeToOrders();
+    });
+  }
+
+  /// Handles one event delivered by any of the repository's subscriptions (the
+  /// standing order one and the on-demand node-info one).
+  void _handleEvent(NostrEvent event) {
+    if (_disposed) return;
+    _recordEventTime(event);
+    if (event.type == 'order') {
+      final orderId = event.orderId!;
+      // Drop duplicate/stale relay copies: kind 38383 is addressable, only
+      // the surviving replacement per order id matters.
+      final known = _events[orderId];
+      if (known != null && !_supersedes(event, known)) {
+        return;
+      }
+      _events[orderId] = event;
+      _scheduleEmit();
+    } else if (_isNodeInfoEvent(event)) {
+      // Kind 38385 is addressable too, and it carries pow, protocolVersion
+      // and the order limits: a stale relay copy must not roll those back.
+      final knownInstance = _mostroInstance;
+      if (knownInstance != null && !_supersedes(event, knownInstance)) {
+        return;
+      }
+      // A copy the node published long ago is not its current status; drop it
+      // rather than report it as one (see [mostroInfoMaxAge]).
+      if (!_isCurrentInfo(event)) {
+        return;
+      }
+      logger.i('Mostro instance info loaded: $event');
+      _mostroInstance = event;
+      if (!_mostroInstanceController.isClosed) {
+        _mostroInstanceController.add(event);
+      }
+    }
+  }
+
+  /// Asks every relay that is connected right now for the node's kind-38385
+  /// info event, once.
+  ///
+  /// The standing subscription only reaches the relays that were connected when
+  /// it was issued; a relay that answered the handshake later (or one that only
+  /// holds the event) never sees the REQ, so the info can be missing even
+  /// though a reachable relay has it. Rate-limited by [infoRequestMinInterval]
+  /// and torn down after [infoRequestLifetime], and the events it yields go
+  /// through the same freshness and supersede checks as the standing one.
+  void _requestFreshMostroInfo() {
+    if (_disposed || !_nostrService.isInitialized) return;
+    if (_settings.mostroPublicKey.isEmpty || _mostroInstance != null) return;
+
+    final now = DateTime.now();
+    final last = _lastInfoRequestAt;
+    if (last != null && now.difference(last) < infoRequestMinInterval) return;
+    _lastInfoRequestAt = now;
+
+    final request = NostrRequest(
+      filters: [
+        NostrFilter(
+          kinds: [infoEventKind],
+          authors: [_settings.mostroPublicKey],
+        ),
+      ],
+    );
+
+    _infoRequestSubscription?.cancel();
+    _infoRequestTimeout?.cancel();
+    try {
+      _infoRequestSubscription = _nostrService
+          .subscribeToEvents(request)
+          .listen(_handleEvent, onError: (Object error) {
+        logger.e('Error in the on-demand node info subscription: $error');
+      });
+    } catch (e) {
+      logger.w('Could not issue the on-demand node info REQ: $e');
+      return;
+    }
+    _infoRequestTimeout = Timer(infoRequestLifetime, () {
+      _infoRequestSubscription?.cancel();
+      _infoRequestSubscription = null;
+    });
   }
 
   /// Polls NostrService until it reports initialized, then opens the order
@@ -368,10 +477,17 @@ class OpenOrdersRepository implements OrderRepository<NostrEvent> {
 
   @override
   void dispose() {
+    _disposed = true;
     _subscription?.cancel();
     _relayGenerationSubscription?.cancel();
     _initRetryTimer?.cancel();
     _emitTimer?.cancel();
+    _relayResubscribeTimer?.cancel();
+    _relayResubscribeTimer = null;
+    _infoRequestSubscription?.cancel();
+    _infoRequestSubscription = null;
+    _infoRequestTimeout?.cancel();
+    _infoRequestTimeout = null;
     _eventStreamController.close();
     _mostroInstanceController.close();
     _events.clear();

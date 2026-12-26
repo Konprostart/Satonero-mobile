@@ -211,6 +211,109 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
   });
+  // BUY and SELL go through the same gate: the form cannot submit until the
+  // node's kind-38385 info event arrives. After a relay outage that event only
+  // lands once the repository re-issues its REQ (see
+  // open_orders_relay_recovery_test.dart) - this pins that the form of BOTH
+  // order types is unblocked by the event arriving late.
+  for (final type in ['sell', 'buy']) {
+    testWidgets(
+        'a $type create unblocks when the node info arrives after an outage',
+        (tester) async {
+      final repository = MockOpenOrdersRepository();
+      final info = StreamController<NostrEvent>.broadcast();
+      when(repository.mostroInstanceStream).thenAnswer((_) => info.stream);
+      NostrEvent? currentInstance;
+      when(repository.mostroInstance).thenAnswer((_) => currentInstance);
+      when(repository.eventsStream).thenAnswer(
+        (_) => Stream<List<NostrEvent>>.value(const <NostrEvent>[]),
+      );
+
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, __) => const Scaffold(body: Text('home')),
+          ),
+          GoRoute(
+            path: '/add_order',
+            builder: (_, __) => const AddOrderScreen(),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            orderRepositoryProvider.overrideWithValue(repository),
+            settingsProvider.overrideWith((ref) => _FixedSettingsNotifier()),
+            currencyCodesProvider.overrideWith((ref) async => currencies),
+            paymentMethodsDataProvider
+                .overrideWith((ref) async => paymentMethods),
+            selectedFiatCodeProvider.overrideWith((ref) => 'USD'),
+            exchangeRateProvider.overrideWith((ref, currency) =>
+                _FixedExchangeRateNotifier(100.0)),
+            sharedPreferencesProvider
+                .overrideWithValue(SharedPreferencesAsync()),
+            mostroServiceProvider
+                .overrideWith((ref) => _IdleMostroService(ref)),
+            sessionNotifierProvider
+                .overrideWith((ref) => _FixedSessionNotifier(ref)),
+            orderNotifierProvider.overrideWith(
+              (ref, id) => _FixedOrderNotifier(id, ref),
+            ),
+            mostroMessageStreamProvider.overrideWith(
+              (ref, id) => Stream<MostroMessage?>.value(null),
+            ),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: S.localizationsDelegates,
+            supportedLocales: S.supportedLocales,
+          ),
+        ),
+      );
+
+      await tester.pump();
+      router.push('/add_order',
+          extra: type == 'buy' ? {'orderType': 'buy'} : null);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.enterText(find.byKey(const Key('fiatAmountField')), '50');
+      await tester.pump();
+
+      // Blocked while the node info is missing.
+      expect(find.textContaining('node information is not available'),
+          findsOneWidget);
+      expect(
+        tester
+            .widget<MostroReactiveButton>(
+                find.byKey(const Key('submitOrderButton')))
+            .onPressed,
+        isNull,
+      );
+
+      // The relay recovers and the info event lands: the gate clears for both
+      // BUY and SELL.
+      final instance = infoEvent(minSats: 100, maxSats: 100000000);
+      currentInstance = instance;
+      info.add(instance);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.textContaining('node information is not available'),
+        findsNothing,
+        reason: '$type form must not stay blocked once the node answers',
+      );
+
+      await info.close();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 }
 
 class _FixedExchangeRateNotifier extends ExchangeRateNotifier {
@@ -279,4 +382,3 @@ class _FixedSessionNotifier extends SessionNotifier {
         ) {
     state = const [];
   }
-}
