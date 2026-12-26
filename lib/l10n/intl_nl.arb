@@ -600,6 +600,9 @@
     },
     "exchangeRateNotAvailable": "Geen wisselkoers beschikbaar, wacht even of ververs",
     "mostroInstanceNotAvailable": "Gegevens van de Mostro-instantie nog niet beschikbaar, even geduld",
+    "orderPublishFailed": "Je advertentie kon niet worden geplaatst. Controleer je verbinding en probeer het opnieuw.",
+    "orderPublishOutcomeUnknownTitle": "Publicatie niet bevestigd",
+    "orderPublishOutcomeUnknown": "Je advertentie bestaat mogelijk al: de node heeft die nog niet bevestigd. Plaats hem niet meteen opnieuw — wacht tot het orderboek is bijgewerkt.",
     "enterAmountYouWantToReceiveCurrency": "Vul in hoeveel {currency} je wilt ontvangen",
     "@enterAmountYouWantToReceiveCurrency": {
         "placeholders": {

@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:satonero_mobile/services/chat_cursor_store.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
+import 'package:satonero_mobile/services/nostr_service.dart';
+import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/data/enums.dart';
 import 'package:satonero_mobile/data/models.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
@@ -21,6 +23,19 @@ import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
 class MostroService {
   final Ref ref;
+
+  /// Upper bound for one publish attempt.
+  ///
+  /// dart_nostr's `sendEventToRelaysAsync` completes on the first relay's OK
+  /// and its future never completes when no relay acknowledges the event —
+  /// with no connected relay there is not even a completer to complete. The
+  /// await is therefore bounded here. `Future.timeout` does not cancel the
+  /// send, so a timeout is classified as [PublishOutcomeUnknownException]: the
+  /// event may already have reached the node, even though no relay confirmed
+  /// it. It is never treated as a confirmed failure and nothing is republished
+  /// automatically.
+  @visibleForTesting
+  static Duration publishTimeout = Config.nostrOperationTimeout;
 
   Settings _settings;
   StreamSubscription<NostrEvent>? _ordersSubscription;
@@ -511,7 +526,22 @@ class MostroService {
       'Sending DM (kind ${event.kind}), Event ID: ${event.id} '
       '(PoW: $difficulty) with payload: ${order.toJson()}',
     );
-    await ref.read(nostrServiceProvider).publishEvent(event);
+    final nostrService = ref.read(nostrServiceProvider);
+    try {
+      await nostrService.publishEvent(event).timeout(publishTimeout);
+    } on TimeoutException {
+      // The relay never acknowledged in time. `Future.timeout` leaves the
+      // send running, so the event may already have reached the node: the
+      // delivery outcome is unknown, never a confirmed failure.
+      logger.w(
+        'Publishing event ${event.id} timed out after $publishTimeout — no '
+        'relay acknowledged it; the node may still have received it',
+      );
+      // The publish attempt is over for us: the OK callbacks the library
+      // registered for it are useless and are never removed on their own.
+      nostrService.discardPublishCallbacks(event.id);
+      throw PublishOutcomeUnknownException(event.id);
+    }
     return resolveTransport(mostroInstance?.protocolVersion);
   }
 

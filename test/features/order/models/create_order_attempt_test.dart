@@ -131,39 +131,43 @@ void main() {
           reason: 'a missing id parses as 0 and must not match any attempt');
     });
 
-    test('an answer older than the publish is a replay (v2 timestamps)', () {
+    test('an answer older than five seconds is still accepted', () {
+      // The node stamps its answer with its own clock; a difference from the
+      // phone's clock (or a slow relay confirming the publish) must never make
+      // a valid answer look like a replay. The request_id is the guard.
       final attempt = CreateOrderAttempt();
-      final published = DateTime.now();
-      attempt.markPublished(at: published, timestampsTrustworthy: true);
+      final older = confirmation(attempt.requestId)
+        ..eventCreatedAt = DateTime.now()
+            .subtract(const Duration(minutes: 10))
+            .millisecondsSinceEpoch;
 
-      final replayed = confirmation(attempt.requestId)
-        ..eventCreatedAt =
-            published.subtract(const Duration(minutes: 5)).millisecondsSinceEpoch;
-      expect(attempt.verdictFor(replayed),
-          CreateOrderVerdict.replayedBeforeRequest);
-
-      final real = confirmation(attempt.requestId)
-        ..eventCreatedAt = published.millisecondsSinceEpoch;
-      expect(attempt.verdictFor(real), CreateOrderVerdict.confirmation);
+      expect(attempt.verdictFor(older), CreateOrderVerdict.confirmation);
+      expect(attempt.settle(attempt.verdictFor(older)), isTrue);
+      expect(attempt.state, CreateOrderAttemptState.confirmed);
     });
 
-    test('gift-wrap timestamps are not used as a replay bound', () {
+    test('a refusal stamped long before now still settles its own attempt', () {
       final attempt = CreateOrderAttempt();
-      final published = DateTime.now();
-      // v1 (kind 1059) wraps randomize created_at by ±48 h.
-      attempt.markPublished(at: published);
+      final older = refusal(attempt.requestId)
+        ..eventCreatedAt = DateTime.now()
+            .subtract(const Duration(hours: 2))
+            .millisecondsSinceEpoch;
 
-      final older = confirmation(attempt.requestId)
-        ..eventCreatedAt =
-            published.subtract(const Duration(hours: 30)).millisecondsSinceEpoch;
-      expect(attempt.verdictFor(older), CreateOrderVerdict.confirmation,
-          reason: 'a randomized timestamp cannot exclude a real answer, so the '
-              'request_id match is the whole guard there');
+      expect(attempt.verdictFor(older), CreateOrderVerdict.refusal);
+    });
+
+    test('a future-dated answer is accepted too (no clock gate)', () {
+      final attempt = CreateOrderAttempt();
+      final future = confirmation(attempt.requestId)
+        ..eventCreatedAt = DateTime.now()
+            .add(const Duration(minutes: 10))
+            .millisecondsSinceEpoch;
+
+      expect(attempt.verdictFor(future), CreateOrderVerdict.confirmation);
     });
 
     test('a settled attempt is never settled twice', () {
       final attempt = CreateOrderAttempt();
-      attempt.markPublished();
 
       expect(
         attempt.settle(attempt.verdictFor(confirmation(attempt.requestId))),
@@ -177,7 +181,6 @@ void main() {
 
     test('after the deadline a refusal cannot reopen the attempt', () {
       final attempt = CreateOrderAttempt();
-      attempt.markPublished();
       attempt.markTimedOut();
 
       expect(attempt.verdictFor(refusal(attempt.requestId)),

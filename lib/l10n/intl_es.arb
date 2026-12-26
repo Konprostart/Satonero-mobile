@@ -449,6 +449,9 @@
     },
     "exchangeRateNotAvailable": "Tasa de cambio no disponible, por favor espera o actualiza",
     "mostroInstanceNotAvailable": "Datos de instancia Mostro no disponibles, por favor espera",
+    "orderPublishFailed": "No se pudo publicar tu oferta. Comprueba tu conexión e inténtalo de nuevo.",
+    "orderPublishOutcomeUnknownTitle": "Publicación no confirmada",
+    "orderPublishOutcomeUnknown": "Tu oferta puede existir ya: el nodo aún no la ha confirmado. No la publiques de nuevo de inmediato; espera a que se actualice el libro de órdenes.",
     "enterAmountYouWantToReceiveCurrency": "Ingresa la cantidad de {currency} que quieres recibir",
     "@enterAmountYouWantToReceiveCurrency": {
         "placeholders": {

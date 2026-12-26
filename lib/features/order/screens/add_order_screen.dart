@@ -27,6 +27,7 @@ import 'package:satonero_mobile/shared/providers/order_repository_provider.dart'
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
+import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:uuid/uuid.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/utils/order_amount_limits.dart';
@@ -659,16 +660,30 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
           buyerInvoice: buyerInvoice,
         );
 
-        notifier.submitOrder(order);
+        // Await the publish so a failure reaches the catch below and is shown
+        // to the user instead of becoming an unhandled async exception.
+        await notifier.submitOrder(order);
       } catch (e) {
-        if (context.mounted) {
+        logger.w('Publishing the order failed', error: e);
+        if (mounted) {
+          // The two failure kinds need different wording: a definite failure
+          // means nothing was sent, while a publish timeout leaves the delivery
+          // outcome unknown — the order may already exist, so the user must
+          // not be told to simply try again.
+          final deliveryUnknown = e is PublishOutcomeUnknownException;
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
               backgroundColor: AppTheme.colors(context).cardBackground,
-              title:
-                  Text(l10n.error, style: TextStyle(color: AppTheme.colors(context).textPrimary)),
-              content: Text(e.toString(),
+              title: Text(
+                  deliveryUnknown
+                      ? l10n.orderPublishOutcomeUnknownTitle
+                      : l10n.error,
+                  style: TextStyle(color: AppTheme.colors(context).textPrimary)),
+              content: Text(
+                  deliveryUnknown
+                      ? l10n.orderPublishOutcomeUnknown
+                      : l10n.orderPublishFailed,
                   style: TextStyle(color: AppTheme.colors(context).textSecondary)),
               actions: [
                 TextButton(

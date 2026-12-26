@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:dart_nostr/dart_nostr.dart';
+import 'package:dart_nostr/nostr/model/ok.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
@@ -161,6 +165,104 @@ void main() {
       expect(service.unreachableRelays, isEmpty);
       expect(service.connectedRelays, containsAll(const [primary, fallback]));
       expect(service.relayGeneration, 2);
+    });
+  });
+
+  group('guarded publish zone', () {
+    test('a stray dart_nostr timer timeout is captured, never unhandled',
+        () async {
+      // dart_nostr's sendEventToRelaysAsync schedules an unawaited
+      // Future.delayed(timeout, () => throw TimeoutException(...)). Without a
+      // guard that throw escapes as an unhandled async error once the timer
+      // fires; the guarded zone hands it to onStrayError instead.
+      final service = NostrService();
+      final stray = <Object>[];
+
+      final result = await service.guardedPublish(
+        () {
+          unawaited(Future<void>.delayed(const Duration(milliseconds: 5), () {
+            throw TimeoutException('the event has timed out');
+          }));
+          return Future.value(
+            const NostrEventOkCommand(eventId: 'e1', isEventAccepted: true),
+          );
+        },
+        onStrayError: stray.add,
+      );
+
+      expect(result.isEventAccepted, isTrue);
+
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+
+      expect(stray, hasLength(1),
+          reason: 'the internal dart_nostr timeout was captured, not thrown');
+      expect(stray.single, isA<TimeoutException>());
+    });
+
+    test('the result future reaches the caller when the send never completes',
+        () async {
+      // With no relay acknowledging, dart_nostr's future never completes. The
+      // guarded zone must leave that as "pending" (the caller bounds it with
+      // MostroService.publishTimeout) and still absorb the timer timeout.
+      final service = NostrService();
+      final stray = <Object>[];
+      final completer = Completer<NostrEventOkCommand>();
+
+      final pending = service.guardedPublish(
+        () {
+          unawaited(Future<void>.delayed(const Duration(milliseconds: 5), () {
+            throw TimeoutException('the event has timed out');
+          }));
+          return completer.future;
+        },
+        onStrayError: stray.add,
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(stray, hasLength(1));
+      expect(completer.isCompleted, isFalse);
+
+      // A late OK still resolves the publish.
+      completer.complete(
+        const NostrEventOkCommand(eventId: 'e2', isEventAccepted: true),
+      );
+      final result = await pending;
+      expect(result.eventId, 'e2');
+    });
+
+    test('discarding publish callbacks removes only that event id', () {
+      // dart_nostr never removes an OK callback on its own: entries for an
+      // event whose OK never arrived would stay forever. discardPublishCallbacks
+      // drops just the finished event and leaves other events/relays alone.
+      final service = NostrService();
+      final callbacks =
+          Nostr.instance.services.relays.nostrRegistry.okCommandCallBacks;
+      callbacks['wss://a'] = {
+        'ev-1': (_, __) {},
+        'ev-2': (_, __) {},
+      };
+      callbacks['wss://b'] = {'ev-1': (_, __) {}};
+
+      service.discardPublishCallbacks('ev-1');
+
+      expect(callbacks['wss://a']!.keys, ['ev-2']);
+      expect(callbacks.containsKey('wss://b'), isFalse,
+          reason: 'an empty relay bucket is removed as well');
+      callbacks.remove('wss://a');
+    });
+
+    test('a send error is delivered to the caller, not swallowed', () async {
+      final service = NostrService();
+      final stray = <Object>[];
+
+      await expectLater(
+        service.guardedPublish(
+          () => Future<NostrEventOkCommand>.error(Exception('relay went away')),
+          onStrayError: stray.add,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(stray, isEmpty);
     });
   });
 }

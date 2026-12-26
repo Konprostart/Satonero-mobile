@@ -600,6 +600,9 @@
     },
     "exchangeRateNotAvailable": "Exchange rate not available, please wait or refresh",
     "mostroInstanceNotAvailable": "Satonero node information is not available yet. Please wait or check your connection.",
+    "orderPublishFailed": "Could not publish your order. Check your connection and try again.",
+    "orderPublishOutcomeUnknownTitle": "Publishing not confirmed",
+    "orderPublishOutcomeUnknown": "Your order may already exist: the node has not confirmed it yet. Do not post it again right away — wait for the order book to update.",
     "enterAmountYouWantToReceiveCurrency": "Enter the amount of {currency} you want to receive",
     "@enterAmountYouWantToReceiveCurrency": {
         "placeholders": {

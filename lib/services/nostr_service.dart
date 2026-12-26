@@ -14,6 +14,34 @@ import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/services/deep_link_service.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
+/// A publish attempt that definitely did not leave the device: the request
+/// never reached a relay (Nostr not initialised, empty relay list, or the
+/// create flow's preparation failed first). A caller may clean up after it.
+class PublishNotSentException implements Exception {
+  const PublishNotSentException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// A publish attempt whose delivery outcome is unknown.
+///
+/// The send timed out waiting for a relay OK. `Future.timeout` does not cancel
+/// the original send, so the event may already have reached the node: this is
+/// not a confirmed failure. Callers keep the session and the `request_id`
+/// correlation alive for a bounded window and must never republish on it.
+class PublishOutcomeUnknownException implements Exception {
+  const PublishOutcomeUnknownException([this.eventId]);
+
+  final String? eventId;
+
+  @override
+  String toString() =>
+      'PublishOutcomeUnknownException(${eventId ?? 'unknown event'})';
+}
+
 class NostrService {
   Settings? _settings;
   final Nostr _nostr = Nostr.instance;
@@ -401,12 +429,14 @@ class NostrService {
 
   Future<void> publishEvent(NostrEvent event) async {
     if (!_isInitialized) {
-      throw Exception('Nostr is not initialized. Call init() first.');
+      throw const PublishNotSentException(
+        'Cannot publish event: Nostr is not initialized. Call init() first.',
+      );
     }
 
     // Defensive check: ensure relay list is not empty
     if (settings.relays.isEmpty) {
-      throw Exception(
+      throw const PublishNotSentException(
         'Cannot publish event: No relays configured. Please add at least one relay.',
       );
     }
@@ -414,9 +444,11 @@ class NostrService {
     try {
       logger.i('Publishing event ${event.id} to relays: ${settings.relays}');
 
-      await _nostr.services.relays.sendEventToRelaysAsync(
-        event,
-        timeout: Config.nostrOperationTimeout,
+      await guardedPublish(
+        () => _nostr.services.relays.sendEventToRelaysAsync(
+          event,
+          timeout: Config.nostrOperationTimeout,
+        ),
       );
 
       logger.i('Successfully published event ${event.id}');
@@ -425,13 +457,72 @@ class NostrService {
 
       // If it's the empty relay list assertion error, provide better context
       if (e.toString().contains('relaysUrl.isNotEmpty')) {
-        throw Exception(
+        throw PublishNotSentException(
           'Cannot publish event: Relay list is empty or not properly initialized. Current relays: ${settings.relays}',
         );
       }
 
       rethrow;
+    } finally {
+      // dart_nostr registers one OK callback per relay for this event id and
+      // never removes them; once our publish attempt is over they are useless.
+      discardPublishCallbacks(event.id);
     }
+  }
+
+  /// Drops the OK callbacks dart_nostr registered for [eventId] on every relay.
+  ///
+  /// `okCommandCallBacks` is only cleared as a whole (`clear()`), never per
+  /// event: a published event whose OK arrives from one relay keeps the
+  /// callbacks of the other relays forever, and an event that never gets an OK
+  /// keeps all of them. Nothing reads them after our publish attempt ends, so
+  /// they are removed here instead of growing for the app's lifetime. Does not
+  /// touch the library itself.
+  void discardPublishCallbacks(String? eventId) {
+    if (eventId == null) return;
+    try {
+      final callbacks = _nostr.services.relays.nostrRegistry.okCommandCallBacks;
+      callbacks.removeWhere((_, byEvent) {
+        byEvent.remove(eventId);
+        return byEvent.isEmpty;
+      });
+    } catch (e) {
+      logger.d('Could not discard OK callbacks for $eventId: $e');
+    }
+  }
+
+  /// Runs dart_nostr's `sendEventToRelaysAsync` in a guarded zone and exposes
+  /// its result (or error) as a future.
+  ///
+  /// That method schedules `Future.delayed(timeout, () { throw
+  /// TimeoutException(...) })` and never listens to it, so when no relay sends
+  /// an OK the throw surfaces as an *unhandled* async error in the zone the
+  /// call was made from. Running the call in a guarded zone logs that stray
+  /// error instead of letting it escape; it carries no delivery verdict —
+  /// `MostroService.publishTimeout` decides the outcome of the publish. No
+  /// other Nostr operation runs in this zone.
+  @visibleForTesting
+  Future<NostrEventOkCommand> guardedPublish(
+    Future<NostrEventOkCommand> Function() send, {
+    void Function(Object error)? onStrayError,
+  }) {
+    final completer = Completer<NostrEventOkCommand>();
+    runZonedGuarded(() {
+      Future<NostrEventOkCommand>.sync(send).then(
+        (value) {
+          if (!completer.isCompleted) completer.complete(value);
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!completer.isCompleted) completer.completeError(error, stack);
+        },
+      );
+    }, (error, stack) {
+      onStrayError?.call(error);
+      logger.w(
+        'Ignoring a stray dart_nostr publish timer error: $error',
+      );
+    });
+    return completer.future;
   }
 
   Future<List<NostrEvent>> fetchEvents(
