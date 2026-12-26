@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.9] - 2026-12-26
+
+### Fixed
+- fix(order): re-issue the REQ when a relay comes alive, ask for the node info on demand (e1f819c)
+
+### Changed
+- chore: bump version to 1.15.9+1208 for the relay recovery release (d79c778)
+- test(order): import the MostroInstance extensions the recovery test reads (9d1b920)
+- test(order): restore the closing brace the moved BUY/SELL test block cut off (63e54e6)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
