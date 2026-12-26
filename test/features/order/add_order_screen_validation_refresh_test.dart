@@ -382,3 +382,4 @@ class _FixedSessionNotifier extends SessionNotifier {
         ) {
     state = const [];
   }
+}
