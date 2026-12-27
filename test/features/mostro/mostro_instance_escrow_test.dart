@@ -88,6 +88,17 @@ void main() {
       ]);
     });
 
+    test('a single cashu_mint_url tag with multiple values is fully collected', () {
+      final instance = MostroInstance.fromEvent(buildEvent(const [
+        ['escrow_mode', 'cashu'],
+        ['cashu_mint_url', 'http://127.0.0.1:13338', 'https://mint.example.com'],
+      ]));
+      expect(instance.cashuMintUrls, [
+        'http://127.0.0.1:13338',
+        'https://mint.example.com',
+      ]);
+    });
+
     test('open cashu node (no mint tags) yields an empty mint list', () {
       final instance = MostroInstance.fromEvent(buildEvent(const [
         ['escrow_mode', 'cashu'],

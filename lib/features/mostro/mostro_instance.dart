@@ -328,9 +328,11 @@ extension MostroInstanceExtensions on NostrEvent {
   List<String> _getTagValues(String key) {
     final result = <String>[];
     for (final t in tags ?? const <List<String>>[]) {
-      if (t.isNotEmpty && t[0] == key && t.length > 1) {
-        final value = t[1].trim();
-        if (value.isNotEmpty) result.add(value);
+      if (t.isNotEmpty && t[0] == key) {
+        for (final raw in t.skip(1)) {
+          final value = raw.trim();
+          if (value.isNotEmpty) result.add(value);
+        }
       }
     }
     return result;
