@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/data/models.dart';
+import 'package:satonero_mobile/data/models/enums/action.dart' as actions;
 import 'package:satonero_mobile/data/models/enums/role.dart';
 import 'package:satonero_mobile/data/models/enums/status.dart';
 import 'package:satonero_mobile/features/cashu/cashu_mint_provider.dart';
@@ -53,14 +54,14 @@ class _CashuEscrowActionsCardState
     CashuLockProof? lock;
     for (final msg in history) {
       final p = msg.getPayload<CashuLockProof>();
-      if (msg.action == Action.addCashuEscrow && p != null && p.mintUrl == mintUrl) {
+      if (msg.action == actions.Action.addCashuEscrow && p != null && p.mintUrl == mintUrl) {
         lock = p;
       }
     }
     final delivered = <CashuProofSignature>[];
     for (final msg in history) {
       final p = msg.getPayload<CashuSignatures>();
-      if (msg.action == Action.cashuPmSignature && p != null) {
+      if (msg.action == actions.Action.cashuPmSignature && p != null) {
         delivered.addAll(p.signatures);
       }
     }
@@ -237,20 +238,6 @@ class _CashuEscrowActionsCardState
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  List<CashuProofSignature> _collectDelivered() {
-    final history =
-        ref.read(mostroMessageHistoryProvider(widget.orderId)).valueOrNull ??
-            const <MostroMessage>[];
-    final out = <CashuProofSignature>[];
-    for (final msg in history) {
-      final p = msg.getPayload<CashuSignatures>();
-      if (msg.action == Action.cashuPmSignature && p != null) {
-        out.addAll(p.signatures);
-      }
-    }
-    return out;
   }
 
   Future<void> _redeem(
