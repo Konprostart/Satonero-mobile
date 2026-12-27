@@ -84,6 +84,9 @@ class NotificationMessageMapper {
         return 'notification_order_canceled_title';
       case mostro.Action.adminSettle:
       case mostro.Action.adminSettled:
+      case mostro.Action.addCashuEscrow:
+      case mostro.Action.cashuEscrowLocked:
+      case mostro.Action.cashuPmSignature:
         return 'notification_order_update_title';
       case mostro.Action.adminAddSolver:
       case mostro.Action.adminTakeDispute:
@@ -209,6 +212,9 @@ class NotificationMessageMapper {
         return 'notification_order_canceled_message';
       case mostro.Action.adminSettle:
       case mostro.Action.adminSettled:
+      case mostro.Action.addCashuEscrow:
+      case mostro.Action.cashuEscrowLocked:
+      case mostro.Action.cashuPmSignature:
         return 'notification_order_update_message';
       case mostro.Action.adminAddSolver:
       case mostro.Action.adminTakeDispute:

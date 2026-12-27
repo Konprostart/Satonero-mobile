@@ -98,6 +98,9 @@ class NotificationItem extends ConsumerWidget {
         case mostro_action.Action.disputeInitiatedByYou:
         case mostro_action.Action.disputeInitiatedByPeer:
         case mostro_action.Action.adminSettled:
+        case mostro_action.Action.addCashuEscrow:
+        case mostro_action.Action.cashuEscrowLocked:
+        case mostro_action.Action.cashuPmSignature:
         case mostro_action.Action.paymentFailed:
         case mostro_action.Action.purchaseCompleted:
         case mostro_action.Action.cooperativeCancelInitiatedByYou:

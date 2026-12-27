@@ -296,6 +296,9 @@ class FakeMostroService implements MostroService {
       String orderId, int? amount, String? lnAddress) async {}
 
   @override
+  Future<void> sendCashuEscrow(String orderId, CashuLockProof proof) async {}
+
+  @override
   Future<void> sendInvoice(String orderId, String invoice, int? amount) async {}
   @override
   Future<void> sendBondPayoutInvoice(String orderId, String invoice) async {}
