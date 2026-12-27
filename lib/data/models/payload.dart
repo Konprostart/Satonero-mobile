@@ -1,5 +1,6 @@
 import 'package:satonero_mobile/data/models/bond_payout_request.dart';
 import 'package:satonero_mobile/data/models/cant_do.dart';
+import 'package:satonero_mobile/data/models/cashu_payloads.dart';
 import 'package:satonero_mobile/data/models/dispute.dart';
 import 'package:satonero_mobile/data/models/next_trade.dart';
 import 'package:satonero_mobile/data/models/order.dart';
@@ -34,6 +35,10 @@ abstract class Payload {
       return PaymentFailed.fromJson(json['payment_failed']);
     } else if (json.containsKey('next_trade')) {
       return NextTrade.fromJson(json['next_trade']);
+    } else if (json.containsKey('cashu_lock_proof')) {
+      return CashuLockProof.fromJson(json['cashu_lock_proof']);
+    } else if (json.containsKey('cashu_signatures')) {
+      return CashuSignatures.fromJson(json['cashu_signatures']);
     } else if (json.containsKey('text_message')) {
       return TextMessage.fromJson(json);
     } else {

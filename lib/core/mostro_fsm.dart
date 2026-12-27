@@ -33,6 +33,7 @@ class MostroFSM {
     Status.waitingPayment: {
       Action.waitingSellerToPay: Status.waitingPayment,
       Action.holdInvoicePaymentAccepted: Status.active,
+      Action.cashuEscrowLocked: Status.active,
       Action.cancel: Status.canceled,
       Action.dispute: Status.dispute,
     },
@@ -52,6 +53,7 @@ class MostroFSM {
     },
     Status.waitingPayment: {
       Action.payInvoice: Status.waitingBuyerInvoice,
+      Action.cashuEscrowLocked: Status.active,
       Action.cancel: Status.canceled,
     },
     Status.waitingBuyerInvoice: {
@@ -102,10 +104,12 @@ class MostroFSM {
     Status.waitingPayment: {
       Role.seller: {
         Action.payInvoice: Status.active,
+        Action.cashuEscrowLocked: Status.active,
         Action.paymentFailed: Status.paymentFailed,
         Action.cancel: Status.canceled,
       },
       Role.buyer: {
+        Action.cashuEscrowLocked: Status.active,
         Action.paymentFailed: Status.paymentFailed,
         Action.cancel: Status.canceled,
       },

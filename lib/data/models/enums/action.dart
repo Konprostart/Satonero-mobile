@@ -1,5 +1,8 @@
 enum Action {
   newOrder('new-order'),
+  addCashuEscrow('add-cashu-escrow'),
+  cashuEscrowLocked('cashu-escrow-locked'),
+  cashuPmSignature('cashu-pm-signature'),
   takeSell('take-sell'),
   takeBuy('take-buy'),
   payInvoice('pay-invoice'),

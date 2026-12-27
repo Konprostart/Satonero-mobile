@@ -1,6 +1,7 @@
 export 'package:satonero_mobile/data/models/amount.dart';
 export 'package:satonero_mobile/data/models/bond_payout_request.dart';
 export 'package:satonero_mobile/data/models/cant_do.dart';
+export 'package:satonero_mobile/data/models/cashu_payloads.dart';
 export 'package:satonero_mobile/data/models/dispute.dart';
 export 'package:satonero_mobile/data/models/mostro_message.dart';
 export 'package:satonero_mobile/data/models/notification.dart';

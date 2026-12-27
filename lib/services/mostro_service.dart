@@ -379,6 +379,17 @@ class MostroService {
     );
   }
 
+  /// Submit the seller's 2-of-3 Cashu escrow lock (and optional fee token).
+  Future<void> sendCashuEscrow(String orderId, CashuLockProof proof) async {
+    await publishOrder(
+      MostroMessage(
+        action: Action.addCashuEscrow,
+        id: orderId,
+        payload: proof,
+      ),
+    );
+  }
+
   Future<void> sendInvoice(String orderId, String invoice, int? amount) async {
     final payload = PaymentRequest(
       order: null,

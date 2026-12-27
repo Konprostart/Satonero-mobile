@@ -192,6 +192,11 @@ class OrderNotifier extends AbstractMostroNotifier {
     });
   }
 
+  /// Submit a validated Cashu escrow lock for this order (seller side).
+  Future<void> lockCashuEscrow(CashuLockProof proof) async {
+    await mostroService.sendCashuEscrow(orderId, proof);
+  }
+
   Future<void> sendInvoice(
     String orderId,
     String invoice,

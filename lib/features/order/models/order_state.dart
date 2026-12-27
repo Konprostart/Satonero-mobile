@@ -500,6 +500,7 @@ class OrderState {
       case Action.buyerTookOrder:
       case Action.holdInvoicePaymentAccepted:
       case Action.buyerInvoiceAccepted:
+      case Action.cashuEscrowLocked:
         return Status.active;
 
       // Actions that should set status to fiat-sent
