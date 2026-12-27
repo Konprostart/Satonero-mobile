@@ -6,20 +6,18 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `ensure_wallet`, `runtime`
 
-/// Fetch mint metadata (NUT-06) and return it as a JSON string.
+            // These functions are ignored because they are not marked as `pub`: `ensure_wallet`, `lock_wallet_proofs`, `parse_pubkey_hex`, `runtime`, `unix_now`
+
+
+            /// Fetch mint metadata (NUT-06) and return it as a JSON string.
 ///
 /// This is the "Sync with mint" first step: it refreshes the mint's advertised
 /// capabilities, keysets and fee schedule.
-Future<String> mintInfo({required String mintUrl, required String dbPath}) =>
-    RustLib.instance.api.crateWalletMintInfo(mintUrl: mintUrl, dbPath: dbPath);
+Future<String>  mintInfo({required String mintUrl , required String dbPath }) => RustLib.instance.api.crateWalletMintInfo(mintUrl: mintUrl, dbPath: dbPath);
 
 /// Return the wallet's spendable balance in satoshis.
-Future<BigInt> walletBalance(
-        {required String mintUrl, required String dbPath}) =>
-    RustLib.instance.api
-        .crateWalletWalletBalance(mintUrl: mintUrl, dbPath: dbPath);
+Future<BigInt>  walletBalance({required String mintUrl , required String dbPath }) => RustLib.instance.api.crateWalletWalletBalance(mintUrl: mintUrl, dbPath: dbPath);
 
 /// Create a NUT-04 mint quote and return its Lightning invoice + quote id.
 ///
@@ -27,42 +25,39 @@ Future<BigInt> walletBalance(
 /// with `quote_id` to settle the deposit into ecash proofs.
 ///
 /// Returns JSON: `{"quote_id": "...", "invoice": "..."}`.
-Future<String> receiveInvoice(
-        {required String mintUrl,
-        required String dbPath,
-        required BigInt amountSats}) =>
-    RustLib.instance.api.crateWalletReceiveInvoice(
-        mintUrl: mintUrl, dbPath: dbPath, amountSats: amountSats);
+Future<String>  receiveInvoice({required String mintUrl , required String dbPath , required BigInt amountSats }) => RustLib.instance.api.crateWalletReceiveInvoice(mintUrl: mintUrl, dbPath: dbPath, amountSats: amountSats);
 
 /// Settle a paid NUT-04 mint quote, returning the amount minted in satoshis.
-Future<BigInt> mintTokens(
-        {required String mintUrl,
-        required String dbPath,
-        required String quoteId}) =>
-    RustLib.instance.api.crateWalletMintTokens(
-        mintUrl: mintUrl, dbPath: dbPath, quoteId: quoteId);
+Future<BigInt>  mintTokens({required String mintUrl , required String dbPath , required String quoteId }) => RustLib.instance.api.crateWalletMintTokens(mintUrl: mintUrl, dbPath: dbPath, quoteId: quoteId);
 
 /// Receive an encoded Cashu token (NUT-00), returning the amount in satoshis.
-Future<BigInt> receiveToken(
-        {required String mintUrl,
-        required String dbPath,
-        required String token}) =>
-    RustLib.instance.api.crateWalletReceiveToken(
-        mintUrl: mintUrl, dbPath: dbPath, token: token);
+Future<BigInt>  receiveToken({required String mintUrl , required String dbPath , required String token }) => RustLib.instance.api.crateWalletReceiveToken(mintUrl: mintUrl, dbPath: dbPath, token: token);
 
 /// Pay a Lightning invoice (NUT-05 melt), returning the payment preimage.
-Future<String> sendInvoice(
-        {required String mintUrl,
-        required String dbPath,
-        required String bolt11}) =>
-    RustLib.instance.api.crateWalletSendInvoice(
-        mintUrl: mintUrl, dbPath: dbPath, bolt11: bolt11);
+Future<String>  sendInvoice({required String mintUrl , required String dbPath , required String bolt11 }) => RustLib.instance.api.crateWalletSendInvoice(mintUrl: mintUrl, dbPath: dbPath, bolt11: bolt11);
 
 /// Synchronize the wallet with the mint.
 ///
 /// Checks the spend state of every pending proof (NUT-07), then refreshes mint
 /// metadata (NUT-06). Returns JSON:
 /// `{"balance_sats": ..., "freed_sats": ..., "mint_name": "...", "mint_version": "..."}`.
-Future<String> syncWallet({required String mintUrl, required String dbPath}) =>
-    RustLib.instance.api
-        .crateWalletSyncWallet(mintUrl: mintUrl, dbPath: dbPath);
+Future<String>  syncWallet({required String mintUrl , required String dbPath }) => RustLib.instance.api.crateWalletSyncWallet(mintUrl: mintUrl, dbPath: dbPath);
+
+/// Lock the seller's spendable proofs into the Cashu escrow token(s).
+///
+/// The escrow token is NUT-11 P2PK 2-of-3 over {buyer, seller, mostro} with
+/// `refund = [seller]` and the seller-recovery locktime. When `fee_sats > 0`
+/// a second P2PK token locked to Mostro with `refund = [seller]` and a longer
+/// locktime is created for the seller-funded fee. Returns JSON:
+/// `{"escrow_token":"...", "fee_token":"..." | null}`.
+Future<String>  createEscrowTokens({required String mintUrl , required String dbPath , required BigInt amountSats , required String buyerPubkeyHex , required String sellerPubkeyHex , required String mostroPubkeyHex , required int locktimeDays , required BigInt feeSats , required BigInt feeLocktimeMarginHours }) => RustLib.instance.api.crateWalletCreateEscrowTokens(mintUrl: mintUrl, dbPath: dbPath, amountSats: amountSats, buyerPubkeyHex: buyerPubkeyHex, sellerPubkeyHex: sellerPubkeyHex, mostroPubkeyHex: mostroPubkeyHex, locktimeDays: locktimeDays, feeSats: feeSats, feeLocktimeMarginHours: feeLocktimeMarginHours);
+
+/// Add delivered P2PK signatures (e.g. Mostro's `P_M` signatures) and an
+/// optional local signer key to a locked Cashu token, then redeem (NUT-03
+/// swap) it into the wallet. Returns the redeemed amount in sats.
+///
+/// `signer_secret_hex` is empty for the fee-refund case (the delivered P_M
+/// signature alone satisfies the 1-of-1 fee lock). `signatures_json` is a JSON
+/// array of `{"secret":"...","signature":"..."}` objects; pass `"[]"` when
+/// redeeming via the seller refund path after locktime.
+Future<BigInt>  redeemLockedToken({required String mintUrl , required String dbPath , required String tokenStr , required String signerSecretHex , required String signaturesJson }) => RustLib.instance.api.crateWalletRedeemLockedToken(mintUrl: mintUrl, dbPath: dbPath, tokenStr: tokenStr, signerSecretHex: signerSecretHex, signaturesJson: signaturesJson);

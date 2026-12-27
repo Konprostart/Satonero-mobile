@@ -7,554 +7,514 @@ import 'dart:async';
 import 'dart:convert';
 import 'escrow.dart';
 import 'frb_generated.dart';
-import 'frb_generated.io.dart'
-    if (dart.library.js_interop) 'frb_generated.web.dart';
+import 'frb_generated.io.dart' if (dart.library.js_interop) 'frb_generated.web.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'wallet.dart';
 
-/// Main entrypoint of the Rust API
-class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
-  @internal
-  static final instance = RustLib._();
-
-  RustLib._();
-
-  /// Initialize flutter_rust_bridge
-  static Future<void> init({
-    RustLibApi? api,
-    BaseHandler? handler,
-    ExternalLibrary? externalLibrary,
-    bool forceSameCodegenVersion = true,
-  }) async {
-    await instance.initImpl(
-      api: api,
-      handler: handler,
-      externalLibrary: externalLibrary,
-      forceSameCodegenVersion: forceSameCodegenVersion,
-    );
-  }
-
-  /// Initialize flutter_rust_bridge in mock mode.
-  /// No libraries for FFI are loaded.
-  static void initMock({
-    required RustLibApi api,
-  }) {
-    instance.initMockImpl(
-      api: api,
-    );
-  }
-
-  /// Dispose flutter_rust_bridge
-  ///
-  /// The call to this function is optional, since flutter_rust_bridge (and everything else)
-  /// is automatically disposed when the app stops.
-  static void dispose() => instance.disposeImpl();
-
-  @override
-  ApiImplConstructor<RustLibApiImpl, RustLibWire> get apiImplConstructor =>
-      RustLibApiImpl.new;
-
-  @override
-  WireConstructor<RustLibWire> get wireConstructor =>
-      RustLibWire.fromExternalLibrary;
-
-  @override
-  Future<void> executeRustInitializers() async {}
-
-  @override
-  ExternalLibraryLoaderConfig get defaultExternalLibraryLoaderConfig =>
-      kDefaultExternalLibraryLoaderConfig;
-
-  @override
-  String get codegenVersion => '2.12.0';
-
-  @override
-  int get rustContentHash => -916066584;
-
-  static const kDefaultExternalLibraryLoaderConfig =
-      ExternalLibraryLoaderConfig(
-    stem: 'satonero_cashu',
-    ioDirectory: 'rust/target/release/',
-    webPrefix: 'pkg/',
-    wasmBindgenName: 'wasm_bindgen',
-  );
-}
-
-abstract class RustLibApi extends BaseApi {
-  Future<String> crateEscrowBuildEscrowSpendingConditions(
-      {required String buyerPubkeyHex,
-      required String sellerPubkeyHex,
-      required String escrowPubkeyHex,
-      required int locktimeDays});
-
-  Future<String> crateWalletMintInfo(
-      {required String mintUrl, required String dbPath});
-
-  Future<BigInt> crateWalletMintTokens(
-      {required String mintUrl,
-      required String dbPath,
-      required String quoteId});
-
-  Future<String> crateWalletReceiveInvoice(
-      {required String mintUrl,
-      required String dbPath,
-      required BigInt amountSats});
-
-  Future<BigInt> crateWalletReceiveToken(
-      {required String mintUrl, required String dbPath, required String token});
-
-  Future<String> crateWalletSendInvoice(
-      {required String mintUrl,
-      required String dbPath,
-      required String bolt11});
-
-  Future<String> crateEscrowSignProof(
-      {required String proofJson, required String secretKeyHex});
-
-  Future<String> crateWalletSyncWallet(
-      {required String mintUrl, required String dbPath});
-
-  Future<bool> crateEscrowVerifyProofP2Pk({required String proofJson});
-
-  Future<BigInt> crateWalletWalletBalance(
-      {required String mintUrl, required String dbPath});
-}
-
-class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
-  RustLibApiImpl({
-    required super.handler,
-    required super.wire,
-    required super.generalizedFrbRustBinding,
-    required super.portManager,
-  });
-
-  @override
-  Future<String> crateEscrowBuildEscrowSpendingConditions(
-      {required String buyerPubkeyHex,
-      required String sellerPubkeyHex,
-      required String escrowPubkeyHex,
-      required int locktimeDays}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(buyerPubkeyHex, serializer);
-        sse_encode_String(sellerPubkeyHex, serializer);
-        sse_encode_String(escrowPubkeyHex, serializer);
-        sse_encode_u_32(locktimeDays, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 1, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateEscrowBuildEscrowSpendingConditionsConstMeta,
-      argValues: [
-        buyerPubkeyHex,
-        sellerPubkeyHex,
-        escrowPubkeyHex,
-        locktimeDays
-      ],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateEscrowBuildEscrowSpendingConditionsConstMeta =>
-      const TaskConstMeta(
-        debugName: "build_escrow_spending_conditions",
-        argNames: [
-          "buyerPubkeyHex",
-          "sellerPubkeyHex",
-          "escrowPubkeyHex",
-          "locktimeDays"
-        ],
-      );
-
-  @override
-  Future<String> crateWalletMintInfo(
-      {required String mintUrl, required String dbPath}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(mintUrl, serializer);
-        sse_encode_String(dbPath, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 2, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateWalletMintInfoConstMeta,
-      argValues: [mintUrl, dbPath],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateWalletMintInfoConstMeta => const TaskConstMeta(
-        debugName: "mint_info",
-        argNames: ["mintUrl", "dbPath"],
-      );
-
-  @override
-  Future<BigInt> crateWalletMintTokens(
-      {required String mintUrl,
-      required String dbPath,
-      required String quoteId}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(mintUrl, serializer);
-        sse_encode_String(dbPath, serializer);
-        sse_encode_String(quoteId, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 3, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_u_64,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateWalletMintTokensConstMeta,
-      argValues: [mintUrl, dbPath, quoteId],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateWalletMintTokensConstMeta => const TaskConstMeta(
-        debugName: "mint_tokens",
-        argNames: ["mintUrl", "dbPath", "quoteId"],
-      );
-
-  @override
-  Future<String> crateWalletReceiveInvoice(
-      {required String mintUrl,
-      required String dbPath,
-      required BigInt amountSats}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(mintUrl, serializer);
-        sse_encode_String(dbPath, serializer);
-        sse_encode_u_64(amountSats, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 4, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateWalletReceiveInvoiceConstMeta,
-      argValues: [mintUrl, dbPath, amountSats],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateWalletReceiveInvoiceConstMeta => const TaskConstMeta(
-        debugName: "receive_invoice",
-        argNames: ["mintUrl", "dbPath", "amountSats"],
-      );
-
-  @override
-  Future<BigInt> crateWalletReceiveToken(
-      {required String mintUrl,
-      required String dbPath,
-      required String token}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(mintUrl, serializer);
-        sse_encode_String(dbPath, serializer);
-        sse_encode_String(token, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 5, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_u_64,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateWalletReceiveTokenConstMeta,
-      argValues: [mintUrl, dbPath, token],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateWalletReceiveTokenConstMeta => const TaskConstMeta(
-        debugName: "receive_token",
-        argNames: ["mintUrl", "dbPath", "token"],
-      );
-
-  @override
-  Future<String> crateWalletSendInvoice(
-      {required String mintUrl,
-      required String dbPath,
-      required String bolt11}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(mintUrl, serializer);
-        sse_encode_String(dbPath, serializer);
-        sse_encode_String(bolt11, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 6, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateWalletSendInvoiceConstMeta,
-      argValues: [mintUrl, dbPath, bolt11],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateWalletSendInvoiceConstMeta => const TaskConstMeta(
-        debugName: "send_invoice",
-        argNames: ["mintUrl", "dbPath", "bolt11"],
-      );
-
-  @override
-  Future<String> crateEscrowSignProof(
-      {required String proofJson, required String secretKeyHex}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(proofJson, serializer);
-        sse_encode_String(secretKeyHex, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 7, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateEscrowSignProofConstMeta,
-      argValues: [proofJson, secretKeyHex],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateEscrowSignProofConstMeta => const TaskConstMeta(
-        debugName: "sign_proof",
-        argNames: ["proofJson", "secretKeyHex"],
-      );
-
-  @override
-  Future<String> crateWalletSyncWallet(
-      {required String mintUrl, required String dbPath}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(mintUrl, serializer);
-        sse_encode_String(dbPath, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 8, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_String,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateWalletSyncWalletConstMeta,
-      argValues: [mintUrl, dbPath],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateWalletSyncWalletConstMeta => const TaskConstMeta(
-        debugName: "sync_wallet",
-        argNames: ["mintUrl", "dbPath"],
-      );
-
-  @override
-  Future<bool> crateEscrowVerifyProofP2Pk({required String proofJson}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(proofJson, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 9, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_bool,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateEscrowVerifyProofP2PkConstMeta,
-      argValues: [proofJson],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateEscrowVerifyProofP2PkConstMeta => const TaskConstMeta(
-        debugName: "verify_proof_p2pk",
-        argNames: ["proofJson"],
-      );
-
-  @override
-  Future<BigInt> crateWalletWalletBalance(
-      {required String mintUrl, required String dbPath}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(mintUrl, serializer);
-        sse_encode_String(dbPath, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 10, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_u_64,
-        decodeErrorData: sse_decode_AnyhowException,
-      ),
-      constMeta: kCrateWalletWalletBalanceConstMeta,
-      argValues: [mintUrl, dbPath],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateWalletWalletBalanceConstMeta => const TaskConstMeta(
-        debugName: "wallet_balance",
-        argNames: ["mintUrl", "dbPath"],
-      );
-
-  @protected
-  AnyhowException dco_decode_AnyhowException(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return AnyhowException(raw as String);
-  }
-
-  @protected
-  String dco_decode_String(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as String;
-  }
-
-  @protected
-  bool dco_decode_bool(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as bool;
-  }
-
-  @protected
-  Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as Uint8List;
-  }
-
-  @protected
-  int dco_decode_u_32(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
-  }
-
-  @protected
-  BigInt dco_decode_u_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dcoDecodeU64(raw);
-  }
-
-  @protected
-  int dco_decode_u_8(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
-  }
-
-  @protected
-  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_String(deserializer);
-    return AnyhowException(inner);
-  }
-
-  @protected
-  String sse_decode_String(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_list_prim_u_8_strict(deserializer);
-    return utf8.decoder.convert(inner);
-  }
-
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8() != 0;
-  }
-
-  @protected
-  Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var len_ = sse_decode_i_32(deserializer);
-    return deserializer.buffer.getUint8List(len_);
-  }
-
-  @protected
-  int sse_decode_u_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint32();
-  }
-
-  @protected
-  BigInt sse_decode_u_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getBigUint64();
-  }
-
-  @protected
-  int sse_decode_u_8(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8();
-  }
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
-  }
-
-  @protected
-  void sse_encode_AnyhowException(
-      AnyhowException self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.message, serializer);
-  }
-
-  @protected
-  void sse_encode_String(String self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
-  }
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self ? 1 : 0);
-  }
-
-  @protected
-  void sse_encode_list_prim_u_8_strict(
-      Uint8List self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    serializer.buffer.putUint8List(self);
-  }
-
-  @protected
-  void sse_encode_u_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint32(self);
-  }
-
-  @protected
-  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putBigUint64(self);
-  }
-
-  @protected
-  void sse_encode_u_8(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self);
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
-  }
-}
+
+                /// Main entrypoint of the Rust API
+                class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
+                  @internal
+                  static final instance = RustLib._();
+
+                  RustLib._();
+
+                  /// Initialize flutter_rust_bridge
+                  static Future<void> init({
+                    RustLibApi? api,
+                    BaseHandler? handler,
+                    ExternalLibrary? externalLibrary,
+                    bool forceSameCodegenVersion = true,
+                  }) async {
+                    await instance.initImpl(
+                      api: api,
+                      handler: handler,
+                      externalLibrary: externalLibrary,
+                      forceSameCodegenVersion: forceSameCodegenVersion,
+                    );
+                  }
+
+                  /// Initialize flutter_rust_bridge in mock mode.
+                  /// No libraries for FFI are loaded.
+                  static void initMock({
+                    required RustLibApi api,
+                  }) {
+                    instance.initMockImpl(
+                      api: api,
+                    );
+                  }
+
+                  /// Dispose flutter_rust_bridge
+                  ///
+                  /// The call to this function is optional, since flutter_rust_bridge (and everything else)
+                  /// is automatically disposed when the app stops.
+                  static void dispose() => instance.disposeImpl();
+
+                  @override
+                  ApiImplConstructor<RustLibApiImpl, RustLibWire> get apiImplConstructor => RustLibApiImpl.new;
+
+                  @override
+                  WireConstructor<RustLibWire> get wireConstructor => RustLibWire.fromExternalLibrary;
+
+                  @override
+                  Future<void> executeRustInitializers() async {
+
+                  }
+
+                  @override
+                  ExternalLibraryLoaderConfig get defaultExternalLibraryLoaderConfig => kDefaultExternalLibraryLoaderConfig;
+
+                  @override
+                  String get codegenVersion => '2.12.0';
+
+                  @override
+                  int get rustContentHash => -916355026;
+
+                  static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
+                    stem: 'satonero_cashu',
+                    ioDirectory: 'rust/target/release/',
+                    webPrefix: 'pkg/',
+                    wasmBindgenName: 'wasm_bindgen',
+                  );
+                }
+
+
+                abstract class RustLibApi extends BaseApi {
+                  Future<String> crateEscrowBuildEscrowSpendingConditions({required String buyerPubkeyHex , required String sellerPubkeyHex , required String escrowPubkeyHex , required int locktimeDays });
+
+Future<String> crateWalletCreateEscrowTokens({required String mintUrl , required String dbPath , required BigInt amountSats , required String buyerPubkeyHex , required String sellerPubkeyHex , required String mostroPubkeyHex , required int locktimeDays , required BigInt feeSats , required BigInt feeLocktimeMarginHours });
+
+Future<String> crateWalletMintInfo({required String mintUrl , required String dbPath });
+
+Future<BigInt> crateWalletMintTokens({required String mintUrl , required String dbPath , required String quoteId });
+
+Future<String> crateWalletReceiveInvoice({required String mintUrl , required String dbPath , required BigInt amountSats });
+
+Future<BigInt> crateWalletReceiveToken({required String mintUrl , required String dbPath , required String token });
+
+Future<BigInt> crateWalletRedeemLockedToken({required String mintUrl , required String dbPath , required String tokenStr , required String signerSecretHex , required String signaturesJson });
+
+Future<String> crateWalletSendInvoice({required String mintUrl , required String dbPath , required String bolt11 });
+
+Future<String> crateEscrowSignProof({required String proofJson , required String secretKeyHex });
+
+Future<String> crateWalletSyncWallet({required String mintUrl , required String dbPath });
+
+Future<bool> crateEscrowVerifyProofP2Pk({required String proofJson });
+
+Future<BigInt> crateWalletWalletBalance({required String mintUrl , required String dbPath });
+
+
+                }
+
+
+                class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
+                  RustLibApiImpl({
+                    required super.handler,
+                    required super.wire,
+                    required super.generalizedFrbRustBinding,
+                    required super.portManager,
+                  });
+
+                  @override Future<String> crateEscrowBuildEscrowSpendingConditions({required String buyerPubkeyHex , required String sellerPubkeyHex , required String escrowPubkeyHex , required int locktimeDays })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(buyerPubkeyHex, serializer);
+sse_encode_String(sellerPubkeyHex, serializer);
+sse_encode_String(escrowPubkeyHex, serializer);
+sse_encode_u_32(locktimeDays, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateEscrowBuildEscrowSpendingConditionsConstMeta,
+            argValues: [buyerPubkeyHex, sellerPubkeyHex, escrowPubkeyHex, locktimeDays],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateEscrowBuildEscrowSpendingConditionsConstMeta => const TaskConstMeta(
+            debugName: "build_escrow_spending_conditions",
+            argNames: ["buyerPubkeyHex", "sellerPubkeyHex", "escrowPubkeyHex", "locktimeDays"],
+        );
+
+
+@override Future<String> crateWalletCreateEscrowTokens({required String mintUrl , required String dbPath , required BigInt amountSats , required String buyerPubkeyHex , required String sellerPubkeyHex , required String mostroPubkeyHex , required int locktimeDays , required BigInt feeSats , required BigInt feeLocktimeMarginHours })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+sse_encode_u_64(amountSats, serializer);
+sse_encode_String(buyerPubkeyHex, serializer);
+sse_encode_String(sellerPubkeyHex, serializer);
+sse_encode_String(mostroPubkeyHex, serializer);
+sse_encode_u_32(locktimeDays, serializer);
+sse_encode_u_64(feeSats, serializer);
+sse_encode_u_64(feeLocktimeMarginHours, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletCreateEscrowTokensConstMeta,
+            argValues: [mintUrl, dbPath, amountSats, buyerPubkeyHex, sellerPubkeyHex, mostroPubkeyHex, locktimeDays, feeSats, feeLocktimeMarginHours],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletCreateEscrowTokensConstMeta => const TaskConstMeta(
+            debugName: "create_escrow_tokens",
+            argNames: ["mintUrl", "dbPath", "amountSats", "buyerPubkeyHex", "sellerPubkeyHex", "mostroPubkeyHex", "locktimeDays", "feeSats", "feeLocktimeMarginHours"],
+        );
+
+
+@override Future<String> crateWalletMintInfo({required String mintUrl , required String dbPath })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletMintInfoConstMeta,
+            argValues: [mintUrl, dbPath],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletMintInfoConstMeta => const TaskConstMeta(
+            debugName: "mint_info",
+            argNames: ["mintUrl", "dbPath"],
+        );
+
+
+@override Future<BigInt> crateWalletMintTokens({required String mintUrl , required String dbPath , required String quoteId })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+sse_encode_String(quoteId, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletMintTokensConstMeta,
+            argValues: [mintUrl, dbPath, quoteId],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletMintTokensConstMeta => const TaskConstMeta(
+            debugName: "mint_tokens",
+            argNames: ["mintUrl", "dbPath", "quoteId"],
+        );
+
+
+@override Future<String> crateWalletReceiveInvoice({required String mintUrl , required String dbPath , required BigInt amountSats })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+sse_encode_u_64(amountSats, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletReceiveInvoiceConstMeta,
+            argValues: [mintUrl, dbPath, amountSats],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletReceiveInvoiceConstMeta => const TaskConstMeta(
+            debugName: "receive_invoice",
+            argNames: ["mintUrl", "dbPath", "amountSats"],
+        );
+
+
+@override Future<BigInt> crateWalletReceiveToken({required String mintUrl , required String dbPath , required String token })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+sse_encode_String(token, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletReceiveTokenConstMeta,
+            argValues: [mintUrl, dbPath, token],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletReceiveTokenConstMeta => const TaskConstMeta(
+            debugName: "receive_token",
+            argNames: ["mintUrl", "dbPath", "token"],
+        );
+
+
+@override Future<BigInt> crateWalletRedeemLockedToken({required String mintUrl , required String dbPath , required String tokenStr , required String signerSecretHex , required String signaturesJson })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+sse_encode_String(tokenStr, serializer);
+sse_encode_String(signerSecretHex, serializer);
+sse_encode_String(signaturesJson, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletRedeemLockedTokenConstMeta,
+            argValues: [mintUrl, dbPath, tokenStr, signerSecretHex, signaturesJson],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletRedeemLockedTokenConstMeta => const TaskConstMeta(
+            debugName: "redeem_locked_token",
+            argNames: ["mintUrl", "dbPath", "tokenStr", "signerSecretHex", "signaturesJson"],
+        );
+
+
+@override Future<String> crateWalletSendInvoice({required String mintUrl , required String dbPath , required String bolt11 })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+sse_encode_String(bolt11, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletSendInvoiceConstMeta,
+            argValues: [mintUrl, dbPath, bolt11],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletSendInvoiceConstMeta => const TaskConstMeta(
+            debugName: "send_invoice",
+            argNames: ["mintUrl", "dbPath", "bolt11"],
+        );
+
+
+@override Future<String> crateEscrowSignProof({required String proofJson , required String secretKeyHex })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(proofJson, serializer);
+sse_encode_String(secretKeyHex, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateEscrowSignProofConstMeta,
+            argValues: [proofJson, secretKeyHex],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateEscrowSignProofConstMeta => const TaskConstMeta(
+            debugName: "sign_proof",
+            argNames: ["proofJson", "secretKeyHex"],
+        );
+
+
+@override Future<String> crateWalletSyncWallet({required String mintUrl , required String dbPath })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletSyncWalletConstMeta,
+            argValues: [mintUrl, dbPath],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletSyncWalletConstMeta => const TaskConstMeta(
+            debugName: "sync_wallet",
+            argNames: ["mintUrl", "dbPath"],
+        );
+
+
+@override Future<bool> crateEscrowVerifyProofP2Pk({required String proofJson })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(proofJson, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateEscrowVerifyProofP2PkConstMeta,
+            argValues: [proofJson],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateEscrowVerifyProofP2PkConstMeta => const TaskConstMeta(
+            debugName: "verify_proof_p2pk",
+            argNames: ["proofJson"],
+        );
+
+
+@override Future<BigInt> crateWalletWalletBalance({required String mintUrl , required String dbPath })  { return handler.executeNormal(NormalTask(
+            callFfi: (port_) {
+
+            final serializer = SseSerializer(generalizedFrbRustBinding);sse_encode_String(mintUrl, serializer);
+sse_encode_String(dbPath, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12, port: port_);
+
+            },
+            codec:
+        SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_AnyhowException,
+        )
+        ,
+            constMeta: kCrateWalletWalletBalanceConstMeta,
+            argValues: [mintUrl, dbPath],
+            apiImpl: this,
+        )); }
+
+
+        TaskConstMeta get kCrateWalletWalletBalanceConstMeta => const TaskConstMeta(
+            debugName: "wallet_balance",
+            argNames: ["mintUrl", "dbPath"],
+        );
+
+
+
+
+                  @protected AnyhowException dco_decode_AnyhowException(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return AnyhowException(raw as String); }
+
+@protected String dco_decode_String(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as String; }
+
+@protected bool dco_decode_bool(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as bool; }
+
+@protected Uint8List dco_decode_list_prim_u_8_strict(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as Uint8List; }
+
+@protected int dco_decode_u_32(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as int; }
+
+@protected BigInt dco_decode_u_64(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return dcoDecodeU64(raw); }
+
+@protected int dco_decode_u_8(dynamic raw){ // Codec=Dco (DartCObject based), see doc to use other codecs
+return raw as int; }
+
+@protected AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_String(deserializer);
+        return AnyhowException(inner); }
+
+@protected String sse_decode_String(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var inner = sse_decode_list_prim_u_8_strict(deserializer);
+        return utf8.decoder.convert(inner); }
+
+@protected bool sse_decode_bool(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getUint8() != 0; }
+
+@protected Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+var len_ = sse_decode_i_32(deserializer);
+                return deserializer.buffer.getUint8List(len_); }
+
+@protected int sse_decode_u_32(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getUint32(); }
+
+@protected BigInt sse_decode_u_64(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getBigUint64(); }
+
+@protected int sse_decode_u_8(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getUint8(); }
+
+@protected int sse_decode_i_32(SseDeserializer deserializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+return deserializer.buffer.getInt32(); }
+
+@protected void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_String(self.message, serializer); }
+
+@protected void sse_encode_String(String self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer); }
+
+@protected void sse_encode_bool(bool self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putUint8(self ? 1 : 0); }
+
+@protected void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+sse_encode_i_32(self.length, serializer);
+                    serializer.buffer.putUint8List(self); }
+
+@protected void sse_encode_u_32(int self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putUint32(self); }
+
+@protected void sse_encode_u_64(BigInt self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putBigUint64(self); }
+
+@protected void sse_encode_u_8(int self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putUint8(self); }
+
+@protected void sse_encode_i_32(int self, SseSerializer serializer){ // Codec=Sse (Serialization based), see doc to use other codecs
+serializer.buffer.putInt32(self); }
+                }

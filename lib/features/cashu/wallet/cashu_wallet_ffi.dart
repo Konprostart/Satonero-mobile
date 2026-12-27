@@ -189,6 +189,57 @@ class CashuWalletFfi implements CashuWalletApi {
     );
   }
 
+  /// Build the seller's NUT-11 P2PK 2-of-3 escrow token (and optional fee
+  /// token) from spendable wallet proofs. Returns JSON with `escrow_token` and
+  /// nullable `fee_token`.
+  Future<String> createEscrowTokens({
+    required String mintUrl,
+    required String dbPath,
+    required BigInt amountSats,
+    required String buyerPubkeyHex,
+    required String sellerPubkeyHex,
+    required String mostroPubkeyHex,
+    required int locktimeDays,
+    required BigInt feeSats,
+    required BigInt feeLocktimeMarginHours,
+  }) {
+    return _guard(
+      () => wallet_bridge.createEscrowTokens(
+        mintUrl: mintUrl,
+        dbPath: dbPath,
+        amountSats: amountSats,
+        buyerPubkeyHex: buyerPubkeyHex,
+        sellerPubkeyHex: sellerPubkeyHex,
+        mostroPubkeyHex: mostroPubkeyHex,
+        locktimeDays: locktimeDays,
+        feeSats: feeSats,
+        feeLocktimeMarginHours: feeLocktimeMarginHours,
+      ),
+      'lock_escrow',
+    );
+  }
+
+  /// Apply delivered P2PK signatures plus an optional local signer key and
+  /// redeem the locked token at the mint. Returns the redeemed amount in sats.
+  Future<BigInt> redeemLockedToken({
+    required String mintUrl,
+    required String dbPath,
+    required String tokenStr,
+    required String signerSecretHex,
+    required String signaturesJson,
+  }) {
+    return _guard(
+      () => wallet_bridge.redeemLockedToken(
+        mintUrl: mintUrl,
+        dbPath: dbPath,
+        tokenStr: tokenStr,
+        signerSecretHex: signerSecretHex,
+        signaturesJson: signaturesJson,
+      ),
+      'redeem_locked',
+    );
+  }
+
   @override
   Future<CashuEscrowLock> lockEscrow({
     required String mintUrl,

@@ -21,10 +21,14 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock, RwLock};
 
 use anyhow::{anyhow, Context, Result};
+use std::str::FromStr;
+
 use cashu::amount::SplitTarget;
 use cashu::nuts::CurrencyUnit;
-use cdk::nuts::PaymentMethod;
-use cdk::wallet::Wallet;
+use cdk::nuts::nut00::Witness;
+use cdk::nuts::nut11::P2PKWitness;
+use cdk::nuts::{Conditions, PaymentMethod, SigFlag, SpendingConditions, Token};
+use cdk::wallet::{ReceiveOptions, Wallet};
 use cdk_redb::WalletRedbDatabase;
 use tokio::runtime::Runtime;
 
@@ -189,3 +193,219 @@ pub fn sync_wallet(mint_url: String, db_path: String) -> Result<String> {
     });
     serde_json::to_string(&value).context("serialize sync summary")
 }
+
+/// Parse a 33-byte compressed secp256k1 public key, accepting either the
+/// compressed 66-hex form or a Nostr x-only 64-hex key (prepends `02`).
+fn parse_pubkey_hex(hex: &str, role: &str) -> Result<cashu::PublicKey> {
+    let trimmed = hex.trim();
+    let normalized = match trimmed.len() {
+        64 => format!("02{trimmed}"),
+        66 => trimmed.to_string(),
+        n => anyhow::bail!("{role} public key must be 64 or 66 hex chars, got {n}"),
+    };
+    cashu::PublicKey::from_hex(&normalized).with_context(|| format!("parse {role} public key"))
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+async fn lock_wallet_proofs(
+    wallet: &Wallet,
+    mint_url: &str,
+    amount_sats: u64,
+    conditions: SpendingConditions,
+) -> Result<String> {
+    if amount_sats == 0 {
+        anyhow::bail!("locked amount must be greater than zero");
+    }
+    let proofs = wallet
+        .get_unspent_proofs()
+        .await
+        .map_err(|e| anyhow!("load wallet proofs: {e}"))?;
+    let locked = wallet
+        .swap(
+            Some(cashu::Amount::from(amount_sats)),
+            SplitTarget::default(),
+            proofs,
+            Some(conditions),
+            false,
+            false,
+        )
+        .await
+        .map_err(|e| anyhow!("lock proofs at mint: {e}"))?
+        .ok_or_else(|| anyhow!("mint returned no locked proofs"))?;
+    let total: u64 = locked.iter().map(|p| u64::from(p.amount)).sum();
+    if total != amount_sats {
+        anyhow::bail!("locked output total {total} does not match requested {amount_sats}");
+    }
+    let mint = cdk::mint_url::MintUrl::from_str(mint_url)
+        .with_context(|| format!("parse mint url {mint_url}"))?;
+    let token = Token::new(mint, locked, None, CurrencyUnit::Sat);
+    Ok(token.to_string())
+}
+
+/// Lock the seller's spendable proofs into the Cashu escrow token(s).
+///
+/// The escrow token is NUT-11 P2PK 2-of-3 over {buyer, seller, mostro} with
+/// `refund = [seller]` and the seller-recovery locktime. When `fee_sats > 0`
+/// a second P2PK token locked to Mostro with `refund = [seller]` and a longer
+/// locktime is created for the seller-funded fee. Returns JSON:
+/// `{"escrow_token":"...", "fee_token":"..." | null}`.
+pub fn create_escrow_tokens(
+    mint_url: String,
+    db_path: String,
+    amount_sats: u64,
+    buyer_pubkey_hex: String,
+    seller_pubkey_hex: String,
+    mostro_pubkey_hex: String,
+    locktime_days: u32,
+    fee_sats: u64,
+    fee_locktime_margin_hours: u64,
+) -> Result<String> {
+    let wallet = ensure_wallet(&mint_url, &db_path)?;
+    let p_b = parse_pubkey_hex(&buyer_pubkey_hex, "buyer")?;
+    let p_s = parse_pubkey_hex(&seller_pubkey_hex, "seller")?;
+    let p_m = parse_pubkey_hex(&mostro_pubkey_hex, "mostro")?;
+    if p_b == p_s || p_b == p_m || p_s == p_m {
+        anyhow::bail!("buyer, seller and mostro public keys must be distinct");
+    }
+    let now = unix_now();
+    let locktime = now + u64::from(locktime_days) * 86_400;
+
+    let mut fee_token: Option<String> = None;
+    if fee_sats > 0 {
+        let fee_locktime = locktime + fee_locktime_margin_hours * 3_600;
+        let fee_conditions = SpendingConditions::P2PKConditions {
+            data: p_m,
+            conditions: Some(Conditions {
+                locktime: Some(fee_locktime),
+                pubkeys: None,
+                refund_keys: Some(vec![p_s]),
+                num_sigs: Some(1),
+                sig_flag: SigFlag::SigInputs,
+                num_sigs_refund: None,
+            }),
+        };
+        let token = runtime()
+            .block_on(lock_wallet_proofs(
+                &wallet,
+                &mint_url,
+                fee_sats,
+                fee_conditions,
+            ))
+            .context("lock fee token")?;
+        fee_token = Some(token);
+    }
+
+    let escrow_conditions = SpendingConditions::P2PKConditions {
+        data: p_s,
+        conditions: Some(Conditions {
+            locktime: Some(locktime),
+            pubkeys: Some(vec![p_b, p_m]),
+            refund_keys: Some(vec![p_s]),
+            num_sigs: Some(2),
+            sig_flag: SigFlag::SigInputs,
+            num_sigs_refund: None,
+        }),
+    };
+    let escrow_token = runtime()
+        .block_on(lock_wallet_proofs(
+            &wallet,
+            &mint_url,
+            amount_sats,
+            escrow_conditions,
+        ))
+        .context("lock escrow token")?;
+
+    let value = serde_json::json!({
+        "escrow_token": escrow_token,
+        "fee_token": fee_token,
+    });
+    serde_json::to_string(&value).context("serialize escrow tokens")
+}
+
+/// Add delivered P2PK signatures (e.g. Mostro's `P_M` signatures) and an
+/// optional local signer key to a locked Cashu token, then redeem (NUT-03
+/// swap) it into the wallet. Returns the redeemed amount in sats.
+///
+/// `signer_secret_hex` is empty for the fee-refund case (the delivered P_M
+/// signature alone satisfies the 1-of-1 fee lock). `signatures_json` is a JSON
+/// array of `{"secret":"...","signature":"..."}` objects; pass `"[]"` when
+/// redeeming via the seller refund path after locktime.
+pub fn redeem_locked_token(
+    mint_url: String,
+    db_path: String,
+    token_str: String,
+    signer_secret_hex: String,
+    signatures_json: String,
+) -> Result<u64> {
+    let wallet = ensure_wallet(&mint_url, &db_path)?;
+    let keysets = runtime()
+        .block_on(wallet.load_mint_keysets())
+        .map_err(|e| anyhow!("load mint keysets: {e}"))?;
+    let token = Token::from_str(token_str.trim()).context("parse Cashu token")?;
+    let mint = token.mint_url().context("token mint url")?;
+    let mut proofs = token.proofs(&keysets).context("decode token proofs")?;
+
+    let raw_signatures: Vec<serde_json::Value> =
+        serde_json::from_str(&signatures_json).context("parse delivered signatures")?;
+    let mut delivered: Vec<(String, String)> = Vec::new();
+    for value in &raw_signatures {
+        let secret = value
+            .get("secret")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| anyhow!("delivered signature missing secret"))?;
+        let signature = value
+            .get("signature")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| anyhow!("delivered signature missing signature"))?;
+        delivered.push((secret.to_string(), signature.to_string()));
+    }
+    if delivered.is_empty() && signer_secret_hex.trim().is_empty() {
+        anyhow::bail!("redeem requires delivered signatures or a signer key");
+    }
+    let signer = if signer_secret_hex.trim().is_empty() {
+        None
+    } else {
+        Some(
+            cashu::SecretKey::from_hex(signer_secret_hex.trim())
+                .context("parse signer secret key")?,
+        )
+    };
+
+    for proof in proofs.iter_mut() {
+        let secret = proof.secret.to_string();
+        let matching: Vec<String> = delivered
+            .iter()
+            .filter(|(s, _)| *s == secret)
+            .map(|(_, signature)| signature.clone())
+            .collect();
+        if !matching.is_empty() {
+            let mut witness = match proof.witness.take() {
+                Some(w) => w,
+                None => Witness::P2PKWitness(P2PKWitness::default()),
+            };
+            witness.add_signatures(matching);
+            proof.witness = Some(witness);
+        }
+        if let Some(secret_key) = signer.clone() {
+            proof
+                .sign_p2pk(secret_key)
+                .context("sign locked proof with local key")?;
+        }
+        proof
+            .verify_p2pk()
+            .context("locked proof signatures do not satisfy its P2PK conditions")?;
+    }
+
+    let updated = Token::new(mint, proofs, None, CurrencyUnit::Sat).to_string();
+    let amount = runtime()
+        .block_on(wallet.receive(&updated, ReceiveOptions::default()))
+        .map_err(|e| anyhow!("redeem locked token at mint: {e}"))?;
+    Ok(u64::from(amount))
+}
+

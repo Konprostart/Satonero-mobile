@@ -192,9 +192,21 @@ class OrderNotifier extends AbstractMostroNotifier {
     });
   }
 
-  /// Submit a validated Cashu escrow lock for this order (seller side).
+  /// Submit a validated Cashu escrow lock for this order (seller side) and
+  /// persist the outbound token record so the seller can later redeem/refund.
   Future<void> lockCashuEscrow(CashuLockProof proof) async {
     await mostroService.sendCashuEscrow(orderId, proof);
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final outbound = MostroMessage(
+      action: Action.addCashuEscrow,
+      id: orderId,
+      payload: proof,
+      timestamp: timestamp,
+    );
+    await ref.read(mostroStorageProvider).addMessage(
+          'outbound_addCashuEscrow_${orderId}_$timestamp',
+          outbound,
+        );
   }
 
   Future<void> sendInvoice(

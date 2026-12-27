@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:satonero_mobile/features/cashu/cashu_mint_provider.dart';
 import 'package:satonero_mobile/features/cashu/wallet/cashu_wallet_api.dart';
 import 'package:satonero_mobile/features/cashu/wallet/cashu_wallet_ffi.dart';
+import 'package:satonero_mobile/data/models/cashu_payloads.dart';
 
 /// Immutable snapshot of the client-side Cashu wallet.
 ///
@@ -109,6 +110,15 @@ class CashuSendResult {
 
   final String? preimage;
   final BigInt amountSats;
+}
+
+/// Tokens created for a Cashu escrow lock.
+@immutable
+class CashuEscrowTokens {
+  const CashuEscrowTokens({required this.escrowToken, this.feeToken});
+
+  final String escrowToken;
+  final String? feeToken;
 }
 
 /// Orchestrates the client-side Cashu wallet.
@@ -266,6 +276,73 @@ class CashuWalletController extends AsyncNotifier<CashuWalletSnapshot> {
       preimage: json['preimage'] as String?,
       amountSats: BigInt.from(json['amount_sats'] as int? ?? 0),
     );
+  }
+
+  /// Lock spendable proofs for [mintUrl] into the NUT-11 2-of-3 escrow token
+  /// (and optional fee token) for an order.
+  Future<CashuEscrowTokens> createEscrowTokens({
+    required String mintUrl,
+    required P2pkEscrowKeys keys,
+    required int amountSats,
+    required int locktimeDays,
+    required int feeSats,
+    required int feeLocktimeMarginHours,
+  }) async {
+    final ffi = await _ffiForWallet();
+    final raw = await ffi.createEscrowTokens(
+      mintUrl: mintUrl,
+      dbPath: _dbPath(mintUrl),
+      amountSats: BigInt.from(amountSats),
+      buyerPubkeyHex: keys.buyerPublicKey,
+      sellerPubkeyHex: keys.sellerPublicKey,
+      mostroPubkeyHex: keys.escrowPublicKey,
+      locktimeDays: locktimeDays,
+      feeSats: BigInt.from(feeSats),
+      feeLocktimeMarginHours: BigInt.from(feeLocktimeMarginHours),
+    );
+    final json = jsonDecode(raw) as Map<String, dynamic>;
+    final escrow = json['escrow_token'] as String?;
+    if (escrow == null || escrow.isEmpty) {
+      throw const CashuWalletException(
+          'lock_failed', 'No escrow token was returned by the wallet.');
+    }
+    final fee = json['fee_token'] as String?;
+    return CashuEscrowTokens(
+      escrowToken: escrow,
+      feeToken: fee != null && fee.isNotEmpty ? fee : null,
+    );
+  }
+
+  /// Redeem a P2PK-locked Cashu token using delivered signatures and/or a
+  /// local signer key (seller key), returning the redeemed amount in sats.
+  Future<BigInt> redeemLockedToken({
+    required String mintUrl,
+    required String token,
+    String signerSecretKeyHex = '',
+    List<CashuProofSignature> signatures = const [],
+  }) async {
+    final ffi = await _ffiForWallet();
+    final amount = await ffi.redeemLockedToken(
+      mintUrl: mintUrl,
+      dbPath: _dbPath(mintUrl),
+      tokenStr: token,
+      signerSecretHex: signerSecretKeyHex,
+      signaturesJson: jsonEncode(
+        signatures.map((s) => s.toJson()).toList(growable: false),
+      ),
+    );
+    await _refreshAndStore();
+    return amount;
+  }
+
+  Future<CashuWalletFfi> _ffiForWallet() async {
+    var ffi = _ffi;
+    if (ffi == null) {
+      ffi = await CashuWalletFfi.connect();
+      _ffi = ffi;
+    }
+    _dbDir ??= await _resolveDbDir();
+    return ffi;
   }
 
   /// Per-mint redb database path (one file per mint URL).

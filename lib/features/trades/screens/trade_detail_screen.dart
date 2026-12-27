@@ -14,6 +14,7 @@ import 'package:satonero_mobile/data/models/enums/role.dart';
 import 'package:satonero_mobile/data/models/enums/status.dart';
 import 'package:satonero_mobile/data/models/nostr_event.dart';
 import 'package:satonero_mobile/features/cashu/cashu_mint_info_card.dart';
+import 'package:satonero_mobile/features/cashu/widgets/cashu_escrow_actions_card.dart';
 import 'package:satonero_mobile/features/order/models/order_state.dart';
 import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/features/order/widgets/order_app_bar.dart';
@@ -84,6 +85,12 @@ class TradeDetailScreen extends ConsumerWidget {
                 // a Cashu order — the exact mint being trusted, so both parties
                 // can verify the settlement path from the trade detail screen.
                 CashuMintInfoCard(mintUrl: orderPayload.cashuMintUrl),
+                if (orderPayload.cashuMintUrl != null)
+                  CashuEscrowActionsCard(
+                    orderId: orderId,
+                    order: orderPayload,
+                    tradeState: tradeState,
+                  ),
                 const SizedBox(height: 16),
                 // For pending orders created by the user, show creator's reputation
                 if (isPending && isCreator && originalOrder != null) ...[
