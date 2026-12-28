@@ -48,6 +48,9 @@ class MostroService {
     // Cancel any existing subscription to prevent leaks on re-init
     _ordersSubscription?.cancel();
 
+    // Enable Cashu NIP-59 (kind 1059) signature subscription in production.
+    ref.read(subscriptionManagerProvider).cashuSignaturesSubscriptionEnabled = true;
+
     // Subscribe to the orders stream from SubscriptionManager
     // The SubscriptionManager will automatically manage subscriptions based on SessionNotifier changes
     _ordersSubscription = ref
