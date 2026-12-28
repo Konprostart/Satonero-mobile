@@ -335,6 +335,25 @@ class CashuWalletController extends AsyncNotifier<CashuWalletSnapshot> {
     return amount;
   }
 
+  /// Sign a serialized Cashu proof with [secretKeyHex] (seller trade key),
+  /// returning the updated proof JSON. Does not require a selected mint.
+  Future<String> signProof({
+    required String proofJson,
+    required String secretKeyHex,
+  }) async {
+    final ffi = await _ffiForSigning();
+    return ffi.signProof(proofJson: proofJson, secretKeyHex: secretKeyHex);
+  }
+
+  Future<CashuWalletFfi> _ffiForSigning() async {
+    var ffi = _ffi;
+    if (ffi == null) {
+      ffi = await CashuWalletFfi.connect();
+      _ffi = ffi;
+    }
+    return ffi;
+  }
+
   Future<CashuWalletFfi> _ffiForWallet() async {
     var ffi = _ffi;
     if (ffi == null) {

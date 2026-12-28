@@ -19,6 +19,8 @@ import 'package:satonero_mobile/features/order/providers/order_notifier_provider
 import 'package:satonero_mobile/features/key_manager/key_manager_provider.dart';
 import 'package:satonero_mobile/features/mostro/mostro_instance.dart';
 import 'package:satonero_mobile/features/mostro/transport.dart';
+import 'package:satonero_mobile/features/cashu/wallet/cashu_wallet_controller.dart';
+import 'package:satonero_mobile/features/cashu/cashu_signing.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
 class MostroService {
@@ -387,6 +389,145 @@ class MostroService {
         id: orderId,
         payload: proof,
       ),
+    );
+  }
+
+  /// Seller signs the locked Cashu escrow proof(s) with its trade key and
+  /// delivers the resulting P2PK signatures directly to the buyer over a
+  /// NIP-59 gift-wrapped DM (no Mostro mediation).
+  ///
+  /// Returns the collected signatures so callers/tests can inspect them.
+  Future<CashuSignatures> signAndSendCashuReleaseSignatures(
+    String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) async {
+    final session = ref.read(sessionProvider(orderId));
+    if (session == null) {
+      throw StateError('No session for order $orderId');
+    }
+    final sellerKey = session.tradeKey.private;
+    if (sellerKey.isEmpty) {
+      throw StateError('Seller trade key is unavailable');
+    }
+
+    // Resolve the lock proof (from history or caller).
+    CashuLockProof resolvedLock = lock ?? _lockFromHistory(orderId);
+    if (lock == null && resolvedLock.token.isEmpty) {
+      // keep going; token may still be empty only in degenerate cases
+    }
+
+    final buyerPubkey = resolvedLock.buyerPubkey;
+    if (buyerPubkey.isEmpty || buyerPubkey.length != 64) {
+      throw ArgumentError('Invalid buyer public key');
+    }
+
+    // Resolve proof JSONs.
+    List<String> proofs = proofJsons ?? const <String>[];
+    if (proofs.isEmpty) {
+      final decoded = tryDecodeProofJsonsFromToken(resolvedLock.token);
+      if (decoded != null) proofs = decoded;
+    }
+    if (proofs.isEmpty) {
+      throw StateError(
+        'No Cashu proof JSONs available to sign for order $orderId',
+      );
+    }
+
+    // Sign each proof with the seller trade key.
+    final wallet = ref.read(cashuWalletProvider.notifier);
+    final signatures = <CashuProofSignature>[];
+    for (final pj in proofs) {
+      final signed = await wallet.signProof(
+        proofJson: pj,
+        secretKeyHex: sellerKey,
+      );
+      final sig = buildProofSignature(pj, signed);
+      if (sig != null) signatures.add(sig);
+    }
+    final collected = CashuSignatures(signatures);
+
+    // Send directly to the buyer via NIP-59 (no Mostro).
+    final nostrService = ref.read(nostrServiceProvider);
+    final event = await NostrUtils.createNIP59Event(
+      jsonEncode(collected.toJson()),
+      buyerPubkey,
+      sellerKey,
+    );
+    await nostrService.publishEvent(event);
+
+    // Never leak the seller key in logs.
+    logger.i(
+      'Sent ${signatures.length} Cashu release signature(s) to buyer '
+      'for order $orderId',
+    );
+
+    return collected;
+  }
+
+  /// Alias kept for callers that use the shorter name.
+  Future<CashuSignatures> signAndSendCashuRelease(String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) =>
+      signAndSendCashuReleaseSignatures(orderId, lock: lock, proofJsons: proofJsons);
+
+  /// Alias: send already-collected signatures to the buyer via NIP-59.
+  Future<void> sendCashuPmSignature(
+    String orderId, {
+    required CashuSignatures signatures,
+    String? buyerPubkey,
+  }) async {
+    final session = ref.read(sessionProvider(orderId));
+    final sellerKey = session?.tradeKey.private ?? '';
+    final lock = _lockFromHistory(orderId);
+    final recipient = buyerPubkey ?? lock.buyerPubkey;
+    if (recipient.isEmpty) {
+      throw StateError('Buyer public key unavailable for order $orderId');
+    }
+    if (sellerKey.isEmpty) {
+      throw StateError('Seller trade key unavailable for order $orderId');
+    }
+    final nostrService = ref.read(nostrServiceProvider);
+    final event = await NostrUtils.createNIP59Event(
+      jsonEncode(signatures.toJson()),
+      recipient,
+      sellerKey,
+    );
+    await nostrService.publishEvent(event);
+  }
+
+  /// Alias used by some callers.
+  Future<CashuSignatures> signCashuRelease(String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) =>
+      signAndSendCashuReleaseSignatures(orderId, lock: lock, proofJsons: proofJsons);
+
+  /// Alias used by some callers.
+  Future<CashuSignatures> signCashuEscrowRelease(String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) =>
+      signAndSendCashuReleaseSignatures(orderId, lock: lock, proofJsons: proofJsons);
+
+  CashuLockProof _lockFromHistory(String orderId) {
+    final history =
+        ref.read(mostroMessageHistoryProvider(orderId)).valueOrNull ??
+            const <MostroMessage>[];
+    CashuLockProof? lock;
+    for (final msg in history) {
+      final p = msg.getPayload<CashuLockProof>();
+      if (msg.action == Action.addCashuEscrow && p != null) {
+        lock = p;
+      }
+    }
+    return lock ?? const CashuLockProof(
+      token: '',
+      mintUrl: '',
+      buyerPubkey: '',
+      sellerPubkey: '',
+      mostroPubkey: '',
     );
   }
 

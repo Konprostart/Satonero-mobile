@@ -68,6 +68,7 @@ class CashuWalletFfi implements CashuWalletApi {
     );
   }
 
+  @override
   /// Sign a serialized Cashu proof with a secret key (one co-signature).
   Future<String> signProof({
     required String proofJson,

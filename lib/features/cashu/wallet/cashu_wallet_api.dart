@@ -108,4 +108,11 @@ abstract class CashuWalletApi {
   /// After [CashuEscrowLock.locktimeDays] has elapsed, the seller alone may
   /// spend the token. Verifies the token state (NUT-07) against the mint first.
   Future<void> refundAfterLocktime(CashuEscrowLock lock);
+
+  /// Sign a serialized Cashu proof with [secretKeyHex], returning the updated
+  /// proof JSON. Used by the seller to produce its P2PK release signature.
+  Future<String> signProof({
+    required String proofJson,
+    required String secretKeyHex,
+  });
 }

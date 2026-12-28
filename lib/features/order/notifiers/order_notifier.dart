@@ -274,6 +274,19 @@ class OrderNotifier extends AbstractMostroNotifier {
   Future<void> releaseOrder() async {
     // Same child-session protection as sendFiatSent (range-order remainder).
     await ref.read(sessionLifecycleLockProvider).withSessionLock(() async {
+      // Cashu Track B: seller signs the locked proof(s) with its trade key
+      // and delivers the P2PK signatures directly to the buyer over NIP-59
+      // before signalling Release to Mostro.
+      final order = state.order;
+      if (order?.cashuMintUrl != null) {
+        try {
+          await mostroService.signAndSendCashuReleaseSignatures(orderId);
+        } catch (e) {
+          // Do not block the Release signal on a signing failure, but surface
+          // it; the buyer can still request a retry.
+          logger.w('Cashu release signing failed: $e');
+        }
+      }
       await mostroService.releaseOrder(orderId);
     });
   }
