@@ -300,6 +300,45 @@ class FakeMostroService implements MostroService {
   Future<void> sendCashuEscrow(String orderId, CashuLockProof proof) async {}
 
   @override
+  Future<CashuSignatures> signAndSendCashuReleaseSignatures(
+    String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) async =>
+      const CashuSignatures([]);
+
+  @override
+  Future<CashuSignatures> signAndSendCashuRelease(
+    String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) async =>
+      const CashuSignatures([]);
+
+  @override
+  Future<void> sendCashuPmSignature(
+    String orderId, {
+    required CashuSignatures signatures,
+    String? buyerPubkey,
+  }) async {}
+
+  @override
+  Future<CashuSignatures> signCashuRelease(
+    String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) async =>
+      const CashuSignatures([]);
+
+  @override
+  Future<CashuSignatures> signCashuEscrowRelease(
+    String orderId, {
+    CashuLockProof? lock,
+    List<String>? proofJsons,
+  }) async =>
+      const CashuSignatures([]);
+
+  @override
   Future<void> sendInvoice(String orderId, String invoice, int? amount) async {}
   @override
   Future<void> sendBondPayoutInvoice(String orderId, String invoice) async {}
