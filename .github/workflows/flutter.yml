@@ -48,15 +48,11 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      - name: Commit generated bridge
+      - name: Upload generated bridge
         if: github.event_name == 'pull_request'
-        run: |
-          git config user.name "codegen-bot"
-          git config user.email "codegen-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "chore: regenerate flutter_rust_bridge glue [skip ci]"
-            git push origin HEAD:feat/cashu-android-integration
-          fi
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-bridge
+          path: |
+            lib/features/cashu/wallet/bridge/
+            rust/src/frb_generated.rs
