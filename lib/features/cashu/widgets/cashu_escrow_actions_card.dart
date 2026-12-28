@@ -115,7 +115,10 @@ class _CashuEscrowActionsCardState
         context,
         colors2,
         title: 'Cashu escrow',
-        body: 'Locked on $mintUrl. $statusText\nStatus: ${status.value}',
+        body: 'Locked on $mintUrl. $statusText\n'
+            '${status == Status.settledHoldInvoice ? 'Seller released the escrow; waiting for mint spend confirmation.\n' : ''}'
+            '${status == Status.success ? 'Trade completed (backend confirmed).\n' : ''}'
+            'Status: ${status.value}',
         children: [
           if (delivered.isNotEmpty) ...[
             FilledButton(
@@ -140,6 +143,8 @@ class _CashuEscrowActionsCardState
       colors2,
       title: 'Cashu escrow actions',
       body: 'Locked on $mintUrl. Delivered signatures: ${delivered.length}.\n'
+          '${status == Status.settledHoldInvoice ? 'Released; waiting for mint spend confirmation.\n' : ''}'
+          '${status == Status.success ? 'Trade completed (backend confirmed).\n' : ''}'
           'Status: ${status.value}',
       children: [
         if (delivered.isNotEmpty) ...[
@@ -157,10 +162,11 @@ class _CashuEscrowActionsCardState
               child: const Text('Redeem fee refund'),
             ),
         ],
-        OutlinedButton(
-          onPressed: _busy ? null : () => _refundAfterLocktime(lock!),
-          child: const Text('Refund escrow after locktime'),
-        ),
+        if (status != Status.success)
+          OutlinedButton(
+            onPressed: _busy ? null : () => _refundAfterLocktime(lock!),
+            child: const Text('Refund escrow after locktime'),
+          ),
         if (_message != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
