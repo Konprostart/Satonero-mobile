@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.15.11] - 2026-12-28
+
+### Added
+- feat(cashu): auto-receive seller signatures via NIP-59 kind 1059 subscription (b607965)
+- feat(cashu): wire decode_token_proofs through Dart + harden seller Release (e548825)
+- feat(cashu): add Rust decode_token_proofs helper for CBOR Cashu tokens (d3cf745)
+- feat(cashu): phase 3 Released/Success status sync UI (Track B) (fb2530b)
+- feat(cashu): buyer NIP-59 receive + redeem (Track B phase 2) (e1c045a)
+- feat(cashu): seller signing + direct NIP-59 delivery of release signatures (Track B step 4) (b4ba684)
+- feat(cashu): add mobile escrow lock, signing, redeem and refund flow (bb6c0d1)
+
+### Fixed
+- fix(cashu): handle Release errors in trade detail UI and reset loading state (3800007)
+- fix(cashu): enable cashu signature subscription in MostroService.init (production) (c74b24c)
+- fix(cashu): remove unused catch stack variable (lint) (bd6c2a5)
+- fix(cashu): try both subscribeToEvents call forms for mock compatibility (cd3c4af)
+- fix(cashu): replace runtimeType guard with explicit cashuSignaturesSubscriptionEnabled flag (5f96e13)
+- fix(cashu): revert subscription changes that broke subscription_filter_diff tests (516fbcf)
+- fix(cashu): add receiveCashuReleaseSignatures to FakeMostroService (89c1ef6)
+- fix(cashu): add new MostroService methods to FakeMostroService (24d3abd)
+- fix(cashu): disambiguate Action enum in escrow card (f18eb63)
+- fix(cashu): collect all values from cashu_mint_url node-info tag (0fb60eb)
+- fix(cashu): import CashuLockProof in integration test helper (325d464)
+- fix(cashu): handle new Cashu actions in notifications and test fake (1818c87)
+- fix(cashu): wire mint selection and Cashu escrow protocol payloads (2133167)
+
+### Changed
+- chore: bump version to 1.15.11+1210 for Cashu Track B release (2aea874)
+- chore: upload codegen artifact instead of push (2819d9d)
+- chore: use cargo for frb codegen 2.12.0 (8d15076)
+- chore: add codegen step to flutter workflow for bridge regeneration (c7c5843)
+- chore: remove non-functional codegen workflow (codegen requires default branch) (3809b6d)
+- chore: add codegen workflow for frb bridge (7f672f2)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
