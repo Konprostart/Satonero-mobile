@@ -409,3 +409,28 @@ pub fn redeem_locked_token(
     Ok(u64::from(amount))
 }
 
+/// Decode a Cashu token (CBOR/NUT-00) into the list of serialized proof JSON
+/// strings it contains, so the Dart side can sign each proof (e.g. the
+/// seller's P2PK release signature) without re-implementing the Cashu codec.
+///
+/// Returns a JSON array of proof JSON strings. The mint is contacted to load
+/// its keysets, mirroring `redeem_locked_token`.
+pub fn decode_token_proofs(
+    mint_url: String,
+    db_path: String,
+    token_str: String,
+) -> Result<String> {
+    let wallet = ensure_wallet(&mint_url, &db_path)?;
+    let keysets = runtime()
+        .block_on(wallet.load_mint_keysets())
+        .map_err(|e| anyhow!("load mint keysets: {e}"))?;
+    let token = Token::from_str(token_str.trim()).context("parse Cashu token")?;
+    let proofs = token.proofs(&keysets).context("decode token proofs")?;
+    let mut out: Vec<String> = Vec::with_capacity(proofs.len());
+    for proof in proofs {
+        let json = serde_json::to_string(&proof).context("serialize proof")?;
+        out.push(json);
+    }
+    serde_json::to_string(&out).context("serialize proof list")
+}
+
