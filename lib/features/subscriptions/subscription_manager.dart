@@ -869,7 +869,7 @@ class SubscriptionManager {
         },
       );
       logger.i('Subscribed to Cashu release signatures for ${tradeKeys.length} trade keys');
-    } catch (e, st) {
+    } catch (e) {
       // Mock/test environments may not stub subscribeToEvents; skip silently.
       logger.d('Cashu signatures subscription unavailable: $e');
     }
