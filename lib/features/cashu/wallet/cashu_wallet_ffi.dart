@@ -83,6 +83,22 @@ class CashuWalletFfi implements CashuWalletApi {
     );
   }
 
+  @override
+  Future<String> decodeTokenProofs({
+    required String mintUrl,
+    required String dbPath,
+    required String tokenStr,
+  }) {
+    return _guard(
+      () => wallet_bridge.decodeTokenProofs(
+        mintUrl: mintUrl,
+        dbPath: dbPath,
+        tokenStr: tokenStr,
+      ),
+      'decode_token_proofs',
+    );
+  }
+
   /// Verify a serialized Cashu proof's P2PK witness.
   Future<bool> verifyProofP2pk(String proofJson) {
     return _guard(

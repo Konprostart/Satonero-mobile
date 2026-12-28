@@ -491,8 +491,25 @@ class MostroService {
     // Resolve proof JSONs.
     List<String> proofs = proofJsons ?? const <String>[];
     if (proofs.isEmpty) {
-      final decoded = tryDecodeProofJsonsFromToken(resolvedLock.token);
-      if (decoded != null) proofs = decoded;
+      // Prefer Rust CBOR decoding for real Cashu tokens.
+      try {
+        final wallet = ref.read(cashuWalletProvider.notifier);
+        final raw = await wallet.decodeTokenProofs(
+          mintUrl: resolvedLock.mintUrl,
+          token: resolvedLock.token,
+        );
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          proofs = decoded.whereType<String>().toList(growable: false);
+        }
+      } catch (e) {
+        logger.w('Rust decode_token_proofs failed: $e');
+      }
+      // Fallback for JSON-array test tokens.
+      if (proofs.isEmpty) {
+        final decoded = tryDecodeProofJsonsFromToken(resolvedLock.token);
+        if (decoded != null) proofs = decoded;
+      }
     }
     if (proofs.isEmpty) {
       throw StateError(

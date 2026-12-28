@@ -279,13 +279,8 @@ class OrderNotifier extends AbstractMostroNotifier {
       // before signalling Release to Mostro.
       final order = state.order;
       if (order?.cashuMintUrl != null) {
-        try {
-          await mostroService.signAndSendCashuReleaseSignatures(orderId);
-        } catch (e) {
-          // Do not block the Release signal on a signing failure, but surface
-          // it; the buyer can still request a retry.
-          logger.w('Cashu release signing failed: $e');
-        }
+        // Cashu Release must not be sent unless signing/decoding succeeded.
+        await mostroService.signAndSendCashuReleaseSignatures(orderId);
       }
       await mostroService.releaseOrder(orderId);
     });

@@ -345,6 +345,20 @@ class CashuWalletController extends AsyncNotifier<CashuWalletSnapshot> {
     return ffi.signProof(proofJson: proofJson, secretKeyHex: secretKeyHex);
   }
 
+  /// Decode a Cashu token (CBOR/NUT-00) into a JSON array of serialized
+  /// proof JSON strings, using the mint's keysets.
+  Future<String> decodeTokenProofs({
+    required String mintUrl,
+    required String token,
+  }) async {
+    final ffi = await _ffiForSigning();
+    return ffi.decodeTokenProofs(
+      mintUrl: mintUrl,
+      dbPath: _dbPath(mintUrl),
+      tokenStr: token,
+    );
+  }
+
   Future<CashuWalletFfi> _ffiForSigning() async {
     var ffi = _ffi;
     if (ffi == null) {

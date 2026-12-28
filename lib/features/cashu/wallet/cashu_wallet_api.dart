@@ -115,4 +115,13 @@ abstract class CashuWalletApi {
     required String proofJson,
     required String secretKeyHex,
   });
+
+  /// Decode a Cashu token (CBOR/NUT-00) into a JSON array of serialized
+  /// proof JSON strings, using the mint's keysets. Used by the seller to
+  /// obtain proof JSONs for signing.
+  Future<String> decodeTokenProofs({
+    required String mintUrl,
+    required String dbPath,
+    required String tokenStr,
+  });
 }
