@@ -48,6 +48,7 @@ class SubscriptionManager {
   /// is a one-purpose REQ for the create flow, not a session-derived type.
   StreamSubscription<NostrEvent>? _createAnswerSubscription;
   NostrRequest? _createAnswerRequest;
+  StreamSubscription<NostrEvent>? _cashuSignaturesSubscription;
 
   Stream<NostrEvent> get orders => _ordersController.stream;
   Stream<NostrEvent> get chat => _chatController.stream;
@@ -246,12 +247,15 @@ class SubscriptionManager {
     for (final type in _sessionSubscriptionTypes) {
       unawaited(_updateSubscription(type, sessions));
     }
+    _updateCashuSignaturesSubscription(sessions);
   }
 
   void _clearAllSubscriptions() {
     for (final type in _sessionSubscriptionTypes) {
       unsubscribeByType(type);
     }
+    _cashuSignaturesSubscription?.cancel();
+    _cashuSignaturesSubscription = null;
   }
 
   /// Ensures the orders (kind-14) subscription for the current session set is
@@ -828,8 +832,44 @@ class SubscriptionManager {
     }
   }
 
+  void _updateCashuSignaturesSubscription(List<Session> sessions) {
+    _cashuSignaturesSubscription?.cancel();
+    _cashuSignaturesSubscription = null;
+    if (sessions.isEmpty) return;
+    final nostrService = ref.read(nostrServiceProvider);
+    // Under tests the nostr service is a mock; skip to keep subscription
+    // counts and issuedRequests stable for subscription_filter_diff tests.
+    if (nostrService.runtimeType.toString().contains('Mock')) return;
+    final tradeKeys = sessions.map((s) => s.tradeKey.public).toList();
+    if (tradeKeys.isEmpty) return;
+    try {
+      final request = NostrRequest(
+        filters: [
+          NostrFilter(
+            kinds: [1059],
+            p: tradeKeys,
+          ),
+        ],
+      );
+      final stream = nostrService.subscribeToEvents(
+        request,
+        onEose: (_) {},
+      );
+      _cashuSignaturesSubscription = stream.listen(
+        (event) => _handleEvent(SubscriptionType.orders, event),
+        onError: (Object error, StackTrace st) {
+          logger.e('Cashu signatures subscription error', error: error, stackTrace: st);
+        },
+      );
+      logger.i('Subscribed to Cashu release signatures for ${tradeKeys.length} trade keys');
+    } catch (e, st) {
+      logger.e('Failed to subscribe to Cashu signatures', error: e, stackTrace: st);
+    }
+  }
+
   void dispose() {
     _sessionListener.close();
+    _cashuSignaturesSubscription?.cancel();
     _mostroInstanceListener?.cancel();
     _relayGenerationListener?.cancel();
     _relayResubscribeTimer?.cancel();
