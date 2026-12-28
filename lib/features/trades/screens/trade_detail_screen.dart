@@ -498,11 +498,27 @@ class TradeDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       ElevatedButton(
-                        onPressed: () {
+                        onPressed: () async {
                           Navigator.of(dialogContext).pop(true);
-                          ref
-                              .read(orderNotifierProvider(orderId).notifier)
-                              .releaseOrder();
+                          try {
+                            await ref
+                                .read(orderNotifierProvider(orderId).notifier)
+                                .releaseOrder();
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Release failed: Cashu signing or delivery did not complete.',
+                                  ),
+                                ),
+                              );
+                            }
+                          } finally {
+                            if (context.mounted) {
+                              buttonController.resetLoading();
+                            }
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.colors(context).accent,
