@@ -28,12 +28,15 @@ jobs:
       - name: Generate required files
         run: dart run build_runner build -d
 
-      - name: Activate codegen
-        run: flutter pub global activate flutter_rust_bridge_codegen 2.12.0
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install codegen
+        run: cargo install flutter_rust_bridge_codegen --version 2.12.0
 
       - name: Generate bridge
         run: |
-          export PATH="$PATH:$HOME/.pub-cache/bin"
+          export PATH="$PATH:$HOME/.cargo/bin"
           flutter_rust_bridge_codegen generate
 
       - name: Generate localizations
