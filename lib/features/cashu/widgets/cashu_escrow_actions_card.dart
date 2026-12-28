@@ -90,7 +90,7 @@ class _CashuEscrowActionsCardState
       );
     }
 
-    if (!isSeller || lock == null) return const SizedBox.shrink();
+    if (lock == null) return const SizedBox.shrink();
     final colors2 = AppTheme.colors(context);
     final status = widget.tradeState.status;
     final showActionStatus = status == Status.settledHoldInvoice ||
@@ -101,6 +101,40 @@ class _CashuEscrowActionsCardState
         status == Status.dispute;
     if (!showActionStatus) return const SizedBox.shrink();
 
+    final isBuyer = !isSeller;
+
+    // Buyer side: redeem the locked token with delivered seller signatures.
+    if (isBuyer) {
+      String statusText;
+      if (delivered.isEmpty) {
+        statusText = 'Waiting for seller signatures…';
+      } else {
+        statusText = 'Seller signatures received (${delivered.length}).';
+      }
+      return _card(
+        context,
+        colors2,
+        title: 'Cashu escrow',
+        body: 'Locked on $mintUrl. $statusText\nStatus: ${status.value}',
+        children: [
+          if (delivered.isNotEmpty) ...[
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () => _redeem(lock!, delivered, signerSecret: true),
+              child: Text(_busy ? 'Redeeming…' : 'Redeem escrow'),
+            ),
+          ],
+          if (_message != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_message!),
+            ),
+        ],
+      );
+    }
+
+    // Seller side: refund paths.
     return _card(
       context,
       colors2,
@@ -127,6 +161,11 @@ class _CashuEscrowActionsCardState
           onPressed: _busy ? null : () => _refundAfterLocktime(lock!),
           child: const Text('Refund escrow after locktime'),
         ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_message!),
+          ),
       ],
     );
   }
@@ -248,6 +287,9 @@ class _CashuEscrowActionsCardState
       _message = null;
     });
     try {
+      if (signatures.isNotEmpty) {
+        setState(() => _message = 'Validating signatures…');
+      }
       final secret = signerSecret
           ? (ref.read(sessionProvider(widget.orderId))?.tradeKey.private ?? '')
           : '';

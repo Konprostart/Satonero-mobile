@@ -234,6 +234,8 @@ class MostroService {
     }
     final privateKey = matchingSession.tradeKey.private;
 
+    String? senderPubkey;
+
     try {
       // Transport branch (§5 Phase A): v1 gift wrap (kind 1059) yields an inner
       // rumor whose content is the message tuple; v2 NIP-44 direct (kind 14)
@@ -248,10 +250,12 @@ class MostroService {
           expectedAuthor: _settings.mostroPublicKey,
         );
         eventCreatedAt = event.createdAt;
+        senderPubkey = event.pubkey;
       } else {
         final decryptedEvent = await event.unWrap(privateKey);
         content = decryptedEvent.content;
         decryptedId = decryptedEvent.id;
+        senderPubkey = decryptedEvent.pubkey;
         // The wrap's created_at is randomized; the rumor's is the real one.
         eventCreatedAt = decryptedEvent.createdAt ?? event.createdAt;
       }
@@ -262,6 +266,19 @@ class MostroService {
       }
 
       final result = jsonDecode(content);
+
+      // Cashu Track B: a direct NIP-59 DM carrying seller P2PK release
+      // signatures (not a MostroMessage tuple). Validate and persist them.
+      if (result is Map<String, dynamic> &&
+          result.containsKey('cashu_signatures')) {
+        await _handleCashuReleaseSignatures(
+          event: event,
+          content: content,
+          senderPubkey: senderPubkey,
+          matchingSession: matchingSession,
+        );
+        return;
+      }
 
       // Ensure result is a non-empty List before accessing elements
       if (result is! List || result.isEmpty) {
@@ -322,6 +339,55 @@ class MostroService {
       // relay copy at a time.
       _holdEventForRetry(event);
       logger.e('Error processing event', error: e);
+    }
+  }
+
+  /// Handles a direct NIP-59 DM carrying seller Cashu release signatures.
+  ///
+  /// Validates the sender (must be the seller trade key of the order), the
+  /// orderId, and the escrow lock association, then persists the signatures
+  /// as a `cashu-pm-signature` message so the buyer UI and redeem flow can
+  /// consume them. Duplicate deliveries are ignored.
+  Future<void> _handleCashuReleaseSignatures({
+    required NostrEvent event,
+    required String content,
+    required String? senderPubkey,
+    required Session matchingSession,
+  }) async {
+    final orderId = matchingSession.orderId;
+    if (orderId == null || orderId.isEmpty) {
+      logger.w('Cashu signatures received for session without orderId; holding');
+      _holdEventForRetry(event);
+      return;
+    }
+
+    // Parse signatures.
+    CashuSignatures? delivered;
+    try {
+      delivered = Payload.fromJson(
+        jsonDecode(content) as Map<String, dynamic>,
+      ) as CashuSignatures;
+    } catch (e) {
+      logger.w('Invalid CashuSignatures payload: $e');
+      await _markEventProcessed(event);
+      return;
+    }
+    if (delivered.signatures.isEmpty) {
+      logger.w('Empty CashuSignatures delivery; ignoring');
+      await _markEventProcessed(event);
+      return;
+    }
+
+    final ok = await receiveCashuReleaseSignatures(
+      orderId: orderId,
+      delivered: delivered,
+      senderPubkey: senderPubkey,
+    );
+    if (ok) {
+      await _markEventProcessed(event);
+    } else {
+      // Validation failed in a way that may be retried later.
+      _holdEventForRetry(event);
     }
   }
 
@@ -510,6 +576,67 @@ class MostroService {
     List<String>? proofJsons,
   }) =>
       signAndSendCashuReleaseSignatures(orderId, lock: lock, proofJsons: proofJsons);
+
+  /// Public entry point used by tests and callers: validates and persists
+  /// delivered seller Cashu release signatures for [orderId].
+  ///
+  /// Returns `true` when the signatures were accepted and stored (or were
+  /// already present), `false` when validation failed.
+  Future<bool> receiveCashuReleaseSignatures({
+    required String orderId,
+    required CashuSignatures delivered,
+    required String? senderPubkey,
+  }) async {
+    if (delivered.signatures.isEmpty) return false;
+
+    final lock = _lockFromHistory(orderId);
+    if (lock.buyerPubkey.isEmpty || lock.sellerPubkey.isEmpty) {
+      logger.w('No escrow lock found for order $orderId');
+      return false;
+    }
+    if (senderPubkey == null || senderPubkey != lock.sellerPubkey) {
+      logger.w(
+        'Cashu signatures sender $senderPubkey does not match seller '
+        '${lock.sellerPubkey}; rejecting',
+      );
+      return false;
+    }
+    if (lock.mintUrl.isEmpty) {
+      logger.w('Escrow lock for $orderId has no mint URL; rejecting');
+      return false;
+    }
+
+    // Dedup.
+    final history = ref.read(mostroMessageHistoryProvider(orderId)).valueOrNull ??
+        const <MostroMessage>[];
+    final existing = <CashuProofSignature>[];
+    for (final msg in history) {
+      final p = msg.getPayload<CashuSignatures>();
+      if (msg.action == Action.cashuPmSignature && p != null) {
+        existing.addAll(p.signatures);
+      }
+    }
+    final existingSet = existing.map((s) => '${s.secret}:${s.signature}').toSet();
+    final newSigs = delivered.signatures
+        .where((s) => !existingSet.contains('${s.secret}:${s.signature}'))
+        .toList();
+    if (newSigs.isEmpty) {
+      logger.i('Duplicate Cashu signatures delivery for $orderId; ignoring');
+      return true; // already present counts as accepted
+    }
+
+    final messageStorage = ref.read(mostroStorageProvider);
+    final messageKey =
+        'cashu_sigs_${orderId}_${DateTime.now().millisecondsSinceEpoch}';
+    final msg = MostroMessage(
+      action: Action.cashuPmSignature,
+      id: orderId,
+      payload: CashuSignatures(newSigs),
+    );
+    await messageStorage.addMessage(messageKey, msg);
+    logger.i('Stored ${newSigs.length} Cashu release signature(s) for $orderId');
+    return true;
+  }
 
   CashuLockProof _lockFromHistory(String orderId) {
     final history =
