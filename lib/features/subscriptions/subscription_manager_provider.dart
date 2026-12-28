@@ -3,5 +3,9 @@ import 'package:satonero_mobile/features/subscriptions/subscription_manager.dart
 
 final subscriptionManagerProvider =
     Provider<SubscriptionManager>(
-  (ref) => SubscriptionManager(ref),
+  (ref) {
+    final manager = SubscriptionManager(ref);
+    manager.cashuSignaturesSubscriptionEnabled = true;
+    return manager;
+  },
 );

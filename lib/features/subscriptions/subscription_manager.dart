@@ -50,6 +50,12 @@ class SubscriptionManager {
   NostrRequest? _createAnswerRequest;
   StreamSubscription<NostrEvent>? _cashuSignaturesSubscription;
 
+  /// Explicit control for the Cashu NIP-59 (kind 1059) signature subscription.
+  /// Defaults to `false` so unit tests (which construct [SubscriptionManager]
+  /// directly) do not trigger an extra `subscribeToEvents` call; the app
+  /// enables it at runtime.
+  bool cashuSignaturesSubscriptionEnabled = false;
+
   Stream<NostrEvent> get orders => _ordersController.stream;
   Stream<NostrEvent> get chat => _chatController.stream;
   Stream<NostrEvent> get disputeChat => _disputeChatController.stream;
@@ -247,7 +253,9 @@ class SubscriptionManager {
     for (final type in _sessionSubscriptionTypes) {
       unawaited(_updateSubscription(type, sessions));
     }
-    _updateCashuSignaturesSubscription(sessions);
+    if (cashuSignaturesSubscriptionEnabled) {
+      _updateCashuSignaturesSubscription(sessions);
+    }
   }
 
   void _clearAllSubscriptions() {
@@ -837,9 +845,6 @@ class SubscriptionManager {
     _cashuSignaturesSubscription = null;
     if (sessions.isEmpty) return;
     final nostrService = ref.read(nostrServiceProvider);
-    // Under tests the nostr service is a mock; skip to keep subscription
-    // counts and issuedRequests stable for subscription_filter_diff tests.
-    if (nostrService.runtimeType.toString().contains('Mock')) return;
     final tradeKeys = sessions.map((s) => s.tradeKey.public).toList();
     if (tradeKeys.isEmpty) return;
     try {
