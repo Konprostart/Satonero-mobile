@@ -98,9 +98,7 @@ class MarketplaceInboxController extends StateNotifier<MarketplaceInboxState> {
           .fetchInbox(
             privateKey: priv,
             myPubkey: me,
-            since: cursor == null
-                ? null
-                : cursor.subtract(MarketplaceChatService.cursorOverlap),
+            since: cursor?.subtract(MarketplaceChatService.cursorOverlap),
           )
           .timeout(const Duration(seconds: 20));
       await _store.saveAll(fetched);

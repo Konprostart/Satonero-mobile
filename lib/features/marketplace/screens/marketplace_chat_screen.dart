@@ -127,9 +127,7 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
             privateKey: priv,
             myPubkey: me,
             peerPubkey: widget.peerPubkey,
-            since: cursor == null
-                ? null
-                : cursor.subtract(MarketplaceChatService.cursorOverlap),
+            since: cursor?.subtract(MarketplaceChatService.cursorOverlap),
           )
           .timeout(const Duration(seconds: 20));
       await store.saveAll(fetched);
