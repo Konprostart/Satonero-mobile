@@ -170,6 +170,11 @@ void _initializeTimeAgoLocalization() {
   // Set Dutch locale for timeago
   timeago.setLocaleMessages('nl', timeago.NlMessages());
 
+  // Serbian (Latin) uses the Croatian/Bosnian timeago tables; timeago has no
+  // separate Serbian class and the phrasing matches Latin Serbian.
+  timeago.setLocaleMessages('sr', timeago.HrMessages());
+  timeago.setLocaleMessages('sr_Latn', timeago.HrMessages());
+
   // English is already the default, no need to set it
 }
 

@@ -1,0 +1,2210 @@
+{
+  "@@locale": "sr_Latn",
+  "usingDefaultCommunityTitle": "Koristi podrazumevani zajednički čvor",
+  "usingDefaultCommunityBody": "Satonero će koristiti podrazumevani zajednički čvor za oglase. Možeš ga promeniti ili isključiti u svakom trenutku.",
+  "chooseLanguageTitle": "Izaberi svoj jezik",
+  "chooseLanguageSubtitle": "Kasnije ga možeš promeniti u Podešavanjima.",
+  "backToHome": "Nazad na početnu",
+  "newOrder": "Tvoja ponuda je objavljena! Sačekaj da je neki drugi korisnik prihvati. Biće dostupna {expiration_hours} sati. Možeš je otkazati pre nego što je prihvaćena komandom: cancel.",
+  "@newOrder": {
+    "placeholders": {
+      "expiration_hours": {
+        "type": "String",
+        "description": "The expiration time in hours"
+      }
+    }
+  },
+  "canceled": "Otkazao si nalog (order) sa ID-om: {id}.",
+  "payInvoice": "Plati ovaj hold invoice od {amount} sats za {fiat_code} {fiat_amount} da bi započeo razmenu. Ako ga ne platiš u roku od {expiration_seconds} minuta, razmena će biti otkazana.",
+  "@payInvoice": {
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount of satoshis"
+      },
+      "expiration_seconds": {
+        "type": "int",
+        "description": "The expiration time in minutes"
+      },
+      "fiat_amount": {
+        "type": "String",
+        "description": "The fiat amount"
+      },
+      "fiat_code": {
+        "type": "String",
+        "description": "The fiat currency code"
+      }
+    }
+  },
+  "addInvoice": "Pošalji mi invoice na {amount} satoshija (protivvrednost {fiat_code} {fiat_amount}). Na njega ću poslati sredstva kad razmena bude završena. Ako ne pošalješ invoice u roku od {expiration_seconds} minuta, razmena će biti otkazana.",
+  "@addInvoice": {
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount of satoshis"
+      },
+      "expiration_seconds": {
+        "type": "int",
+        "description": "The expiration time in minutes"
+      },
+      "fiat_amount": {
+        "type": "String",
+        "description": "The fiat amount"
+      },
+      "fiat_code": {
+        "type": "String",
+        "description": "The fiat currency code"
+      }
+    }
+  },
+  "addInvoicePaymentFailed": "Uplata na tvoj prethodni invoice nije uspela. Pošalji mi novi invoice na {amount} satoshija (protivvrednost {fiat_amount} {fiat_code}) da bi uplata bila završena.",
+  "@addInvoicePaymentFailed": {
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount of satoshis"
+      },
+      "fiat_amount": {
+        "type": "String",
+        "description": "The fiat amount"
+      },
+      "fiat_code": {
+        "type": "String",
+        "description": "The fiat currency code"
+      }
+    }
+  },
+  "waitingSellerToPay": "Sačekaj. Poslao sam prodavcu zahtev da pošalje sats za nalog sa ID-om {id}. Ako prodavac ne završi uplatu u roku od {expiration_seconds} minuta, razmena će biti otkazana.",
+  "@waitingSellerToPay": {
+    "placeholders": {
+      "expiration_seconds": {
+        "type": "int",
+        "description": "The expiration time in minutes"
+      },
+      "id": {
+        "type": "String",
+        "description": "The order ID"
+      }
+    }
+  },
+  "orderTakenWaitingCounterpart": "Tvoj nalog je prihvatio drugi korisnik. Sačekaj da odluči da li želi da nastavi. Ako prihvati, obavestiću te da završiš svoj deo. Za sada ne moraš ništa da radiš. Ako ne odgovori u roku od {expiration_seconds} minuta, nalog se vraća u knjigu naloga i drugi korisnici ga mogu preuzeti.",
+  "@orderTakenWaitingCounterpart": {
+    "placeholders": {
+      "expiration_seconds": {
+        "type": "int",
+        "description": "The expiration time in minutes"
+      }
+    }
+  },
+  "waitingBuyerInvoice": "Uplata je primljena! Tvoji sats su sada zaključani u tvom novčaniku. Zamolio sam kupca da pošalje invoice. Ako to ne uradi u roku od {expiration_seconds} minuta, sats se vraćaju u tvoj novčanik i razmena se otkazuje.",
+  "@waitingBuyerInvoice": {
+    "placeholders": {
+      "expiration_seconds": {
+        "type": "int",
+        "description": "The expiration time in minutes"
+      }
+    }
+  },
+  "buyerInvoiceAccepted": "Invoice je uspešno sačuvan.",
+  "holdInvoicePaymentAccepted": "Javi se prodavcu {seller_name} i dogovori se kako da pošalješ {fiat_code} {fiat_amount} preko {payment_method}. Kad pošalješ novac, obavesti me pritiskom na dugme „Fiat poslat“.",
+  "buyerTookOrder": "Javi se kupcu {buyer_name} i obavesti ga kako da pošalje {fiat_code} {fiat_amount} preko {payment_method}. Obavestiću te kada kupac potvrdi uplatu. Zatim proveri da li je novac stigao. Ako kupac ne odgovara, možeš započeti otkazivanje ili spor. Zapamti: administrator te NIKADA neće kontaktirati da reši tvoj nalog ako ti prvi ne otvoriš spor.",
+  "fiatSentOkBuyer": "Obavestio sam {seller_name} da si poslao novac. Ako prodavac potvrdi da je primio, oslobodiće sredstva. Ako odbije, možeš otvoriti spor.",
+  "fiatSentOkSeller": "{buyer_name} mi je javio da ti je novac već poslat. Kada potvrdiš da je uplata stigla, oslobodi satoshije. Time se prenose kupcu i ta radnja se ne može poništiti. Ako želiš da nastaviš, pritisni dugme „Oslobodi“.",
+  "released": "{seller_name} je oslobodio sats! Invoice će uskoro biti plaćen. Pobrini se da je tvoj novčanik na mreži da bi primio uplatu preko Lightning mreže.",
+  "purchaseCompleted": "Tvoja kupovina Bitcoina je uspešno završena. Platio sam tvoj invoice; uživaj u zdravom novcu!",
+  "holdInvoicePaymentSettled": "Tvoja prodaja sats je završena nakon što je potvrđena uplata od {buyer_name}.",
+  "rate": "OCENI",
+  "rateReceived": "Ocena je uspešno sačuvana!",
+  "cooperativeCancelInitiatedByYou": "Započeo si otkazivanje naloga sa ID-om: {id}. Druga strana mora da se složi. Ako ne odgovori, možeš otvoriti spor. Imaj u vidu da te administrator neće kontaktirati zbog ovog otkazivanja ako ti ne otvoriš spor.",
+  "cooperativeCancelInitiatedByPeer": "Druga strana želi da otkaže nalog sa ID-om: {id}. Ako se slažeš, pošalji mi cancel-order-message. Imaj u vidu da te administrator neće kontaktirati zbog ovog otkazivanja ako ti ne otvoriš spor.",
+  "cooperativeCancelAccepted": "Nalog {id} je uspešno otkazan!",
+  "disputeInitiatedByYou": "Otvorio si spor za nalog sa ID-om: {id}. Rešavač spora će uskoro biti dodeljen. Kad bude dodeljen, poslaću ti njegov npub i samo on će moći da ti pomogne. Tvoj ID spora je: {dispute_id}.",
+  "@disputeInitiatedByYou": {
+    "placeholders": {
+      "id": {
+        "type": "String",
+        "example": "abc123"
+      },
+      "dispute_id": {
+        "type": "String",
+        "example": "dispute-456"
+      }
+    }
+  },
+  "disputeInitiatedByPeer": "Druga strana je otvorila spor za nalog sa ID-om: {id}. Rešavač spora će uskoro biti dodeljen. Kad bude dodeljen, poslaću ti njegov npub i samo on će moći da ti pomogne. Tvoj ID spora je: {dispute_id}.",
+  "@disputeInitiatedByPeer": {
+    "placeholders": {
+      "id": {
+        "type": "String",
+        "example": "abc123"
+      },
+      "dispute_id": {
+        "type": "String",
+        "example": "dispute-456"
+      }
+    }
+  },
+  "adminTookDisputeAdmin": "Evo detalja spora koji si prihvatio: {details}. Potrebno je da utvrdiš koji korisnik je u pravu i odlučiš da li da otkažeš ili završiš nalog. Imaj u vidu da je tvoja odluka konačna i da se ne može promeniti.",
+  "adminTookDisputeUsers": "Dodeljen je rešavač za tvoj spor. Kontaktiraće te preko aplikacije.",
+  "adminCanceledAdmin": "Otkazao si nalog sa ID-om: {id}.",
+  "adminCanceledUsers": "Administrator je otkazao nalog sa ID-om: {id}.",
+  "adminSettledAdmin": "Završio si nalog sa ID-om: {id}.",
+  "adminSettledUsers": "Administrator je završio nalog sa ID-om: {id}.",
+  "paymentFailed": "Pokušaj uplate na tvoj invoice nije uspeo. Pokušaću još {payment_attempts} puta, sa razmakom od {payment_retries_interval} minuta između pokušaja. Pobrini se da je tvoj novčanik na mreži kako bi uplata bila završena.",
+  "paymentFailedText": "Uplata nije uspela",
+  "invoiceUpdated": "Invoice je uspešno ažuriran!",
+  "holdInvoicePaymentCanceled": "Invoice je otkazan; tvoji sats su ponovo dostupni u novčaniku.",
+  "cantDo": "Nije ti dozvoljeno da izvršiš radnju „{action}“ za ovaj nalog!",
+  "adminAddSolver": "Uspešno si dodao rešavača {npub}.",
+  "invalidSignature": "Radnja se ne može završiti jer potpis nije važeći.",
+  "invalidTradeIndex": "Indeks razmene nije važeći.",
+  "invalidAmount": "Unet iznos nije važeći. Proveri ga i pokušaj ponovo.",
+  "invalidInvoice": "Uneti Lightning invoice nije važeći. Proveri podatke sa invoice-a i pokušaj ponovo.",
+  "invalidPaymentRequest": "Zahtev za plaćanje nije važeći ili se ne može obraditi.",
+  "invalidPeer": "Nisi ovlašćen za ovu radnju.",
+  "invalidRating": "Vrednost ocene nije važeća ili je van dozvoljenog opsega.",
+  "invalidTextMessage": "Tekstualna poruka nije važeća ili sadrži nedozvoljen sadržaj.",
+  "invalidOrderKind": "Tip naloga nije važeći.",
+  "invalidOrderStatus": "Radnja se ne može završiti zbog trenutnog statusa naloga.",
+  "invalidPubkey": "Radnja se ne može završiti jer javni ključ nije važeći.",
+  "invalidParameters": "Radnja se ne može završiti zbog nevažećih parametara. Proveri unete vrednosti i pokušaj ponovo.",
+  "orderAlreadyCanceled": "Radnja se ne može završiti jer je nalog već otkazan.",
+  "cantCreateUser": "Mostro instanca nije mogla da kreira tvog novog korisnika, pokušaj ponovo kasnije.",
+  "isNotYourOrder": "Ovaj nalog nije tvoj.",
+  "notAllowedByStatus": "Ova radnja nije dozvoljena u trenutnom stanju.",
+  "outOfRangeFiatAmount": "Traženi iznos u fiat valuti je izvan dozvoljenog opsega.",
+  "outOfRangeSatsAmount": "Iznos u sats je izvan dozvoljenog opsega.",
+  "isNotYourDispute": "Ovaj spor nije dodeljen tebi.",
+  "disputeCreationError": "Za ovaj nalog nije moguće otvoriti spor.",
+  "notFound": "Traženi spor nije pronađen.",
+  "invalidDisputeStatus": "Status spora nije važeći.",
+  "invalidAction": "Zahtevana radnja nije važeća.",
+  "invalidFiatCurrency": "Ova Mostro instanca ne prihvata izabranu valutu, probaj drugu instancu",
+  "pendingOrderExists": "Već imaš nalog koji čeka na tebe. Moraš da ga završiš ili otkažeš pre nego što prihvatiš drugi.",
+  "login": "Prijava",
+  "register": "Registracija",
+  "pin": "PIN",
+  "pleaseEnterPin": "Unesi svoj PIN",
+  "pleaseEnterPrivateKey": "Unesi privatni ključ",
+  "invalidPrivateKeyFormat": "Nevažeći format privatnog ključa",
+  "privateKeyLabel": "Privatni ključ (nsec ili hex)",
+  "pinMustBeAtLeast4Digits": "PIN mora imati bar 4 cifre",
+  "confirmPin": "Potvrdi PIN",
+  "pinsDoNotMatch": "PIN-ovi se ne poklapaju",
+  "useBiometrics": "Koristi biometriju",
+  "generateNewKey": "Generiši novi ključ",
+  "welcomeHeading": "P2P Lightning razmena bez KYC-a na nostr-u",
+  "welcomeDescription": "Peer-to-peer platforma na Lightning mreži preko nostr-a",
+  "registerButton": "REGISTRUJ SE",
+  "skipForNow": "Preskoči za sada",
+  "skipNoDaemonTitle": "Nije izabran Mostro daemon",
+  "skipNoDaemonBody": "Satonero ostaje nepovezan dok ne izabereš zajednicu iznad ili ne dodaš sopstveni Mostro čvor preko „Koristi prilagođeni čvor“. Trenutno ništa nije povezano.",
+  "skipNoDaemonDismiss": "U redu",
+  "noOrdersAvailable": "Nema dostupnih naloga",
+  "tryChangingFilters": "Probaj da promeniš filtere ili proveri kasnije",
+  "buyBtc": "KUPI BTC",
+  "sellBtc": "PRODAJ BTC",
+  "filter": "FILTER",
+  "statusFilter": "Status",
+  "allStatuses": "Svi",
+  "all": "Svi",
+  "statusPending": "Na čekanju",
+  "statusWaitingPayment": "Čeka uplatu",
+  "statusWaitingBuyerInvoice": "Čeka invoice kupca",
+  "statusActive": "Aktivan",
+  "statusFiatSent": "Fiat poslat",
+  "statusSuccess": "Uspešno",
+  "statusCanceled": "Otkazan",
+  "statusSettledHoldInvoice": "Isplata sats",
+  "offersCount": "{count} ponuda",
+  "@offersCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "filterWithCount": "FILTER ({count})",
+  "@filterWithCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "clearFilters": "Obriši filtere",
+  "creatingNewOrder": "KREIRANJE NOVOG NALOGA",
+  "enterSatsAmountBuy": "Unesi iznos u sats koji želiš da kupiš",
+  "enterSatsAmountSell": "Unesi iznos u sats koji želiš da prodaš",
+  "enterSatsAmount": "Unesi iznos u sats",
+  "pleaseEnterSatsAmount": "Unesi iznos u sats",
+  "pleaseEnterNumbersOnly": "Unesi samo brojeve",
+  "pleaseSelectCurrency": "Izaberi valutu",
+  "pleaseSelectPaymentMethod": "Izaberi bar jedan način plaćanja",
+  "error": "Greška",
+  "ok": "U redu",
+  "cancel": "Otkaži",
+  "canceledStatus": "Otkazan",
+  "cancelingStatus": "Otkazivanje",
+  "cooperativelyCanceledStatus": "Zajedničko otkazivanje",
+  "canceledByAdminStatus": "Nalog je otkazao administrator",
+  "submit": "Pošalji",
+  "settings": "Podešavanja",
+  "currency": "Valuta",
+  "setDefaultFiatCurrency": "Postavi podrazumevanu fiat valutu",
+  "defaultFiatCurrency": "Podrazumevana fiat valuta",
+  "setDefaultLightningAddress": "Postavi svoju podrazumevanu Lightning adresu",
+  "defaultLightningAddress": "Podrazumevana Lightning adresa",
+  "lightningAddressUsed": "Koristi se tvoja podešena Lightning adresa",
+  "relays": "Relay-i",
+  "selectNostrRelays": "Izaberi Nostr relay-e na koje se povezuješ",
+  "addRelay": "Dodaj relay",
+  "mostro": "Mostro",
+  "enterMostroPublicKey": "Unesi javni ključ Mostro-a koji ćeš koristiti",
+  "mostroPubkey": "Mostro javni ključ",
+  "orderBook": "Knjiga naloga",
+  "myTrades": "Moje razmene",
+  "chat": "Čet",
+  "navigateToLabel": "Pređi na {label}",
+  "errorLoadingTrades": "Greška pri učitavanju razmena",
+  "retry": "Pokušaj ponovo",
+  "noTradesAvailable": "Nema razmena ove vrste",
+  "welcomeToMostroMobile": "Trguj Bitcoinom slobodno — bez KYC-a",
+  "discoverSecurePlatform": "Satonero je peer-to-peer platforma na kojoj menjaš Bitcoin za bilo koju valutu i način plaćanja — bez KYC-a i bez potrebe da bilo kome daješ svoje podatke. Napravljena je na Nostr-u, zbog čega je otporna na cenzuru. Niko ne može da te spreči da trguješ.",
+  "easyOnboarding": "Privatnost po pravilu",
+  "guidedWalkthroughSimple": "Satonero pravi novi identitet za svaku razmenu, pa tvoje trgovine ne mogu da se povežu. Možeš i sam da odlučiš koliko želiš privatnosti: • Režim reputacije – drugi vide tvoje uspešne trgovine i nivo poverenja. • Režim pune privatnosti – reputacija se ne gradi, ali je tvoja aktivnost potpuno anonimna. Režim možeš promeniti u svakom trenutku na ekranu Account, gde treba i da sačuvaš svoje tajne reči — one su jedini način da povratiš nalog.",
+  "tradeWithConfidence": "Sigurnost na svakom koraku",
+  "seamlessPeerToPeer": "Satonero koristi hold invoice: sats ostaju u prodavčevom novčaniku do kraja razmene. To štiti obe strane. Aplikacija je napravljena da bude intuitivna i laka za sve korisnike.",
+  "encryptedChat": "Potpuno šifrovan čet",
+  "encryptedChatDescription": "Svaka razmena ima svoj privatni čet, end-to-end šifrovan. Samo dva učesnika mogu da ga čitaju. U slučaju spora možeš da daš zajednički ključ administratoru da pomogne u rešavanju.",
+  "takeAnOffer": "Prihvati ponudu",
+  "takeAnOfferDescription": "Pregledaj knjigu naloga, izaberi ponudu koja ti odgovara i prati tok razmene korak po korak. Možeš da vidiš profil drugog korisnika, bezbedno ćaskaš i lako završiš razmenu.",
+  "cantFindWhatYouNeed": "Ne nalaziš šta ti treba?",
+  "createYourOwnOffer": "Možeš i sam da napraviš svoju ponudu i sačekaš da je neko prihvati. Postavi iznos i željeni način plaćanja — Satonero radi ostalo.",
+  "skip": "Preskoči",
+  "done": "Gotovo",
+  "@_comment_trade_detail_screen_new": "New Trade Detail Screen Strings",
+  "orderDetailsTitle": "DETALJI NALOGA",
+  "buyOrderDetailsTitle": "DETALJI NALOGA KUPOVINE",
+  "sellOrderDetailsTitle": "DETALJI NALOGA PRODAJE",
+  "someoneIsSellingTitle": "Neko prodaje sats",
+  "someoneIsBuyingTitle": "Neko kupuje sats",
+  "someoneIsSellingFixedTitle": "Neko prodaje {sats} sats",
+  "someoneIsBuyingFixedTitle": "Neko kupuje {sats} sats",
+  "youCreatedOfferMessage": "Napravio si ovu ponudu. Ispod su detalji tvoje ponude. Sačekaj da je neko prihvati. Biće objavljena {expiration_hours} sati. Možeš je otkazati u svakom trenutku dugmetom „Otkaži“.",
+  "@youCreatedOfferMessage": {
+    "placeholders": {
+      "expiration_hours": {
+        "type": "String",
+        "description": "The expiration time in hours"
+      }
+    }
+  },
+  "youAreSellingTitle": "Prodaješ{sats} sats",
+  "youAreBuyingTitle": "Kupuješ{sats} sats",
+  "canceledTradeTitle": "Razmena od{sats} sats",
+  "forAmount": "za {amount}",
+  "timeLeftLabel": "Preostalo vreme: {time}",
+  "@timeLeftLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelPendingButton": "OTKAŽI NA ČEKANJU",
+  "acceptCancelButton": "OTKAŽI",
+  "disputeButton": "SPOR",
+  "fiatSentButton": "FIAT POSLAT",
+  "completePurchaseButton": "ZAVRŠI KUPOVINU",
+  "paymentMethodLabel": "Način plaćanja",
+  "createdOnLabel": "Napravljeno",
+  "orderIdLabel": "ID naloga",
+  "creatorReputationLabel": "Reputacija osnivača",
+  "buyerReputationLabel": "Reputacija kupca",
+  "sellerReputationLabel": "Reputacija prodavca",
+  "buyerTookYourSellOrder": "Kupac je prihvatio tvoj nalog prodaje.",
+  "sellerTookYourBuyOrder": "Prodavac je prihvatio tvoj nalog kupovine.",
+  "payInvoiceExchangeInstruction": "Ako želiš da nastaviš razmenu, plati ovaj Lightning invoice od {sats} sats, što odgovara iznosu {fiat_amount} {fiat_code}.",
+  "@payInvoiceExchangeInstruction": {
+    "placeholders": {
+      "sats": {
+        "type": "String"
+      },
+      "fiat_amount": {
+        "type": "String"
+      },
+      "fiat_code": {
+        "type": "String"
+      }
+    }
+  },
+  "addInvoiceExchangeInstruction": "Ako želiš da nastaviš razmenu, dodaj Lightning invoice za {sats} sats, što odgovara iznosu {fiat_amount} {fiat_code}.",
+  "@addInvoiceExchangeInstruction": {
+    "placeholders": {
+      "sats": {
+        "type": "String"
+      },
+      "fiat_amount": {
+        "type": "String"
+      },
+      "fiat_code": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutInvoiceInstruction": "Dodaj Lightning invoice za {sats} sats, što odgovara iznosu {fiat_amount} {fiat_code}, da bi primio uplatu za svoju kupovinu.",
+  "@payoutInvoiceInstruction": {
+    "placeholders": {
+      "sats": {
+        "type": "String"
+      },
+      "fiat_amount": {
+        "type": "String"
+      },
+      "fiat_code": {
+        "type": "String"
+      }
+    }
+  },
+  "collectYourSats": "Preuzmi svoje sats",
+  "reputationReviewsCount": "{count, plural, =1{1 recenzija} other{{count} recenzija}}",
+  "@reputationReviewsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reputationDaysCount": "{count, plural, =1{1 dan} other{{count} dana}}",
+  "@reputationDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ratingTitleLabel": "Ocena",
+  "reviewsLabel": "Recenzije",
+  "daysLabel": "Dani",
+  "cancelTradeDialogTitle": "Otkaži razmenu",
+  "cooperativeCancelDialogMessage": "Ako potvrdiš, započećeš zajedničko otkazivanje sa drugom stranom.",
+  "acceptCancelDialogMessage": "Ako potvrdiš, prihvatićeš zajedničko otkazivanje koje je pokrenula druga strana.",
+  "orderIdCopiedMessage": "ID naloga je kopiran u međuspremnik",
+  "disputeTradeDialogTitle": "Pokreni spor",
+  "disputeTradeDialogContent": "Upravo želiš da otvoriš spor sa drugom stranom. Želiš li da nastaviš?",
+  "disputeCreatedSuccessfully": "Spor je uspešno otvoren",
+  "disputeCreationFailed": "Spor nije uspeo da se otvori",
+  "disputeCreationErrorWithMessage": "Greška pri otvaranju spora: {error}",
+  "@disputeCreationErrorWithMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "typeToAdd": "Ukucaj da dodaš...",
+  "noneSelected": "Ništa nije izabrano",
+  "fiatCurrencies": "Fiat valute",
+  "paymentMethods": "Načini plaćanja",
+  "invalidMessageMissingId": "Nevažeća poruka: nedostaje ID",
+  "invalidImageMessageFormat": "Nevažeći format poruke sa slikom",
+  "securityErrorInvalidChars": "Bezbednosna greška: nedozvoljeni znakovi u očišćenom nazivu datoteke",
+  "ratingLabel": "Ocena: {rating}",
+  "buyingBitcoin": "Kupovina Bitcoina",
+  "sellingBitcoin": "Prodaja Bitcoina",
+  "bankTransfer": "Bankovni transfer",
+  "cashInPerson": "Gotovina lično",
+  "other": "Ostalo",
+  "createdByYou": "Ti si napravio",
+  "takenByYou": "Ti si prihvatio",
+  "active": "Aktivan",
+  "pending": "Na čekanju",
+  "waitingPayment": "Čeka uplatu",
+  "waitingInvoice": "Čeka invoice",
+  "fiatSent": "Fiat poslat",
+  "settled": "Namireno",
+  "completed": "Završeno",
+  "dispute": "Spor",
+  "expired": "Isteklo",
+  "success": "Uspešno",
+  "statusDetailActive": "Aktivan nalog",
+  "statusDetailPending": "Nalog na čekanju",
+  "statusDetailWaitingPayment": "Čeka se uplata prodavca",
+  "statusDetailWaitingInvoice": "Čeka se invoice kupca",
+  "statusDetailFiatSent": "Fiat poslat",
+  "statusDetailPaymentFailed": "Uplata nije uspela",
+  "statusDetailCanceled": "Nalog otkazan",
+  "statusDetailCooperativelyCanceled": "Zajedničko otkazivanje",
+  "statusDetailCanceledByAdmin": "Nalog je otkazao administrator",
+  "statusDetailSettled": "Administrator je oslobodio sats",
+  "statusDetailCompleted": "Administrator je oslobodio sats",
+  "statusDetailDispute": "Nalog je u sporu",
+  "statusDetailExpired": "Nalog je istekao",
+  "statusDetailSuccess": "Uspešan nalog",
+  "statusDetailSettledHoldInvoice": "Isplata sats",
+  "orderIdCopied": "ID naloga je kopiran u međuspremnik",
+  "noPaymentMethod": "Bez načina plaćanja",
+  "youAreSellingText": "Prodaješ{sats} sats za {amount} {price} {premium}",
+  "youAreBuyingText": "Kupuješ{sats} sats za {amount} {price} {premium}",
+  "withPremium": " uz premiju +{premium}%",
+  "withDiscount": " uz popust {premium}%",
+  "createdOn": "Napravljeno:",
+  "paymentMethodsLabel": "Načini plaćanja",
+  "cancelTrade": "Otkaži razmenu",
+  "areYouSureCancel": "Da li si siguran da želiš da otkažeš ovu razmenu?",
+  "cooperativeCancelMessage": "Ako potvrdiš, započećeš zajedničko otkazivanje sa drugom stranom.",
+  "acceptCancelMessage": "Ako potvrdiš, prihvatićeš zajedničko otkazivanje koje je pokrenula druga strana.",
+  "releaseTradeDialogTitle": "Oslobodi Bitcoin",
+  "areYouSureRelease": "Da li si siguran da želiš da oslobodiš satoshije kupcu?",
+  "confirm": "Potvrdi",
+  "yes": "Da",
+  "no": "Ne",
+  "buy": "KUPI",
+  "sell": "PRODAJ",
+  "buying": "KUPUJEŠ",
+  "selling": "PRODAJEŠ",
+  "youAreBuying": "KUPUJEŠ",
+  "youAreSelling": "PRODAJEŠ",
+  "marketPrice": "Tržišna cena",
+  "forSats": "Za {amount} sats",
+  "@forSats": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hoursAgo": "pre {count} sati",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "reviews": "recenzije",
+  "daysOld": "dana star",
+  "reviewsAndDaysOld": "{reviews} recenzija • {days} dana star",
+  "@reviewsAndDaysOld": {
+    "placeholders": {
+      "reviews": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "account": "Nalog",
+  "about": "O aplikaciji",
+  "walkthrough": "Uvodni vodič",
+  "version": "Verzija",
+  "githubRepository": "GitHub repozitorijum",
+  "commitHash": "Hash commita",
+  "appInformation": "Podaci o aplikaciji",
+  "mostroNode": "Mostro čvor",
+  "generalInfo": "Opšte informacije",
+  "pubkey": "Javni ključ",
+  "mostroVersion": "Verzija",
+  "expirationHours": "Trajanje (sati)",
+  "expirationSeconds": "Trajanje (sekunde)",
+  "fee": "Naknada",
+  "proofOfWork": "Proof of Work",
+  "holdInvoiceExpirationWindow": "Rok za hold invoice",
+  "holdInvoiceCltvDelta": "Hold invoice CLTV delta",
+  "invoiceExpirationWindow": "Rok za invoice",
+  "@_comment_order_creation": "Order Creation Form Strings",
+  "youWantToBuyBitcoin": "Želiš da kupiš Bitcoin",
+  "youWantToSellBitcoin": "Želiš da prodaš Bitcoin",
+  "lightningAddressOptional": "Lightning adresa (opciono)",
+  "enterLightningAddress": "Unesi Lightning adresu",
+  "enterAmountHint": "Unesi iznos",
+  "pleaseEnterAmount": "Unesi iznos",
+  "pleaseEnterValidAmount": "Unesi važeći iznos",
+  "fiatAmountTooHigh": "Iznos u fiat valuti je preveliki. Mostro čvor koji koristiš dozvoljava iznose između {minAmount} i {maxAmount} sats.",
+  "@fiatAmountTooHigh": {
+    "placeholders": {
+      "minAmount": {
+        "type": "String",
+        "description": "The minimum allowed sats amount"
+      },
+      "maxAmount": {
+        "type": "String",
+        "description": "The maximum allowed sats amount"
+      }
+    }
+  },
+  "fiatAmountTooLow": "Iznos u fiat valuti je premali. Mostro čvor koji koristiš dozvoljava iznose između {minAmount} i {maxAmount} sats.",
+  "@fiatAmountTooLow": {
+    "placeholders": {
+      "minAmount": {
+        "type": "String",
+        "description": "The minimum allowed sats amount"
+      },
+      "maxAmount": {
+        "type": "String",
+        "description": "The maximum allowed sats amount"
+      }
+    }
+  },
+  "fiatAmountTooLowRange": "Iznos je premali. Ovaj Mostro čvor dozvoljava između {minAmount} i {maxAmount} {fiatCode} ({minSats} - {maxSats} sats).",
+  "@fiatAmountTooLowRange": {
+    "placeholders": {
+      "minAmount": {
+        "type": "String",
+        "description": "The minimum allowed amount in fiat"
+      },
+      "maxAmount": {
+        "type": "String",
+        "description": "The maximum allowed amount in fiat"
+      },
+      "fiatCode": {
+        "type": "String",
+        "description": "The selected fiat currency code"
+      },
+      "minSats": {
+        "type": "String",
+        "description": "The minimum allowed amount in sats"
+      },
+      "maxSats": {
+        "type": "String",
+        "description": "The maximum allowed amount in sats"
+      }
+    }
+  },
+  "fiatAmountTooHighRange": "Iznos je preveliki. Ovaj Mostro čvor dozvoljava između {minAmount} i {maxAmount} {fiatCode} ({minSats} - {maxSats} sats).",
+  "@fiatAmountTooHighRange": {
+    "placeholders": {
+      "minAmount": {
+        "type": "String",
+        "description": "The minimum allowed amount in fiat"
+      },
+      "maxAmount": {
+        "type": "String",
+        "description": "The maximum allowed amount in fiat"
+      },
+      "fiatCode": {
+        "type": "String",
+        "description": "The selected fiat currency code"
+      },
+      "minSats": {
+        "type": "String",
+        "description": "The minimum allowed amount in sats"
+      },
+      "maxSats": {
+        "type": "String",
+        "description": "The maximum allowed amount in sats"
+      }
+    }
+  },
+  "exchangeRateNotAvailable": "Kurs nije dostupan, sačekaj ili osveži",
+  "mostroInstanceNotAvailable": "Podaci o Satonero čvoru još nisu dostupni. Sačekaj ili proveri vezu.",
+  "orderPublishFailed": "Nalog nije mogao da se objavi. Proveri vezu i pokušaj ponovo.",
+  "orderPublishOutcomeUnknownTitle": "Objavljivanje nije potvrđeno",
+  "orderPublishOutcomeUnknown": "Tvoj nalog možda već postoji: čvor ga još nije potvrdio. Ne objavljuj ga ponovo odmah — sačekaj da se knjiga naloga ažurira.",
+  "enterAmountYouWantToReceiveCurrency": "Unesi iznos u {currency} koji želiš da primiš",
+  "@enterAmountYouWantToReceiveCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "description": "The selected fiat code, or \"fiat\" when none is selected"
+      }
+    }
+  },
+  "enterAmountYouWantToSendCurrency": "Unesi iznos u {currency} koji želiš da pošalješ",
+  "@enterAmountYouWantToSendCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "description": "The selected fiat code, or \"fiat\" when none is selected"
+      }
+    }
+  },
+  "creatingRangeOrder": "Kreiraš nalog sa rasponom (možeš da primiš iznos između minimalnog i maksimalnog)",
+  "creatingRangeOrderBuySend": "Kreiraš nalog sa rasponom (možeš da pošalješ iznos između minimalnog i maksimalnog)",
+  "rangeOrder": "Nalog sa rasponom",
+  "maxAmount": "Maksimalni iznos",
+  "tapSecondFieldForRange": "💡 Dodirni drugo polje da napraviš nalog sa rasponom",
+  "to": "do",
+  "maxMustBeGreaterThanMin": "Maksimalni iznos mora biti veći od minimalnog",
+  "paymentMethodsForCurrency": "Načini plaćanja za {currency}",
+  "enterCustomPaymentMethod": "Unesi prilagođen način plaćanja",
+  "loadingPaymentMethods": "Učitavanje načina plaćanja...",
+  "errorLoadingPaymentMethods": "Greška pri učitavanju načina plaćanja: {error}",
+  "selectPaymentMethods": "Izaberi načine plaćanja",
+  "selectPaymentMethodsTitle": "Izaberi načine plaćanja",
+  "premiumTitle": "Premija (%)",
+  "premiumTooltip": "Podesi koliko iznad ili ispod tržišne cene želiš da bude tvoja ponuda. Podrazumevano je 0%, bez premije ili popusta, pa ako ne želiš da menjaš cenu, ostavi kako je.",
+  "premiumEditHint": "Izmeni",
+  "secretWords": "Tajne reči",
+  "toRestoreYourAccount": "Da povratiš svoj nalog",
+  "privacy": "Privatnost",
+  "controlPrivacySettings": "Upravljaj podešavanjima privatnosti",
+  "currentTradeIndex": "Trenutni indeks razmene",
+  "yourTradeCounter": "Tvoj brojač razmena",
+  "incrementsWithEachTrade": "Povećava se sa svakom razmenom",
+  "generateNewUser": "Generiši novog korisnika",
+  "importMostroUser": "Uvezi korisnika",
+  "refreshUser": "Osveži korisnika",
+  "keyImportedSuccessfully": "Ključ je uspešno uvezen",
+  "importFailed": "Uvoz nije uspeo: {error}",
+  "@importFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshSuccessful": "Podaci korisnika su osveženi",
+  "refreshFailed": "Osvežavanje nije uspelo: {error}",
+  "@refreshFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "noMnemonicFound": "Mnemonička fraza nije pronađena",
+  "errorLoadingMnemonic": "Greška: {error}",
+  "@errorLoadingMnemonic": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "noMessagesAvailable": "Nema dostupnih poruka",
+  "back": "NAZAD",
+  "typeAMessage": "Ukucaj poruku...",
+  "youAreChattingWith": "Ćaskaš sa korisnikom {handle}",
+  "yourHandle": "Tvoja oznaka:",
+  "yourSharedKey": "Tvoj zajednički ključ:",
+  "payInvoiceButton": "PLATI INVOICE",
+  "addInvoiceButton": "DODAJ INVOICE",
+  "collectSatsButton": "PREUZMI SATS",
+  "release": "OSLOBODI",
+  "takeSell": "PREUZMI PRODAJU",
+  "takeBuy": "PREUZMI KUPOVINU",
+  "noExchangeDataAvailable": "Nema podataka o razmeni",
+  "errorFetchingCurrencies": "Greška pri dobavljanju valuta",
+  "selectFiatCurrencyPay": "Izaberi fiat valutu u kojoj ćeš plaćati",
+  "selectFiatCurrencyReceive": "Izaberi fiat valutu koju želiš da primiš",
+  "loadingCurrencies": "Učitavanje valuta...",
+  "errorLoadingCurrencies": "Greška pri učitavanju valuta",
+  "usDollar": "Američki dolar",
+  "searchCurrencies": "Pretraži valute...",
+  "noCurrenciesFound": "Nije pronađena nijedna valuta",
+  "priceType": "Tip cene",
+  "fixedPrice": "Fiksna cena",
+  "market": "Tržište",
+  "priceTypeTooltip": "• Izaberi Tržišnu cenu ako želiš da vrednost Bitcoina bude ona koju ima kada neko prihvati tvoju ponudu. • Izaberi Fiksnu cenu ako želiš da odrediš tačan iznos Bitcoina koji menjaš.",
+  "@_comment_take_order_screen": "Take Order Screen Strings",
+  "orderDetails": "DETALJI NALOGA",
+  "atMarketPrice": "po tržišnoj ceni",
+  "withPremiumPercent": "uz premiju +{premium}%",
+  "@withPremiumPercent": {
+    "placeholders": {
+      "premium": {
+        "type": "String"
+      }
+    }
+  },
+  "withDiscountPercent": "uz popust {premium}%",
+  "@withDiscountPercent": {
+    "placeholders": {
+      "premium": {
+        "type": "String"
+      }
+    }
+  },
+  "someoneIsSellingBuying": "Neko {action}{satAmount} sats za {amountString} {price} {premiumText}",
+  "@someoneIsSellingBuying": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "satAmount": {
+        "type": "String"
+      },
+      "amountString": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      },
+      "premiumText": {
+        "type": "String"
+      }
+    }
+  },
+  "createdOnDate": "Napravljeno: {date}",
+  "@createdOnDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentMethodsAre": "Načini plaćanja su: {methods}",
+  "@paymentMethodsAre": {
+    "placeholders": {
+      "methods": {
+        "type": "String"
+      }
+    }
+  },
+  "timeLeft": "Preostalo vreme: {time}",
+  "@timeLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "close": "ZATVORI",
+  "take": "PRIHVATI",
+  "enterAmount": "Unesi iznos",
+  "enterAmountBetween": "{min} - {max} {currency}",
+  "@enterAmountBetween": {
+    "placeholders": {
+      "min": {
+        "type": "String",
+        "description": "Minimum amount that can be entered"
+      },
+      "max": {
+        "type": "String",
+        "description": "Maximum amount that can be entered"
+      },
+      "currency": {
+        "type": "String",
+        "description": "Currency code or symbol shown after the range"
+      }
+    }
+  },
+  "pleaseEnterValidNumber": "Unesi važeći broj.",
+  "amountMustBeBetween": "Iznos mora biti između {min} i {max}.",
+  "@amountMustBeBetween": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "@_comment_lightning_invoice": "Lightning Invoice Widget Strings",
+  "pleaseEnterLightningInvoiceFor": "Unesi Lightning invoice na {sats} sats (protivvrednost {fiat_code} {fiat_amount}) da nastaviš razmenu za nalog sa ID-om {order_id}",
+  "@pleaseEnterLightningInvoiceFor": {
+    "placeholders": {
+      "sats": {
+        "type": "String",
+        "description": "The amount of satoshis"
+      },
+      "fiat_code": {
+        "type": "String",
+        "description": "The fiat currency code"
+      },
+      "fiat_amount": {
+        "type": "String",
+        "description": "The fiat amount"
+      },
+      "order_id": {
+        "type": "String",
+        "description": "The order ID"
+      }
+    }
+  },
+  "sats": " sats",
+  "lightningInvoice": "Lightning invoice",
+  "enterInvoiceHere": "Ovde unesi invoice",
+  "rateButton": "OCENI",
+  "contactButton": "KONTAKT",
+  "viewDisputeButton": "POGLEDAJ SPOR",
+  "rateCounterpart": "Oceni drugu stranu",
+  "submitRating": "Pošalji ocenu",
+  "addLightningInvoice": "Dodaj Lightning invoice",
+  "payLightningInvoice": "Plati Lightning invoice",
+  "payInvoiceToContinue": "Plati ovaj invoice od {sats} sats (protivvrednost {fiat_code} {fiat_amount}) da nastaviš razmenu za nalog {order_id}",
+  "@payInvoiceToContinue": {
+    "placeholders": {
+      "sats": {
+        "type": "String",
+        "description": "The amount of satoshis"
+      },
+      "fiat_code": {
+        "type": "String",
+        "description": "The fiat currency code"
+      },
+      "fiat_amount": {
+        "type": "String",
+        "description": "The fiat amount"
+      },
+      "order_id": {
+        "type": "String",
+        "description": "The order ID"
+      }
+    }
+  },
+  "failedToGenerateQR": "QR kod nije mogao da se napravi",
+  "invoiceCopiedToClipboard": "Invoice je kopiran u međuspremnik",
+  "copiedToClipboard": "Kopirano u međuspremnik",
+  "copy": "Kopiraj",
+  "share": "Podeli",
+  "failedToShareInvoice": "Nije uspelo deljenje invoice-a. Probaj da ga kopiraš.",
+  "bondScreenTitle": "Depozit protiv zloupotrebe",
+  "bondExplanation": "Da bi preuzeo ovaj nalog, moraš da platiš depozit protiv zloupotrebe. Evo kako to radi: • Tvoji sats su zaključani u tvom novčaniku, nisu potrošeni. • Ako razmena uspešno završi, depozit dobijaš automatski. • Ako imaš spor na ovom nalogu i izgubiš ga, gubiš depozit. • Ovaj mehanizam štiti sve korisnike od prevaranata.",
+  "bondExplanationMaker": "Pre nego što tvoj nalog bude kreiran, moraš da platiš depozit protiv zloupotrebe. Ostavi ovaj ekran otvoren dok uplata ne završi — ako ga zatvoriš ili ne platiš, nalog neće biti kreiran. Evo kako to radi: • Tvoji sats su zaključani u tvom novčaniku, nisu potrošeni. • Ako razmena uspešno završi, depozit dobijaš automatski. • Ako imaš spor na ovom nalogu i izgubiš ga, gubiš depozit. • Ovaj mehanizam štiti sve korisnike od prevaranata.",
+  "bondPayInvoicePrompt": "Plati sledeći invoice od {amount} sats da nastaviš, ili otkaži ako se ne slažeš.",
+  "statusWaitingTakerBond": "Čeka se uplata depozita",
+  "payBondMessage": "Plati depozit protiv zloupotrebe da nastaviš ovaj nalog.",
+  "payBondButton": "Plati depozit",
+  "failedToCancelOrder": "Otkazivanje naloga nije uspelo: {error}",
+  "@failedToCancelOrder": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToUpdateInvoice": "Ažuriranje invoice-a nije uspelo: {error}",
+  "@failedToUpdateInvoice": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "refreshingExchangeRate": "Osvežavanje kursa...",
+  "language": "Jezik",
+  "systemDefault": "Po izboru sistema",
+  "english": "Engleski",
+  "spanish": "Španski",
+  "italian": "Italijanski",
+  "french": "Francuski",
+  "german": "Nemački",
+  "portuguese": "Portugalski",
+  "dutch": "Holandski",
+  "loadingOrder": "Učitavanje naloga...",
+  "chooseLanguageDescription": "Izaberi željeni jezik ili koristi sistem",
+  "unsupportedLinkFormat": "Nevažeći format linka",
+  "failedToOpenLink": "Link nije mogao da se otvori",
+  "failedToLoadOrder": "Nalog nije mogao da se učita",
+  "failedToOpenOrder": "Nalog nije mogao da se otvori",
+  "@_comment_chat": "Chat Section",
+  "messages": "Poruke",
+  "disputes": "Sporovi",
+  "noDisputesAvailable": "Nema sporova",
+  "youAreChatting": "Ćaskaš sa korisnikom {handle}",
+  "@youAreChatting": {
+    "placeholders": {
+      "handle": {
+        "type": "String"
+      }
+    }
+  },
+  "tradeInformation": "Podaci o razmeni",
+  "userInformation": "Podaci o korisniku",
+  "youAreSellingTo": "Prodaješ sats korisniku",
+  "youAreBuyingFrom": "Kupuješ sats od korisnika",
+  "noMessagesYet": "Još nema poruka",
+  "today": "Danas",
+  "yesterday": "Juče",
+  "youPrefix": "Ti: ",
+  "conversationsDescription": "Ovde ćeš naći svoje razgovore sa drugim korisnicima tokom razmena.",
+  "disputesDescription": "Ovo su tvoji otvoreni sporovi i četovi sa administratorom koji pomaže u njihovom rešavanju.",
+  "disputeDetails": "Detalji spora",
+  "disputeForOrder": "Spor za nalog",
+  "disputeStatusInitiated": "Pokrenut",
+  "disputeStatusInProgress": "U toku",
+  "disputeStatusResolved": "Rešen",
+  "disputeStatusClosed": "Zatvoren",
+  "disputeResolvedTitle": "Spor je rešen",
+  "disputeResolvedMessage": "Ovaj spor je rešen. Rešavač je doneo odluku na osnovu dostavljenih dokaza. Proveri novčanik za povraćaj novca ili uplate.",
+  "disputeClosedUserCompleted": "Spor je zatvoren — druge strane su uspešno završile nalog.",
+  "disputeClosedCooperativeCancel": "Spor je zatvoren — druge strane su zajednički otkazale nalog.",
+  "disputeInProgress": "Ovaj spor je trenutno u toku. Rešavač pregleda tvoj slučaj.",
+  "disputeSellerRefunded": "Administrator je ovaj spor rešio u korist prodavca.",
+  "disputeUnknownStatus": "Status ovog spora nije poznat.",
+  "disputeChatClosed": "Ovaj spor je rešen. Čet je sada zatvoren.",
+  "@_comment_dispute_descriptions": "Dispute Description Messages",
+  "disputeDescriptionInitiatedByUser": "Ti si otvorio ovaj spor",
+  "disputeDescriptionInitiatedByPeer": "Spor je otvoren protiv tebe",
+  "disputeDescriptionInitiatedPendingAdmin": "Administrator će uskoro prihvatiti ovaj spor",
+  "disputeDescriptionInProgress": "Još nema poruka",
+  "disputeDescriptionResolved": "Administrator je rešio u korist kupca",
+  "disputeDescriptionSellerRefunded": "Administrator je otkazao u korist prodavca",
+  "disputeDescriptionUnknown": "Nepoznat status",
+  "disputeAdminSettledMessage": "Administrator je rešio nalog u korist jedne strane. Proveri novčanik za uplate.",
+  "disputeSellerRefundedMessage": "Administrator je otkazao nalog i rešio spor u korist prodavca. Spor je sada zatvoren.",
+  "disputeSettledBuyerMessage": "Administrator je rešio spor u tvoju korist i završio nalog. Proveri novčanik da potvrdiš da su sats stigli.",
+  "disputeSettledSellerMessage": "Administrator je rešio spor u korist kupca i završio nalog.",
+  "disputeCanceledBuyerMessage": "Administrator je otkazao nalog i rešio spor u korist prodavca. Ovaj nalog neće biti završen.",
+  "disputeCanceledSellerMessage": "Administrator je otkazao nalog i rešio spor u tvoju korist. Proveri novčanik da potvrdiš da je povraćaj stigao.",
+  "disputeOpenedByYou": "Otvorio si ovaj spor protiv kupca {counterparty}, pažljivo pročitaj ispod:",
+  "@disputeOpenedByYou": {
+    "placeholders": {
+      "counterparty": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeOpenedByYouAgainstSeller": "Otvorio si ovaj spor protiv prodavca {counterparty}, pažljivo pročitaj ispod:",
+  "@disputeOpenedByYouAgainstSeller": {
+    "placeholders": {
+      "counterparty": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeOpenedByYouAgainstBuyer": "Otvorio si ovaj spor protiv kupca {counterparty}, pažljivo pročitaj ispod:",
+  "@disputeOpenedByYouAgainstBuyer": {
+    "placeholders": {
+      "counterparty": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeOpenedAgainstYou": "Ovaj spor je otvoren protiv tebe ({counterparty}), pažljivo pročitaj ispod:",
+  "@disputeOpenedAgainstYou": {
+    "placeholders": {
+      "counterparty": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeWaitingForAdmin": "Čeka se dodela administratora",
+  "disputeYouOpened": "Ti si otvorio ovaj spor",
+  "disputeOpenedAgainstUser": "Spor je otvoren protiv tebe",
+  "disputeResolved": "Spor je rešen",
+  "disputeInstruction1": "Sačekaj da rešavač preuzme tvoj spor. Kad se pojavi, podeli sve relevantne dokaze da lakše razjasnite situaciju.",
+  "disputeInstruction2": "Konačna odluka biće doneta na osnovu iznesenih dokaza.",
+  "disputeInstruction3": "Ako ne odgovoriš, sistem će smatrati da ne želiš da sarađuješ i možeš izgubiti spor.",
+  "disputeInstruction4": "Ako želiš da podeliš istoriju četa sa {counterparty}, rešavaču možeš dati zajednički ključ koji se nalazi u podacima o korisniku u tvom razgovoru sa tom osobom.",
+  "@disputeInstruction4": {
+    "placeholders": {
+      "counterparty": {
+        "type": "String"
+      }
+    }
+  },
+  "orderId": "ID naloga:",
+  "paymentMethod": "Način plaćanja:",
+  "sellingSats": "Prodaješ {amount} sats",
+  "@sellingSats": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "buyingSats": "Kupuješ {amount} sats",
+  "@buyingSats": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "forAmountWithCurrency": "za {amount} {currency}",
+  "@forAmountWithCurrency": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "yourInformation": "Tvoji podaci",
+  "peerPublicKey": "Javni ključ druge strane:",
+  "notAvailable": "Nije dostupno",
+  "unknownDate": "Nepoznat datum",
+  "messageCopiedToClipboard": "Poruka je kopirana u međuspremnik",
+  "textCopiedToClipboard": "{text} je kopiran u međuspremnik",
+  "@textCopiedToClipboard": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "@_comment_deep_link_errors": "Deep Link Error Messages",
+  "deepLinkInvalidFormat": "Nevažeći format mostro: linka",
+  "deepLinkParseError": "Nevažeći mostro: link",
+  "deepLinkInvalidOrderId": "Nevažeći format ID-a naloga",
+  "deepLinkNoRelays": "U linku nisu navedeni relay-i",
+  "deepLinkOrderNotFound": "Nalog nije pronađen ili nije važeći",
+  "deepLinkNavigationError": "Greška pri navigaciji: {error}",
+  "@deepLinkNavigationError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "deepLinkGoHome": "Na početnu",
+  "@_comment_order_disabled_messages": "Order Disabled Messages",
+  "orderCompletedMessagingDisabled": "Nalog završen — razmena poruka je onemogućena",
+  "orderCanceledMessagingDisabled": "Nalog otkazan — razmena poruka je onemogućena",
+  "orderExpiredMessagingDisabled": "Nalog je istekao — razmena poruka je onemogućena",
+  "orderSettledMessagingDisabled": "Nalog je namiren — razmena poruka je onemogućena",
+  "orderNotActiveMessagingDisabled": "Nalog više nije aktivan — razmena poruka je onemogućena",
+  "@_comment_about_screen_new": "About Screen New Strings",
+  "documentation": "Dokumentacija",
+  "usersDocumentationEnglish": "Uputstvo za korisnike (engleski)",
+  "usersDocumentationSpanish": "Uputstvo za korisnike (španski)",
+  "technicalDocumentation": "Tehnička dokumentacija",
+  "read": "Pročitaj",
+  "technicalDetails": "Tehnički detalji",
+  "mostroDaemonVersion": "Verzija Mostro-a",
+  "protocolVersion": "Verzija protokola",
+  "protocolVersionExplanation": "Protokol poruka koji ovaj čvor koristi: 1 = NIP-59 gift wrap, 2 = NIP-44 direktne poruke. Aplikacija to prepoznaje sama i koristi odgovarajući način.",
+  "mostroCommitId": "Mostro commit ID",
+  "orderExpiration": "Trajanje naloga",
+  "holdInvoiceExpiration": "Istice hold invoice-a",
+  "lightningNetwork": "Lightning mreža",
+  "lndDaemonVersion": "Verzija LND-a",
+  "lndNodePublicKey": "Javni ključ LND čvora",
+  "lndCommitId": "LND commit ID",
+  "lndNodeAlias": "Nadimak LND čvora",
+  "supportedChains": "Podržani lanci",
+  "supportedNetworks": "Podržane mreže",
+  "lndNodeUri": "LND URI čvora",
+  "maxOrderAmount": "Maksimalni iznos naloga",
+  "minOrderAmount": "Minimalni iznos naloga",
+  "orderLifespan": "Trajanje naloga",
+  "serviceFee": "Naknada za uslugu",
+  "fiatCurrenciesAccepted": "Prihvaćene fiat valute",
+  "maxOrdersPerResponse": "Maksimalno naloga po odgovoru",
+  "satoshis": "Satoshiji",
+  "hour": "sat",
+  "hours": "sati",
+  "sec": "sek",
+  "blocks": "blokova",
+  "seconds": "sekundi",
+  "mostroPublicKey": "Javni ključ Mostro-a",
+  "license": "Licenca",
+  "@_comment_mostro_node_field_explanations": "Mostro Node Field Explanations",
+  "mostroPublicKeyExplanation": "Javni ključ Mostro instance koju koristiš.",
+  "mostroVersionExplanation": "Verzija Mostro programa koji trenutno radi na ovom čvoru. Pomaže da razumeš koje su funkcije dostupne.",
+  "mostroCommitIdExplanation": "Tačan Git commit hash Mostro programa. Daje precizne podatke o verziji za otklanjanje grešaka i kompatibilnost.",
+  "maxOrderAmountExplanation": "Najveći iznos satoshija koji možeš razmeniti u jednom nalogu na ovom Mostro čvoru. Nalozi iznad ovog ograničenja biće odbijeni.",
+  "minOrderAmountExplanation": "Najmanji iznos satoshija koji možeš razmeniti u jednom nalogu na ovom Mostro čvoru. Nalozi ispod ovog ograničenja biće odbijeni.",
+  "orderExpirationExplanation": "Najduže vreme, u sekundama, koliko nalog može ostati na čekanju pre nego što bude otkazan ili vraćen u status na čekanju.",
+  "holdInvoiceExpirationExplanation": "Vremenski rok (u sekundama) u kome hold invoice ističe. Hold invoice se koristi za zaštitu sredstava tokom razmene.",
+  "holdInvoiceCltvDeltaExplanation": "Broj blokova koji se dodaje trenutnoj visini bloka za istek hold invoice-a. To daje Lightning mreži vremena da obradi uplatu.",
+  "serviceFeeExplanation": "Naknada koju ovaj Mostro čvor naplaćuje za posredovanje u razmenama. Obično je to mali procenat iznosa razmene, a podeljena je između kupca i prodavca.",
+  "fiatCurrenciesAcceptedExplanation": "Lista fiat valuta koje ovaj Mostro čvor prihvata za razmene.",
+  "maxOrdersPerResponseExplanation": "Maksimalan broj naloga u jednom odgovoru.",
+  "invoiceExpirationWindowExplanation": "Vremenski rok (u sekundama) u kome obični Lightning invoice-i ističu. Time se obezbeđuje da invoice-i ne ostaju važeći zauvek.",
+  "proofOfWorkExplanation": "Nivo težine potreban za proof-of-work u Nostr događajima. Pomaže da se spreči spam i obezbedi kvalitet usluge.",
+  "lndDaemonVersionExplanation": "Verzija Lightning Network Daemon (LND) programa koji ovaj Mostro čvor koristi za obradu Bitcoin Lightning uplata.",
+  "lndNodePublicKeyExplanation": "Javni ključ Lightning Network čvora koji obrađuje uplate za ovu Mostro instancu. Koristi se za Lightning rutiranje.",
+  "lndCommitIdExplanation": "Tačan Git commit hash LND programa. Daje precizne podatke o verziji Lightning implementacije.",
+  "lndNodeAliasExplanation": "Naziv ili nadimak Lightning Network čvora čitljiv ljudima. Olakšava prepoznavanje čvora u Lightning mreži.",
+  "supportedChainsExplanation": "Lanci koje LND čvor podržava.",
+  "supportedNetworksExplanation": "Mrežno okruženje na kome ovaj Mostro čvor radi (mainnet za pravi Bitcoin, testnet za probu).",
+  "lndNodeUriExplanation": "Kompletna mrežna adresa Lightning Network čvora, uključujući javni ključ i podatke za direktno povezivanje sa drugim čvorovima.",
+  "@_comment_license_text": "MIT License Text",
+  "mitLicenseText": "MIT License\\n\\nCopyright (c) 2025 Mostro team\\n\\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \\\"Software\\\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\\n\\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\\n\\nTHE SOFTWARE IS PROVIDED \\\"AS IS\\\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+  "@_comment_url_launch_errors": "URL Launch Error Messages",
+  "cannotOpenLink": "Link nije mogao da se otvori — nema odgovarajuće aplikacije",
+  "@_comment_settings_info_dialogs": "Settings Info Dialog Text",
+  "languageInfoText": "Izaberi jezik za prikaz aplikacije.",
+  "currencyInfoText": "Izaberi podrazumevanu valutu za svoje naloge.",
+  "lightningAddressInfoText": "Lightning adresa je oznaka poput imejl adrese (npr. user@domain.com) koja olakšava primanje Bitcoin uplata. Ako je podesiš kao podrazumevanu, automatski će se upisivati pri pravljenju naloga kupovine, pa je proces brži i lakši.",
+  "relaysInfoText": "• Relay-i su serveri koji pomažu da se tvoje poruke rašire kroz Nostr mrežu.  • Više relay-a može poboljšati povezanost i pouzdanost.  • Relay-i se međusobno ne sinhronizuju, pa poruke dobijaju samo oni sa kojima si povezan.",
+  "mostroInfoText": "• Podržava hex i npub format (prikazuje se kao hex).  • Mostro koji izabereš biće onaj na kome objavljuješ svoje ponude.  • U slučaju spora, rešavaće ga osoba dodeljena tom Mostro čvoru.",
+  "@_comment_account_info_dialogs": "Account Screen Info Dialog Text",
+  "secretWordsInfoText": "• Ovo su tvoje tajne reči, jedini način da povratiš nalog ako izgubiš pristup aplikaciji ili želiš svoj identitet u drugoj aplikaciji.  • Pažljivo ih zapiši i čuvaj na sigurnom, privatnom mestu. Nikome ih ne pokazuj.  • Ako ih izgubiš, trajno ćeš izgubiti pristup nalogu.",
+  "privacyInfoText": "• Režim reputacije štiti tvoju privatnost od trećih strana i istovremeno ti omogućava da gradiš reputaciju sa svakom završenom razmenom.  • Režim pune privatnosti daje maksimalnu anonimnost, ali ograničava funkcije za građenje reputacije.",
+  "currentTradeIndexInfoText": "Sa svakom novom razmenom pravi se jedinstven trade ključ da bi tvoje transakcije ostale privatne. Indeks razmene pokazuje koliko si ključeva koristio. Ako si u „režimu reputacije“, dozvoljavaš Mostro-u da poveže sve tvoje trade ključeve radi računanja i održavanja reputacije.",
+  "generateNewUserDialogTitle": "Generisati novog korisnika?",
+  "generateNewUserDialogContent": "Ako nastaviš, biće generisan novi set od 12 reči kao tvoj novi korisnik. Taj novi korisnik neće imati reputaciju i počećeš od nule.",
+  "refreshUserDialogTitle": "Osvežiti podatke korisnika?",
+  "refreshUserDialogContent": "Ovo će ponovo preuzeti tvoje razmene i naloge sa Mostro instance. Koristi ako misliš da su podaci u neskladu ili nedostaju nalozi.",
+  "refresh": "Osveži",
+  "continueButton": "Nastavi",
+  "show": "Prikaži",
+  "hide": "Sakrij",
+  "reputationMode": "Režim reputacije",
+  "fullPrivacyMode": "Režim pune privatnosti",
+  "privateModeTitle": "Privatni režim",
+  "privateModeDescription": "Usmeri saobraćaj aplikacije Satonero kroz Tor i koristi punu privatnost za nove razmene.",
+  "privateModeOn": "Uključeno",
+  "privateModeOff": "Isključeno",
+  "privateModeStatusOn": "Privatni režim je uključen. Satonero koristi Tor kad je dostupan.",
+  "privateModeStatusOff": "Privatni režim je isključen. Satonero koristi tvoju normalnu vezu.",
+  "privateModeActiveTradesWarning": "Završi ili otkaži aktivne razmene pre nego što isključiš Privatni režim.",
+  "privateModeDisableBlocked": "Privatni režim nije mogao da se isključi.",
+  "privateModeInfoText": "Privatni režim usmerava saobraćaj aplikacije Satonero kroz Tor i izbegava povezivanje novih razmena sa tvojim identitetom. Tor ne garantuje potpunu anonimnost i ne uklanja sve metapodatke ni rizike vezane za plaćanje.",
+  "privateModeSetupText": "Opcija 1 — Orbot HTTP proxy + Privatni režim aplikacije Satonero: pokreni Orbot normalno, uključi HTTP proxy na 127.0.0.1:8118, ostavi Orbot VPN režim ISKLJUČEN, zatim uključi Privatni režim u aplikaciji Satonero. Opcija 2 — Orbot VPN režim + Puna privatnost: uključi Orbot VPN režim, izaberi Satonero u listi aplikacija u Orbotu, ostavi Privatni režim aplikacije Satonero ISKLJUČEN, zatim uključi Punu privatnost pod Nalog / Upravljanje ključevima. Ne uključuj obe metode istovremeno.",
+  "privateModeDisableWarning": "Isključivanje Privatnog režima može otkriti tvoju stvarnu IP adresu i omogućiti aplikaciji da se ponovo poveže direktno. Nastaviti?",
+  "privateModeClose": "Zatvori",
+  "maximumAnonymity": "Maksimalna anonimnost",
+  "standardPrivacyWithReputation": "Standardna privatnost uz reputaciju",
+  "@_comment_relay_dialogs": "Relay Dialog Text",
+  "editRelay": "Izmeni relay",
+  "relayUrl": "Relay URL",
+  "relayErrorNotValid": "Nije važeći Nostr relay — nema odgovora na proveru protokola",
+  "relayErrorOnlySecure": "Dozvoljene su samo sigurne websocket veze (wss://)",
+  "relayErrorNoHttp": "HTTP URL-ovi nisu podržani. Koristi websocket URL (wss://)",
+  "relayErrorInvalidDomain": "Nevažeći format domena. Koristi format npr. relay.example.com",
+  "relayErrorAlreadyExists": "Ovaj relay je već u tvojoj listi",
+  "@_comment_dispute_communication": "Dispute Communication Text",
+  "disputeCommunication": "Komunikacija",
+  "waitingAdminAssignment": "Čeka se dodela administratora",
+  "waitingAdminDescription": "Tvoj spor je poslat. Administrator će biti dodeljen da pomogne u rešavanju.",
+  "adminAssignmentDescription": "Administrator će uskoro biti dodeljen tvom sporu. Kad bude dodeljen, možeš direktno da komuniciraš sa njim ovde.",
+  "adminAssigned": "Administrator dodeljen",
+  "adminAssignedDescription": "Sada možeš da komuniciraš sa administratorom. Započni razgovor slanjem poruke ispod.",
+  "admin": "Administrator",
+  "you": "Ti",
+  "errorLoadingChat": "Greška pri učitavanju četa",
+  "adminPubkey": "Javni ključ administratora",
+  "@_comment_dispute_input": "Dispute Input Text",
+  "failedSendMessage": "Poruka nije poslata: {error}",
+  "@failedSendMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "messageSent": "Poruka poslata: {message}",
+  "@messageSent": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAdminAssignmentInput": "Čeka se dodela administratora...",
+  "typeYourMessage": "Ukucaj poruku...",
+  "@_comment_dispute_list": "Dispute List Text",
+  "disputesWillAppear": "Sporovi će se pojaviti ovde kada ih otvoriš iz svojih razmena",
+  "failedLoadDisputes": "Sporovi nisu mogli da se učitaju",
+  "disputesNotAvailable": "Sporovi nisu dostupni",
+  "disputesComingSoon": "Ova funkcija uskoro stiže",
+  "@_comment_dispute_info": "Dispute Info Text",
+  "unknown": "Nepoznato",
+  "disputeWith": "Spor sa {role}: {counterparty}",
+  "@disputeWith": {
+    "placeholders": {
+      "role": {
+        "type": "String"
+      },
+      "counterparty": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeIdLabel": "ID spora",
+  "seller": "Prodavac",
+  "buyer": "Kupac",
+  "@_comment_dispute_screen": "Dispute Screen Text",
+  "disputeNotFound": "Spor nije pronađen",
+  "errorLoadingDispute": "Greška pri učitavanju spora: {error}",
+  "@errorLoadingDispute": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "relayErrorConnectionTimeout": "Relay nije dostupan — isteklo je vreme veze",
+  "relayTestingMessage": "Testiranje relay-a...",
+  "relayAddedSuccessfully": "Relay je uspešno dodat: {url}",
+  "@relayAddedSuccessfully": {
+    "description": "Message shown when a relay is successfully added",
+    "placeholders": {
+      "url": {
+        "type": "String",
+        "description": "The relay URL that was added"
+      }
+    }
+  },
+  "relayAddedUnreachable": "Relay je dodat, ali izgleda da nije dostupan: {url}",
+  "addRelayDialogTitle": "Dodaj relay",
+  "addRelayDialogDescription": "Unesi URL relay-a da ga dodaš u listu. Relay će biti testiran na povezanost.",
+  "addRelayDialogPlaceholder": "Relay URL",
+  "addRelayDialogTesting": "Testiranje povezanosti...",
+  "addRelayDialogCancel": "Otkaži",
+  "addRelayDialogAdd": "Dodaj",
+  "addRelayErrorOnlySecure": "Dozvoljene su samo sigurne websocket veze (wss://)",
+  "addRelayErrorNoHttp": "HTTP URL-ovi nisu podržani. Koristi websocket URL (wss://)",
+  "addRelayErrorInvalidDomain": "Nevažeći format domena. Koristi format npr. relay.example.com",
+  "addRelayErrorAlreadyExists": "Ovaj relay je već u tvojoj listi",
+  "addRelayErrorNotValid": "Nije važeći Nostr relay — nema odgovora na proveru protokola",
+  "addRelayErrorGeneric": "Relay nije mogao da se doda. Pokušaj ponovo.",
+  "addRelaySuccessMessage": "Relay je uspešno dodat: {url}",
+  "@addRelaySuccessMessage": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "mostroChangedResetMessage": "Mostro instanca je promenjena. Podešavanja relay-a su resettovana za novu instancu.",
+  "@relayAddedUnreachable": {
+    "description": "Message shown when a relay is added but not responding",
+    "placeholders": {
+      "url": {
+        "type": "String",
+        "description": "The relay URL that was added"
+      }
+    }
+  },
+  "invalidRelayTitle": "Nevažeći relay",
+  "relayUrlHint": "relay.example.com ili wss://relay.example.com",
+  "add": "Dodaj",
+  "save": "Sačuvaj",
+  "apply": "Primeni",
+  "selectCurrency": "Izaberi valutu",
+  "noCurrencySelected": "Valuta nije izabrana",
+  "@_comment_filter_section": "Filter section strings",
+  "rating": "Ocena",
+  "reputation": "Reputacija",
+  "premiumRange": "Premija/popust",
+  "discount": "Popust",
+  "premium": "Premija",
+  "clear": "Obriši",
+  "min": "Min",
+  "max": "Maks",
+  "daysOfUse": "Dani korišćenja",
+  "days": "Dani",
+  "@_comment_timeout_messages": "Timeout notification messages",
+  "orderTimeoutTaker": "Nisi odgovorio na vreme. Nalog će biti ponovo objavljen",
+  "orderTimeoutMaker": "Druga strana nije odgovorila na vreme. Nalog će biti ponovo objavljen",
+  "orderTimeout": "Nalog je istekao",
+  "orderCanceled": "Nalog je otkazan",
+  "@_comment_notifications": "Notifications Screen Text",
+  "notifications": "Obaveštenja",
+  "noNotifications": "Nema obaveštenja",
+  "noNotificationsDescription": "Još nemaš nijedno obaveštenje. Nova obaveštenja i promene razmena pojaviće se ovde.",
+  "errorLoadingNotifications": "Greška pri učitavanju obaveštenja",
+  "markAsRead": "Označi kao pročitano",
+  "markAllAsRead": "Označi sve kao pročitano",
+  "clearAll": "Obriši sve",
+  "notification_new_order_title": "Novi nalog dostupan",
+  "notification_new_order_message": "Novi nalog je objavljen u knjizi naloga",
+  "notAvailableShort": "N/D",
+  "notificationGenericTitle": "Obaveštenje",
+  "notification_order_taken_title": "Nalog prihvaćen",
+  "notification_sell_order_taken_message": "Neko je prihvatio tvoj nalog prodaje",
+  "notification_buy_order_taken_message": "Neko je prihvatio tvoj nalog kupovine",
+  "notification_payment_required_title": "Potrebna uplata",
+  "notification_payment_required_message": "Potrebna je uplata invoice-a",
+  "notification_fiat_sent_title": "Fiat poslat",
+  "notification_fiat_sent_message": "Druga strana je označila da je poslala fiat",
+  "notification_bitcoin_released_title": "Bitcoin oslobođen",
+  "notification_bitcoin_released_message": "Sats su oslobođeni",
+  "notification_dispute_started_title": "Spor pokrenut",
+  "notification_dispute_started_message": "Spor je otvoren",
+  "notification_order_canceled_title": "Nalog otkazan",
+  "notification_order_canceled_message": "Nalog je otkazan",
+  "notification_order_canceled_by_seller_inactivity_message": "Prodavac nije nastavio nalog. Nalog je otkazan.",
+  "notification_order_canceled_by_buyer_inactivity_message": "Kupac nije nastavio nalog. Nalog je otkazan.",
+  "notification_cooperative_cancel_initiated_by_you_title": "Zatraženo otkazivanje",
+  "notification_cooperative_cancel_initiated_by_you_message": "Zatražio si otkazivanje naloga, čeka se potvrda druge strane",
+  "notification_cooperative_cancel_initiated_by_peer_title": "Zahtev za otkazivanje",
+  "notification_cooperative_cancel_initiated_by_peer_message": "Druga strana želi da otkaže nalog",
+  "notification_cooperative_cancel_accepted_title": "Otkazivanje prihvaćeno",
+  "notification_cooperative_cancel_accepted_message": "Zajedničko otkazivanje je prihvaćeno",
+  "notification_fiat_sent_ok_title": "Fiat uplata potvrđena",
+  "notification_fiat_sent_ok_message": "Druga strana je potvrdila fiat uplatu",
+  "notification_release_title": "Zatraženo oslobađanje",
+  "notification_release_message": "Zatraženo je oslobađanje Bitcoina",
+  "notification_buyer_invoice_accepted_title": "Invoice prihvaćen",
+  "notification_buyer_invoice_accepted_message": "Tvoj invoice je prihvaćen",
+  "notification_purchase_completed_title": "Uplata primljena!",
+  "notification_purchase_completed_message": "Tvoja Bitcoin uplata je uspešno završena i primljena",
+  "notification_hold_invoice_payment_accepted_title": "Uplata prihvaćena",
+  "notification_hold_invoice_payment_accepted_message": "Uplata hold invoice-a je prihvaćena",
+  "notification_hold_invoice_payment_settled_title": "Uplata namirena",
+  "notification_hold_invoice_payment_settled_message": "Uplata hold invoice-a je namirena",
+  "notification_hold_invoice_payment_canceled_title": "Uplata otkazana",
+  "notification_hold_invoice_payment_canceled_message": "Uplata hold invoice-a je otkazana",
+  "notification_waiting_seller_to_pay_title": "Čeka se prodavac",
+  "notification_waiting_seller_to_pay_message": "Čeka se da prodavac izvrši uplatu",
+  "notification_waiting_buyer_invoice_title": "Čeka se invoice",
+  "notification_waiting_buyer_invoice_message": "Čeka se da kupac pošalje invoice",
+  "notification_add_invoice_title": "Potreban invoice",
+  "notification_add_invoice_message": "Dodaj svoj Lightning invoice",
+  "notification_add_invoice_after_failure_message": "Uplata prethodnog invoice-a nije uspela. Dodaj novi Lightning invoice",
+  "notification_buyer_took_order_title": "Kontaktiraj kupca",
+  "notification_buyer_took_order_message": "Kupac je prihvatio tvoj nalog",
+  "notification_rate_title": "Zatražena ocena",
+  "notification_rate_message": "Oceni drugu stranu u razmeni",
+  "notification_rate_received_title": "Ocena primljena",
+  "notification_rate_received_message": "Dobio si ocenu od druge strane",
+  "notification_dispute_initiated_by_you_title": "Spor pokrenut",
+  "notification_dispute_initiated_by_you_message": "Otvoren si spor za ovaj nalog",
+  "notification_dispute_initiated_by_peer_title": "Spor pokrenut",
+  "notification_dispute_initiated_by_peer_message": "Druga strana je otvorila spor",
+  "notification_payment_failed_title": "Uplata nije uspela",
+  "notification_payment_failed_message": "Pokušaj uplate nije uspeo",
+  "notification_invoice_updated_title": "Invoice ažuriran",
+  "notification_invoice_updated_message": "Lightning invoice je ažuriran",
+  "notification_cant_do_title": "Radnja nije dozvoljena",
+  "notification_cant_do_message": "Zahtevana radnja ne može da se izvrši",
+  "notification_new_message_title": "Nova poruka",
+  "notification_new_message_message": "Dobio si novu poruku",
+  "notification_admin_message_title": "Poruka od administratora",
+  "notification_admin_message_message": "Dobio si poruku od administratora spora",
+  "notification_order_update_title": "Ažuriranje naloga",
+  "notification_order_update_message": "Tvoj nalog je ažuriran",
+  "@_comment_notification_details": "Notification details labels",
+  "notificationBuyer": "Kupac",
+  "notificationSeller": "Prodavac",
+  "notificationAmount": "Iznos",
+  "notificationPaymentMethod": "Način plaćanja",
+  "notificationTimeout": "Istek vremena",
+  "notificationMinutes": "minuta",
+  "notificationDisputeId": "ID spora",
+  "notificationAttempts": "Preostali pokušaji",
+  "notificationRetryInterval": "Interval ponovnog pokušaja",
+  "notificationFailedAt": "Neuspešno u",
+  "notificationReason": "Razlog",
+  "notificationToken": "Token",
+  "notificationExpiresIn": "Ističe za",
+  "notificationRate": "Ocena",
+  "notificationOrderId": "ID naloga",
+  "notification_bond_slashed_title": "Izgubljen depozit protiv zloupotrebe",
+  "notification_bond_slashed_message": "Izgubio si depozit protiv zloupotrebe jer nisi odgovorio u predviđenom roku.",
+  "notification_bond_slashed_detail": "Izgubio si depozit protiv zloupotrebe od {amount} sats za nalog {orderId} ({fiatAmount} {fiatCode}, način plaćanja {paymentMethod}) jer nisi odgovorio na vreme.",
+  "@notification_bond_slashed_detail": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "orderId": {
+        "type": "String"
+      },
+      "fiatAmount": {
+        "type": "String"
+      },
+      "fiatCode": {
+        "type": "String"
+      },
+      "paymentMethod": {
+        "type": "String"
+      }
+    }
+  },
+  "notification_bond_slashed_dispute_message": "Izgubio si depozit protiv zloupotrebe zbog odluke u sporu za ovaj nalog.",
+  "notification_bond_slashed_dispute_detail": "Izgubio si depozit protiv zloupotrebe od {amount} sats za nalog {orderId} ({fiatAmount} {fiatCode}, način plaćanja {paymentMethod}) zbog odluke u sporu.",
+  "@notification_bond_slashed_dispute_detail": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "orderId": {
+        "type": "String"
+      },
+      "fiatAmount": {
+        "type": "String"
+      },
+      "fiatCode": {
+        "type": "String"
+      },
+      "paymentMethod": {
+        "type": "String"
+      }
+    }
+  },
+  "bondLostByDisputeNotice": "Izgubio si depozit protiv zloupotrebe od {amount} sats za ovaj nalog zbog odluke u sporu.",
+  "@bondLostByDisputeNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationDelete": "Obriši",
+  "confirmDeleteNotification": "Da li si siguran da želiš da obrišeš ovo obaveštenje?",
+  "confirmClearAll": "Ovo će trajno obrisati sva obaveštenja. Radnja se ne može poništiti.",
+  "@_comment_notification_units": "Notification time units",
+  "notificationSeconds": "sekundi",
+  "@_comment_relay_status": "Relay status messages",
+  "inUse": "U upotrebi",
+  "notInUse": "Nije u upotrebi",
+  "noMostroRelaysAvailable": "Nema dostupnih relay-a sa podešene Mostro instance. Proveri Mostro konfiguraciju.",
+  "relaysDescription": "Uključi ili isključi kako želiš, ili dodaj nove.",
+  "activated": "Povezano",
+  "deactivated": "Nije povezano",
+  "@_comment_blacklist_dialog": "Blacklist default relay dialog strings",
+  "blacklistDefaultRelayTitle": "Prekinuti vezu sa podrazumevanim relay-om?",
+  "blacklistDefaultRelayMessage": "Da li želiš da prekineš vezu sa podrazumevanim relay-om? To može uticati na povezanost sa Mostro instancom.",
+  "blacklistDefaultRelayConfirm": "Prekini vezu",
+  "blacklistDefaultRelayCancel": "Otkaži",
+  "@_comment_last_relay_dialog": "Last relay protection dialog strings",
+  "cannotBlacklistLastRelayTitle": "Ne možeš prekinuti vezu sa poslednjim relay-om",
+  "cannotBlacklistLastRelayMessage": "Ne možeš prekinuti vezu sa ovim relay-om jer je to poslednji povezani. Aplikaciji je potreban bar jedan relay da bi radila ispravno.",
+  "cannotBlacklistLastRelayOk": "U redu",
+  "@_comment_delete_user_relay_dialog": "Delete user relay confirmation dialog strings",
+  "deleteUserRelayTitle": "Sigurno želiš da prekineš vezu sa ovim relay-om?",
+  "deleteUserRelayMessage": "Ako želiš ponovo da ga koristiš kasnije, moraćeš ručno da ga dodaš.",
+  "deleteUserRelayConfirm": "Da",
+  "deleteUserRelayCancel": "Ne",
+  "@_comment_session_timeout": "Session timeout message",
+  "sessionTimeoutMessage": "Nije bilo odgovora, proveri vezu i pokušaj ponovo kasnije",
+  "@_comment_import_mnemonic_dialog": "Import Mnemonic Dialog strings",
+  "importMostroUserDialogTitle": "Uvezi korisnika",
+  "importMostroUserInfo1": "Ovo su tvoje tajne reči, jedini način da povratiš nalog ako izgubiš pristup aplikaciji ili želiš svoj identitet u drugoj aplikaciji.",
+  "importMostroUserInfo2": "Pažljivo ih zapiši i čuvaj na sigurnom, privatnom mestu. Nikome ih ne pokazuj.",
+  "importMostroUserInfo3": "Ako izgubiš ove reči, trajno ćeš izgubiti pristup nalogu.",
+  "secretWordsLabel": "Tajne reči",
+  "secretWordsPlaceholder": "Unesi svojih 12 tajnih reči razdvojenih razmacima",
+  "invalidMnemonic": "Nevažeća mnemonička fraza. Proveri reči",
+  "@_comment_restore_overlay": "Restore overlay messages",
+  "restoringOrders": "Obnavljanje naloga",
+  "restoreRequestingData": "Zahtev za podacima obnove...",
+  "restoreReceivingOrders": "Primanje naloga...",
+  "restoreLoadingDetails": "Učitavanje detalja naloga...",
+  "restoreProcessingRoles": "Obrada uloga...",
+  "restoreFinalizing": "Završavanje obnove...",
+  "restoreCompleted": "Obnova je završena!",
+  "restoreNoPreviousData": "Nema prethodnih podataka za ovog korisnika na ovom Mostro čvoru",
+  "restoreError": "Greška pri obnovi",
+  "restoreErrorMessage": "Greška pri obnovi podataka korisnika. Proveri vezu i pokušaj ponovo.",
+  "restoreInvalidTradeIndex": "Nevažeći indeks razmene",
+  "restoreServerUnreachable": "Ne možeš da dosegneš svoj Satonero server. Proveri da li daemon radi i da li su njegovi relay-i dostupni sa ovog uređaja.",
+  "@_comment_file_messaging": "File messaging strings",
+  "download": "Preuzmi",
+  "openFile": "Otvori fajl",
+  "encrypted": "Šifrovano",
+  "downloadingFile": "Preuzimanje fajla...",
+  "@_comment_file_confirmation": "File confirmation dialog strings",
+  "confirmFileUpload": "Potvrdi slanje",
+  "sendThisFile": "Poslati ovaj fajl?",
+  "send": "Pošalji",
+  "@_comment_image_decryption": "Image decryption status strings",
+  "decryptingImage": "Dešifrovanje slike...",
+  "failedToLoadImage": "Slika nije mogla da se učita",
+  "imageDecryptionError": "Greška pri dešifrovanju slike",
+  "imageNotAvailable": "Slika nije dostupna",
+  "couldNotOpenFile": "Fajl nije mogao da se otvori",
+  "couldNotOpenFileWithMessage": "Fajl nije mogao da se otvori: {message}",
+  "@couldNotOpenFileWithMessage": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "errorOpeningFile": "Greška pri otvaranju fajla",
+  "errorOpeningFileWithMessage": "Greška pri otvaranju fajla: {error}",
+  "@errorOpeningFileWithMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errorUploadingFile": "Greška pri slanju fajla: {error}",
+  "@errorUploadingFile": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "fileTooLarge": "Fajl je prevelik: {currentSize} MB. Maksimalno: {maxSize} MB",
+  "@fileTooLarge": {
+    "placeholders": {
+      "currentSize": {
+        "type": "String"
+      },
+      "maxSize": {
+        "type": "String"
+      }
+    }
+  },
+  "@_comment_backup_reminder": "Backup reminder notification",
+  "backupAccountReminder": "Moraš da napraviš rezervnu kopiju naloga",
+  "backupAccountReminderMessage": "Sačuvaj svoje tajne reči da bi mogao da povratiš nalog",
+  "@_comment_validation": "Input validation messages",
+  "invalidKeyFormat": "Nevažeći format ključa",
+  "@_comment_logging_ui": "Logging UI strings",
+  "logCapture": "Snimanje logova",
+  "capturingLogs": "Logovi se snimaju",
+  "captureDisabled": "Snimanje isključeno",
+  "performanceWarning": "Upozorenje o performansama",
+  "performanceWarningMessage": "Uključivanje snimanja logova može uticati na performanse aplikacije. Uključi ovu opciju samo za otklanjanje problema.",
+  "enable": "Uključi",
+  "logsReport": "Izveštaj logova",
+  "clearLogs": "Obriši logove",
+  "totalLogs": "{count} logova",
+  "@totalLogs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maxEntries": "Maks. {count} unosa",
+  "@maxEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchLogs": "Pretraži logove...",
+  "allLevels": "Svi",
+  "errors": "Greške",
+  "warnings": "Upozorenja",
+  "info": "Info",
+  "debug": "Debug",
+  "noLogsAvailable": "Nema logova",
+  "logsWillAppearHere": "Logovi će se pojaviti ovde kada je snimanje uključeno",
+  "copyLog": "Kopiraj log",
+  "logCopied": "Log je kopiran u međuspremnik",
+  "saveToDevice": "Sačuvaj na uređaj",
+  "saveFile": "Sačuvaj fajl",
+  "shareReport": "Podeli izveštaj",
+  "shareLogs": "Podeli logove",
+  "logsExportTitle": "Izvoz logova",
+  "exportFailed": "Izvoz nije uspeo",
+  "logsSavedTo": "Logovi su sačuvani u {path}",
+  "@logsSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "saveFailed": "Čuvanje nije uspelo",
+  "clearLogsConfirmation": "Ovo će trajno obrisati sve snimljene logove. Radnja se ne može poništiti.",
+  "logsCleared": "Logovi su obrisani",
+  "shareFeatureComingSoon": "Funkcija deljenja dolazi u fazi 2",
+  "devTools": "Alati za razvoj",
+  "devToolsWarning": "Samo za otklanjanje problema",
+  "viewAndExportLogs": "Pregledaj i izvezi logove aplikacije",
+  "saveLogs": "Sačuvaj logove",
+  "logsExportSuccess": "Logovi su uspešno izvezeni",
+  "logsExportError": "Izvoz logova nije uspeo",
+  "shareLogsError": "Logovi nisu mogli da se podele",
+  "exportSettings": "Izvoz podešavanja",
+  "logsHeaderTitle": "Logovi aplikacije Satonero",
+  "logsGeneratedLabel": "Generisano",
+  "logsTotalLabel": "Ukupno logova",
+  "logsShareSubject": "Satonero logovi",
+  "logsShareText": "Logovi aplikacije Satonero",
+  "pushNotifications": "Push obaveštenja",
+  "pushNotificationsDescription": "Primaj obaveštenja o promenama na tvojim razmenama, čak i kad je aplikacija zatvorena.",
+  "pushNotificationsNotSupported": "Push obaveštenja nisu podržana na ovoj platformi.",
+  "pushNotificationsNotConfigured": "Push obaveštenja nisu podešena u ovoj verziji aplikacije Satonero.",
+  "notificationPreferences": "Podešavanja obaveštenja",
+  "notificationSound": "Zvuk",
+  "notificationSoundDescription": "Pusti zvuk kad stigne obaveštenje",
+  "notificationVibration": "Vibracija",
+  "notificationVibrationDescription": "Zavibriraj kad stigne obaveštenje",
+  "privacyInfo": "Podaci o privatnosti",
+  "pushNotificationsPrivacyInfo": "Satonero koristi push obaveštenja koja čuvaju privatnost. Sadržaj tvojih poruka nikada se ne deli sa trećim stranama.",
+  "privacyBulletSilentPush": "Tiha push obaveštenja — sadržaj poruke se ne šalje preko Firebase-a",
+  "privacyBulletEncryptedTokens": "Tokeni uređaja se šifruju pre registracije",
+  "privacyBulletLocalDecryption": "Sve poruke se dešifruju lokalno na tvom uređaju",
+  "notificationSettings": "Podešavanja obaveštenja",
+  "notificationSettingsDescription": "Podesi push obaveštenja",
+  "fixedPriceDisabledForRange": "Fiksna cena nije dostupna za naloge sa rasponom. Ukloni maksimalni iznos da bi koristio fiksnu cenu.",
+  "@_comment_chat_error_screens": "Chat Error Screen Strings",
+  "sessionNotFound": "Sesija nije pronađena",
+  "unableToLoadChatSession": "Nije moguće učitati čet sesiju za ovaj nalog",
+  "peerInformationUnavailable": "Podaci o drugoj strani nisu dostupni",
+  "chatPartnerCouldNotBeLoaded": "Podaci o sagovorniku nisu mogli da se učitaju",
+  "selectMostroNode": "Izaberi Mostro čvor",
+  "mostroNodeDescription": "Izaberi Mostro čvor na kome želiš da trguješ",
+  "serverNode": "Server",
+  "serverNodeDescription": "Poveži se na Mostro čvor tako što ćeš uneti njegov javni ključ (npub).",
+  "addYourServer": "Dodaj svoj server",
+  "trustedNodesSection": "Pouzdani čvorovi",
+  "customNodesSection": "Prilagođeni čvorovi",
+  "addCustomNode": "Dodaj prilagođeni čvor",
+  "addCustomNodeTitle": "Dodaj prilagođeni čvor",
+  "enterNodePubkey": "Javni ključ",
+  "enterNodeName": "Naziv (opciono)",
+  "pubkeyHint": "Hex ili npub format",
+  "nodeNameHint": "Naziv čvora",
+  "nodeAlreadyExists": "Ovaj čvor već postoji",
+  "invalidPubkeyFormat": "Nevažeći format javnog ključa. Unesi 64-znakovni hex ili npub",
+  "nodeAddedSuccess": "Čvor je uspešno dodat",
+  "nodeRemovedSuccess": "Čvor je uklonjen",
+  "nodeRemoveFailed": "Čvor nije mogao da se ukloni, pokušaj ponovo",
+  "cannotRemoveActiveNode": "Ne možeš ukloniti trenutno aktivan čvor",
+  "deleteCustomNodeTitle": "Ukloni prilagođeni čvor",
+  "deleteCustomNodeMessage": "Da li si siguran da želiš da ukloniš ovaj prilagođeni čvor?",
+  "deleteCustomNodeConfirm": "Ukloni",
+  "deleteCustomNodeCancel": "Otkaži",
+  "switchingToNode": "Prebacivanje na {nodeName}...",
+  "@switchingToNode": {
+    "placeholders": {
+      "nodeName": {
+        "type": "String"
+      }
+    }
+  },
+  "nodeSwitchedSuccess": "Prebačeno na {nodeName}",
+  "@nodeSwitchedSuccess": {
+    "placeholders": {
+      "nodeName": {
+        "type": "String"
+      }
+    }
+  },
+  "errorSwitchingNode": "Greška pri prebacivanju čvora, pokušaj ponovo",
+  "trusted": "Pouzdan",
+  "noCustomNodesYet": "Još nema dodatih prilagođenih čvorova",
+  "pubkeyRequired": "Javni ključ je obavezan",
+  "tapToSelectNode": "Dodirni da promeniš",
+  "nodeNotRespondingReverted": "Čvor ne odgovara, vraćeno na prethodni čvor",
+  "wallet": "Novčanik",
+  "walletDescription": "Poveži svoj Lightning novčanik preko NWC-a",
+  "connectWallet": "Poveži novčanik",
+  "disconnectWallet": "Prekini vezu novčanika",
+  "walletConnected": "Povezano",
+  "walletDisconnected": "Nije povezano",
+  "walletBalance": "Stanje",
+  "pasteNwcUri": "Nalepi NWC URI",
+  "scanQrCode": "Skeniraj QR kod",
+  "scanQrCodeComingSoon": "QR skener uskoro stiže",
+  "connecting": "Povezivanje...",
+  "walletInfo": "Podaci o novčaniku",
+  "walletSettings": "Podešavanja novčanika",
+  "nwcConnectionError": "Greška veze",
+  "invalidNwcUri": "Nevažeći NWC URI",
+  "walletDisconnectConfirm": "Da li si siguran da želiš da prekineš vezu sa novčanikom?",
+  "connectWalletDescription": "Poveži svoj Lightning novčanik pomoću Nostr Wallet Connect (NWC) URI-ja da vidiš stanje i upravljaš uplatama.",
+  "refreshBalance": "Osveži stanje",
+  "payWithWallet": "Plati novčanikom",
+  "nwcPaymentSending": "Slanje uplate...",
+  "nwcPaymentSuccess": "Uplata uspešna!",
+  "nwcPaymentFailed": "Uplata nije uspela. Pokušaj ponovo.",
+  "nwcPaymentTimeout": "Uplata je istekla. Pokušaj ponovo ili plati ručno.",
+  "nwcInsufficientBalance": "Nedovoljno sredstava u novčaniku",
+  "nwcRateLimited": "Novčanik je privremeno ograničen. Sačekaj trenutak.",
+  "nwcQuotaExceeded": "Prekoračen limit potrošnje novčanika",
+  "nwcRetryPayment": "Pokušaj uplatu ponovo",
+  "nwcPayManually": "Plati ručno",
+  "nwcShowInvoice": "Prikaži invoice",
+  "nwcPreimageLabel": "Preimage",
+  "nwcGenerateWithWallet": "Generiši novčanikom",
+  "nwcInvoiceGenerating": "Generisanje invoice-a...",
+  "nwcInvoiceGenerated": "Invoice generisan!",
+  "nwcInvoiceFailed": "Generisanje invoice-a nije uspelo. Pokušaj ponovo.",
+  "nwcInvoiceTimeout": "Generisanje invoice-a je isteklo. Pokušaj ponovo ili unesi ručno.",
+  "nwcConfirmInvoice": "Potvrdi i pošalji",
+  "nwcRetryInvoice": "Pokušaj ponovo",
+  "nwcEnterManually": "Unesi ručno",
+  "nwcConnectionUnstable": "Veza nestabilna",
+  "nwcReconnecting": "Ponovno povezivanje...",
+  "nwcBalanceTooLow": "Stanje u novčaniku je niže od iznosa uplate",
+  "nwcCheckingBalance": "Provera stanja...",
+  "nwcReceiptAmount": "Iznos",
+  "nwcReceiptFees": "Naknade rutiranja",
+  "nwcReceiptTotal": "Ukupno",
+  "nwcReceiptTimestamp": "Vreme",
+  "nwcReceiptDone": "Gotovo",
+  "nwcPreimageCopied": "Preimage je kopiran u međuspremnik",
+  "nwcPaymentReceived": "Uplata primljena!",
+  "nwcPaymentSent": "Uplata poslata!",
+  "nwcNotificationPaymentReceived": "Primljeno {amount} sats",
+  "@nwcNotificationPaymentReceived": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "nwcNotificationPaymentSent": "Poslato {amount} sats",
+  "@nwcNotificationPaymentSent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lnAddressConfirmTitle": "Primanje sats preko Lightning adrese",
+  "lnAddressConfirmDescription": "Tvoja Lightning adresa koristiće se za primanje sats za ovu razmenu.",
+  "lnAddressConfirmButton": "Koristi ovu adresu",
+  "lnAddressEnterManually": "Unesi invoice ručno",
+  "lnAddressConfirmHeader": "Tvoja Lightning adresa koristiće se za primanje uplate za nalog {orderId}.",
+  "@lnAddressConfirmHeader": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraPermissionDenied": "Potrebna je dozvola za kameru da bi skenirao QR kodove",
+  "toggleTorch": "Uključi/isključi blic",
+  "switchCamera": "Promeni kameru",
+  "deepLinkDifferentMostroTitle": "Druga Mostro instanca",
+  "deepLinkDifferentMostroBody": "Ovaj nalog je napravljen na drugom Mostro čvoru. Želiš li da se prebaciš na taj Mostro i pogledaš nalog?",
+  "deepLinkDifferentMostroFrom": "Nalog sa:",
+  "deepLinkDifferentMostroCurrent": "Trenutno povezan na:",
+  "deepLinkSwitchAndView": "Prebaci se i prikaži",
+  "chooseYourCommunity": "Izaberi svoju zajednicu",
+  "communitySearchHint": "Pretraži zajednice...",
+  "communityFee": "Naknada",
+  "communityRange": "Raspon",
+  "useCustomNode": "Koristi prilagođeni čvor",
+  "communityLoadingError": "Podaci o zajednici nisu mogli da se učitaju",
+  "communityRetry": "Pokušaj ponovo",
+  "noCommunityResults": "Zajednice nisu pronađene",
+  "communityFormatSats": "{amount} sats",
+  "@communityFormatSats": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "communityAllCurrencies": "Sve valute",
+  "communityDisclaimerTitle": "Važno",
+  "communityDisclaimerBody": "Satonero je nezavisna aplikacija. Nije odgovorna za usluge, ponašanje ni razmene nezavisnih operatora čvorova. Svaki operator čvora upravlja svojim čvorom i podacima.",
+  "communityDisclaimerAccept": "Prihvati",
+  "tooManyRequests": "Previše zahteva, pokušaj ponovo kasnije.",
+  "tradeHistory": "Istorija razmena",
+  "tradeHistoryDescription": "Izaberi koliko dugo da čuvaš završene razmene. Starije razmene će biti automatski uklonjene.",
+  "tradeHistoryInfoText": "Ovo podešavanje određuje koliko dugo se tvoje sesije razmene i poruke čuvaju na uređaju. Nakon izabranog perioda, automatski se brišu.",
+  "oneWeek": "1 nedelja",
+  "oneMonth": "1 mesec",
+  "threeMonths": "3 meseca",
+  "sixMonths": "6 meseci",
+  "oneYear": "1 godina",
+  "never": "Nikada",
+  "addBondInvoiceTitle": "Preuzmi svoj deo",
+  "addBondInvoiceMessage": "Pobedio si u sporu. Pošalji Lightning invoice da preuzmeš svoj deo zaplenjenog depozita protiv zloupotrebe.",
+  "addBondInvoiceWonLine": "Pobedio si u sporu za nalog {order_id}.",
+  "@addBondInvoiceWonLine": {
+    "placeholders": {
+      "order_id": {
+        "type": "String",
+        "description": "The order ID"
+      }
+    }
+  },
+  "addBondInvoiceSubmitLine": "Pošalji Lightning invoice na {amount} sats da preuzmeš svoj deo depozita protiv zloupotrebe.",
+  "@addBondInvoiceSubmitLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount of satoshis"
+      }
+    }
+  },
+  "addBondInvoiceDeadline": "Moraš da ga preuzmeš pre {date}.",
+  "@addBondInvoiceDeadline": {
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The claim deadline"
+      }
+    }
+  },
+  "addBondInvoiceInputLabel": "Lightning invoice",
+  "addBondInvoiceInputHint": "Nalepi svoj bolt11 invoice ovde",
+  "addBondInvoiceButton": "PREUZMI",
+  "addBondInvoiceSubmitButton": "POŠALJI INVOICE",
+  "addBondInvoiceFailedToSubmit": "Invoice nije mogao da se pošalje. Pokušaj ponovo.",
+  "bondPayoutBadge": "ISPLATA NA ČEKANJU",
+  "bondPayoutInProgressBadge": "ISPLATA U TOKU",
+  "bondInvoiceAcceptedMessage": "Mostro je prihvatio Lightning invoice koji si poslao za svoj deo depozita protiv zloupotrebe. Sačekaj da uplata bude završena.",
+  "bondPayoutCompletedMessage": "Primio si uplatu svog dela depozita protiv zloupotrebe.",
+  "bondPayoutCompletedWithRating": "Primio si uplatu svog dela depozita protiv zloupotrebe. Možeš oceniti drugu stranu.",
+  "bondPayoutCloseButton": "ZATVORI",
+  "errorLoadingBondPayout": "Greška pri učitavanju podataka o isplati",
+  "antiAbuseBond": "Depozit protiv zloupotrebe",
+  "antiAbuseBondExplanation": "Depozit protiv zloupotrebe je opcion mehanizam koji neki Mostro čvorovi koriste da razmene budu sigurnije. Kad uđeš u razmenu, ostavljaš mali iznos sats kao zalog koji dobijaš nazad ako sve prođe kako treba.",
+  "bondStatusLabel": "Status",
+  "bondStatusExplanation": "Da li ovaj čvor zahteva depozit protiv zloupotrebe za trgovanje. „Isključeno“ znači da depozit nije potreban.",
+  "bondEnabled": "Uključeno",
+  "bondDisabled": "Isključeno",
+  "bondAppliesToLabel": "Odnosi se na",
+  "bondAppliesToExplanation": "Koja strana mora da uplati depozit: prihvatioci, osnivači ili obe.",
+  "bondAppliesToTakers": "Prihvatioci",
+  "bondAppliesToMakers": "Osnivači",
+  "bondAppliesToBoth": "Osnivači i prihvatioci",
+  "bondAmountLabel": "Iznos depozita",
+  "bondAmountExplanation": "Veličina depozita: procenat iznosa naloga, sa minimalnim iznosom u sats. Primenjuje se veći od dva.",
+  "bondAmountValue": "{percent}% iznosa naloga (min. {min} sats)",
+  "@bondAmountValue": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "bondSlashOnTimeoutLabel": "Zapliti pri isteku",
+  "bondSlashOnTimeoutExplanation": "Da li tvoj depozit može da se zadrži ako propustiš rok (na primer, ne platiš ili ne pošalješ invoice na vreme). Ako je „Ne“, depozit se zadržava samo odlukom u sporu.",
+  "bondNodeShareLabel": "Deo čvora",
+  "bondNodeShareExplanation": "Ako se depozit zadrži, deo koji čvor zadržava. Ostatak se isplaćuje poštenoj drugoj strani.",
+  "bondClaimWindowLabel": "Rok za preuzimanje",
+  "bondClaimWindowExplanation": "Ako si poštena strana kad se depozit zadrži, koliko dana imaš da preuzmeš svoj deo pre nego što propadne.",
+  "bondClaimWindowValue": "{days, plural, =1{1 dan} other{{days} dana}}",
+  "@bondClaimWindowValue": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "appearance": "Izgled",
+  "appearanceDescription": "Izaberi kako Satonero izgleda. Tamna koristi duboko OLED crnu, svetla koristi površine sa velikim kontrastom.",
+  "themeSystem": "Po sistemu",
+  "themeLight": "Svetla",
+  "themeDark": "Tamna",
+  "themeBitcoin": "Bitcoin",
+  "settingsSectionPayments": "Plaćanja",
+  "settingsSectionNetwork": "Mreža",
+  "settingsSectionHelp": "Pomoć",
+  "support": "Podrška",
+  "supportChannelsDescription": "Opšti kanali podrške Mostro-a. Svaka zajednica je nezavisna i podršku pruža na svojim kanalima.",
+  "supportChannelsNote": "Linkovi se otvaraju u odgovarajućoj aplikaciji na uređaju.",
+  "aboutAppTagline": "P2P razmena",
+  "cashuMint": "Cashu mint",
+  "cashuMintDescription": "Izaberi Cashu mint koji će čuvati escrow za ovaj nalog.",
+  "selectCashuMint": "Izaberi mint",
+  "cashuEscrowMode": "Escrow režim",
+  "escrowLightning": "Lightning",
+  "escrowCashu": "Cashu",
+  "cashuMintNotSelected": "Izaberi Cashu mint",
+  "cashuMintTrustNotice": "Poveravaš ovom mintu da čuva escrow dok se razmena ne zаvrši.",
+  "@cashuMintTrustNotice": {},
+  "escrowLocktimeLabel": "Escrow vreme zaključavanja",
+  "@escrowLocktimeLabel": {},
+  "escrowLocktimeDays": "{count, plural, =1{1 dan} other{{count} dana}}",
+  "@escrowLocktimeDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cashuMintWallet": "Cashu Mint novčanik",
+  "cashuWalletDescription": "Tvoj odvojeni Cashu ecash novčanik i mint escrow — nezavisno od tvog Lightning novčanika.",
+  "cashuWalletBackendUnknown": "Čeka se info o čvoru…",
+  "cashuWalletMints": "Mint-ovi",
+  "cashuWalletOpenMint": "Ovaj čvor prihvata bilo koji javni mint.",
+  "cashuWalletNoMints": "Nema oglašenih mintova.",
+  "cashuWalletNativeLibrary": "Native biblioteka novčanika",
+  "cashuWalletNativeAvailable": "Uključena u ovu verziju",
+  "cashuWalletNativeUnavailable": "Nije uključena u ovu verziju",
+  "cashuWalletNativeChecking": "Provera…",
+  "cashuWalletCapabilities": "Mogućnosti",
+  "cashuWalletP2pkTitle": "NUT-11 P2PK 2-of-3 escrow",
+  "cashuWalletP2pkDescription": "Zaključavanje, oslobađanje, otkazivanje i vraćanje escrow tokena ključevima kupca, prodavca i escrow-a.",
+  "cashuWalletComingSoon": "Klijentska mint sesija i čuvanje proof-ova dolaze u budućoj verziji. Trenutno povezani čvor obavlja escrow kriptografiju, a mint izaberi u nastavku.",
+  "cashuWalletLightningNotice": "Povezani čvor koristi Lightning escrow. Prebaci se na Cashu čvor da vidiš njegove mintove ovde.",
+  "amountSingle": "Pojedinačno",
+  "amountRange": "Raspon",
+  "minAmount": "Minimalni iznos",
+  "fixed": "Fiksno",
+  "cashuWalletBalance": "Stanje",
+  "cashuWalletSync": "Sinhronizuj sa mintom",
+  "cashuWalletSyncing": "Sinhronizacija…",
+  "cashuWalletReceive": "Primi",
+  "cashuWalletSend": "Pošalji",
+  "cashuWalletRedeem": "Unovči token",
+  "cashuWalletCustomMint": "URL prilagođenog minta",
+  "cashuWalletConnect": "Poveži",
+  "cashuWalletNoMintSelected": "Izaberi ili unesi mint da omogućiš Primi, Pošalji i Sinhronizuj.",
+  "cashuWalletNativeUnavailableNotice": "Native novčanik nije uključen u ovoj verziji, pa su Primi, Pošalji i Sinhronizacija nedostupni.",
+  "cashuWalletReceiveTitle": "Primi sats",
+  "cashuWalletAmountLabel": "Iznos (sats)",
+  "cashuWalletCreateInvoice": "Napravi invoice",
+  "cashuWalletInvoiceTitle": "Plati ovaj Lightning invoice",
+  "cashuWalletInvoiceHint": "Plati iz bilo kog Lightning novčanika, zatim kreiraj tokene ovde.",
+  "cashuWalletMintTokens": "Platio sam — kreiraj tokene",
+  "cashuWalletSendTitle": "Pošalji sats",
+  "cashuWalletInvoiceFieldLabel": "Lightning invoice (BOLT11)",
+  "cashuWalletInvoiceFieldHint": "lnbc…",
+  "cashuWalletSendAction": "Pošalji",
+  "cashuWalletRedeemTitle": "Unovči Cashu token",
+  "cashuWalletTokenLabel": "Cashu token",
+  "cashuWalletTokenHint": "cashuA…",
+  "cashuWalletRedeemAction": "Unovči",
+  "cashuWalletErrorTitle": "Greška Cashu novčanika",
+  "cashuWalletMinted": "Kreirano {amount} sats",
+  "@cashuWalletMinted": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cashuWalletSent": "Plaćeno {amount} sats",
+  "@cashuWalletSent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cashuWalletReceived": "Primljeno {amount} sats",
+  "@cashuWalletReceived": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cashuWalletSyncDone": "Sinhronizovano — stanje {amount} sats",
+  "@cashuWalletSyncDone": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "cashuWalletFreed": "Oslobođeno {amount} sats iz otkazanih proof-ova",
+  "@cashuWalletFreed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "telegramNotifications": "Telegram obaveštenja",
+  "telegramNotificationsDescription": "Poveži svoj Telegram nalog da primaš promene kupovine, prodaje i escrow-a direktno u Telegramu. Samo za čitanje: ne možeš da trguješ iz Telegrama.",
+  "telegramBotNotConfigured": "Telegram nije podešen u ovoj verziji aplikacije Satonero.",
+  "telegramTokenLabel": "Token bota",
+  "telegramConnect": "Poveži",
+  "telegramOpenBot": "Otvori mog Telegram bota",
+  "telegramDisconnect": "Prekini vezu",
+  "telegramStatusConnected": "Povezano sa @{bot}",
+  "telegramStatusPending": "Bot @{bot} je sačuvan — pritisni /start u Telegramu",
+  "telegramStatusError": "Telegram greška",
+  "telegramStatusNotConnected": "Nije povezano",
+  "telegramTokenSaved": "Token bota je sačuvan",
+  "telegramPressStart": "Bot je sačuvan — otvori ga u Telegramu i pritisni /start",
+  "telegramTokenInvalid": "Nevažeći token bota",
+  "@telegramStatusConnected": {
+    "placeholders": {
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "@telegramStatusPending": {
+    "placeholders": {
+      "bot": {
+        "type": "String"
+      }
+    }
+  },
+  "telegramLinkFailed": "Telegram nije mogao da se poveže sada. Pokušaj ponovo.",
+  "telegramLinking": "Povezivanje…",
+  "telegramLinkTimeout": "Nema odgovora od tvog servera. Proveri da li je online i pokušaj ponovo.",
+  "telegramLinkRateLimited": "Previše pokušaja. Sačekaj trenutak i pokušaj ponovo.",
+  "telegramLinkUnavailable": "Telegram nije omogućen na tvom Satonero serveru.",
+  "telegramLinkUnreachable": "Telegram trenutno nije dostupan. Pokušaj ponovo za trenutak.",
+  "telegramBotNotConnected": "Prvo poveži Telegram bota da bi uključio obaveštenja.",
+  "updaterCheckForUpdates": "Proveri ažuriranja",
+  "updaterUpToDate": "Ažurno",
+  "updaterChecking": "Provera ažuriranja…",
+  "updaterUpdateAvailable": "Ažuriranje dostupno",
+  "updaterVersionTransition": "Verzija {current} → {nextVersion}",
+  "@updaterVersionTransition": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "nextVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "updaterDownloadAndInstall": "Preuzmi i instaliraj",
+  "updaterMenuTitle": "Ažuriranje",
+  "updaterMenuDescription": "Proveri novu verziju i instaliraj je",
+  "shareSatoneroTitle": "Podeli Satonero",
+  "shareSatoneroCardDescription": "Pozovi prijatelje na Satonero",
+  "shareSatoneroSubtitle": "Peer-to-peer Bitcoin tržište",
+  "shareSatoneroAction": "Podeli Satonero",
+  "shareSatoneroCopy": "Kopiraj link",
+  "shareSatoneroCopied": "Link je kopiran",
+  "shareSatoneroScanHint": "Skeniraj da preuzmeš najnoviju verziju",
+  "shareSatoneroMessage": "Brz način da pozoveš prijatelje na Satonero.",
+  "shareSatoneroMessageBody": "Pridruži mi se na Satonero! Preuzmi aplikaciju ovde.",
+  "updaterProgress": "Preuzimanje… {percent}%",
+  "@updaterProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updaterVerifying": "Provera preuzimanja…",
+  "updaterError": "Ažuriranje nije uspelo",
+  "updaterDownloadFailed": "Preuzimanje nije uspelo",
+  "updaterDigestMismatch": "Neispravan digest — fajl nije instaliran",
+  "updaterNetworkError": "GitHub nije dostupan. Proveri vezu.",
+  "updaterNoAbi": "Nema izdanja za arhitekturu ovog uređaja",
+  "updaterInstalling": "Instalacija… potvrdi u Android dijalogu",
+  "updaterCancelHint": "Možeš da otkažeš u svakom trenutku u Android dijalogu",
+  "updaterPermissionNeeded": "Dozvoli instalaciju nepoznatih aplikacija da ažuriraš Satonero",
+  "updaterLatestShort": "Satonero je ažuran",
+  "marketplace": "Marketplace",
+  "marketRefresh": "Osveži",
+  "marketCreateListing": "Objavi oglas",
+  "marketSearchHint": "Pretraži oglase",
+  "marketAllCategories": "Sve",
+  "marketNoListingsYet": "Još nema oglasa",
+  "marketNoMatchingListings": "Nema oglasa koji odgovaraju",
+  "marketListingTitle": "Oglas",
+  "marketListingId": "Oglas",
+  "marketDescription": "Opis",
+  "marketLocation": "Lokacija",
+  "marketWebsite": "Sajt / reference",
+  "marketSeller": "Prodavac",
+  "marketContactSeller": "Kontaktiraj prodavca",
+  "marketOpenEscrow": "Otvori escrow",
+  "marketEscrowDisclaimer": "Escrow zaključava sats kupca dok razmena ne bude završena. Uvek proveri drugu stranu i pregledaj robu pre potvrde.",
+  "marketEditListing": "Izmeni",
+  "marketDeleteListing": "Obriši",
+  "marketReportListing": "Prijavi",
+  "marketDeleteListingTitle": "Obrisati oglas?",
+  "marketDeleteListingBody": "Ova radnja se ne može poništiti.",
+  "marketDeleteListingError": "Oglas nije mogao da se obriše",
+  "marketFieldTitle": "Naslov",
+  "marketFieldCategory": "Kategorija",
+  "marketFieldPriceSats": "Cena (sats)",
+  "marketFieldPriceInvalid": "Unesi važeći iznos u sats",
+  "marketFieldFiatOptional": "Približno u fiatu (opciono)",
+  "marketFieldFiatHelper": "Prikazuje se samo kao orijentacija",
+  "marketFieldDescription": "Opis",
+  "marketFieldRequired": "Ovo polje je obavezno",
+  "marketFieldLocationOptional": "Grad / lokacija (opciono)",
+  "marketFieldUrlOptional": "Sajt (opciono)",
+  "marketFieldUrlInvalid": "Unesi važeći http(s) URL",
+  "marketFieldPhotos": "Fotografije",
+  "marketPhotoGallery": "Galerija",
+  "marketPhotoCamera": "Kamera",
+  "marketPhotoPickError": "Fotografija nije mogla da se izabere",
+  "marketPublish": "Objavi",
+  "marketListingPublished": "Oglas je objavljen",
+  "marketListingPublishError": "Oglas nije mogao da se objavi",
+  "marketReportListingTitle": "Prijavi oglas",
+  "marketReportListingBody": "Obrati se podršci i navedi oglas #{id}.",
+  "@marketReportListingBody": {
+    "placeholders": {
+      "id": {
+        "type": "String",
+        "description": "Marketplace listing id"
+      }
+    }
+  },
+  "marketKeyNotReady": "Ključevi još nisu spremni. Pokušaj ponovo.",
+  "delete": "Obriši",
+  "marketLayout": "Raspored kartica",
+  "marketLayoutOne": "1 po redu",
+  "marketLayoutTwo": "2 po redu",
+  "marketLayoutThree": "3 po redu",
+  "marketSubcategory": "Podkategorija",
+  "marketExtraFields": "Detalji",
+  "marketReviewTitle": "Pregled oglasa",
+  "marketReviewAndPublish": "Pregledaj i objavi",
+  "marketPhotoCount": "{count, plural, =1{1 fotografija} other{{count} fotografija}}",
+  "@marketPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "Number of photos attached to the listing"
+      }
+    }
+  },
+  "marketPayWithLightning": "Plati Lightning-om",
+  "marketShare": "Podeli",
+  "marketReport": "Prijavi",
+  "marketSellerReputation": "Reputacija prodavca",
+  "marketNoReviewsYet": "Još nema ocena. Budi prvi!",
+  "marketNoReviews": "0 ocena",
+  "marketWebsiteOrReferences": "Sajt ili reference",
+  "marketListingPriceLabel": "Cena",
+  "marketCopy": "Kopiraj",
+  "marketCopied": "Kopirano u međuspremnik",
+  "marketListingNotFound": "Oglas nije pronađen",
+  "marketLoadingListing": "Učitavanje oglasa…",
+  "marketRateSeller": "Oceni prodavca",
+  "marketContactNeedsOrder": "Čet u Satoneru je vezan za razmenu. Otvori Lightning nalog za ovaj oglas da započneš razgovor sa prodavcem.",
+  "marketRateNeedsTrade": "Prodavca možeš oceniti nakon završene razmene sa njim. Za ovaj oglas još nema završene razmene.",
+  "marketListingPublishedLocalOnly": "Oglas je sačuvan na ovom uređaju. Dostava preko relay-a još nije potvrđena — biće sinhronizovana kad neki relay bude dostupan.",
+  "marketListingPublishedNoPhoto": "Oglas je objavljen, ali fotografija nije mogla da se pošalje.",
+  "marketPayProduct": "Proizvod",
+  "marketPaySeller": "Prodavac",
+  "marketPayAmount": "Iznos",
+  "marketPayFiat": "≈ fiat",
+  "marketPayDirectTitle": "Direktno",
+  "marketPayDirectSubtitle": "Platiš prodavcu direktno — bez escrow-a, veruješ prodavcu",
+  "marketPayEscrowTitle": "Uz escrow",
+  "marketPayEscrowSubtitle": "Sats ostaju zaključani dok ne potvrdiš da si primio robu",
+  "marketPayWarning": "Lightning uplate se ne mogu poništiti. Proveri da li zaista želiš da kupiš ovaj proizvod/uslugu.",
+  "marketPayBuy": "Kupi",
+  "marketPayJustChat": "Samo ćaskaj",
+  "marketLightningPayment": "Lightning plaćanje",
+  "marketEscrowInfoTitle": "Kako radi escrow",
+  "marketEscrowInfoBody": "Escrow te štiti kad kupuješ od nekoga koga još ne poznaješ.\n\nTvoji sats su zaključani preko Lightning-a za dogovoreni iznos — ne idu još prodavcu. Prodavac vidi da je novac zaključan i šalje robu ili obavlja uslugu. Kad robu dobiješ i proveriš da je sve u redu, potvrdiš prijem i sats se oslobađaju prodavcu.\n\nAko nešto krene po zlu — roba ne stigne ili ne odgovara opisu — nemoj da potvrdiš. Možeš da otkažeš ili otvoriš spor i administrator pomaže u rešavanju. Dok je razmena otvorena, prodavac ne može sam da uzme novac.\n\nEscrow smanjuje rizik od prevare, ali nije garancija: uvek proveri drugu stranu i tačno opiši ono što prodaješ.",
+  "marketEscrowInfoGotIt": "Razumem",
+  "marketRateService": "Usluga:",
+  "marketRateProduct": "Proizvod/usluga:",
+  "marketRateGood": "Dobro",
+  "marketRateAverage": "Prosečno",
+  "marketRateBad": "Loše",
+  "marketRateCommentHint": "Komentar (opciono)",
+  "marketRatePublish": "Objavi",
+  "marketRateSubmitted": "Ocena je poslata",
+  "marketRateFailed": "Ocena nije mogla da se pošalje",
+  "marketRateAlreadyRated": "Već si ocenio ovu kupovinu.",
+  "marketChatEmpty": "Još nema poruka. Pozdravi prodavca.",
+  "marketChatHint": "Napiši poruku…",
+  "marketChatSend": "Pošalji",
+  "marketChatSendFailed": "Poruka nije mogla da se pošalje",
+  "marketVerifiedPurchase": "Potvrđena kupovina",
+  "marketDirectBuyMessage": "Zdravo! Želim da kupim „{title}“ za {sats} sats direktnom Lightning uplatom. Pošalji mi, molim te, svoj Lightning invoice.",
+  "marketReviewsCount": "{count, plural, =1{1 ocena} other{{count} ocena}}",
+  "@marketDirectBuyMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "sats": {
+        "type": "String"
+      }
+    }
+  },
+  "@marketReviewsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "marketOwnListingNotice": "Ovo je tvoj oglas. Kupci mogu da te kontaktiraju i plate Lightning-om; kupovina ili ocenjivanje sopstvenog oglasa nije moguće.",
+  "marketRateOwnListing": "Ne možeš oceniti svoj oglas. Ocene daju kupci posle završene kupovine.",
+  "marketSellerUnknownNotice": "Prodavac ovog oglasa još nije poznat. Otvori oglas ponovo kad se sinhronizuje sa relay-a.",
+  "marketInbox": "Poruke",
+  "marketInboxEmpty": "Još nema Marketplace razgovora. Otvori oglas i pritisni Kontaktiraj prodavca.",
+  "marketYouPrefix": "Ti: ",
+  "marketChatSyncFailed": "Poruke nisu mogle da se sinhronizuju. Proveri vezu sa relay-om.",
+  "marketChatRetry": "Pokušaj ponovo",
+  "notificationCategories": "Kategorije obaveštenja",
+  "notificationCategoriesDescription": "Izaberi koja obaveštenja želiš da primaš. Svaka kategorija radi nezavisno.",
+  "notifyBitcoinTrading": "Bitcoin trgovanje",
+  "notifyBitcoinTradingDescription": "Novi zahtevi za razmenu i promene statusa tvojih Bitcoin naloga.",
+  "notifyTradeChat": "Čet razmene",
+  "notifyTradeChatDescription": "Poruke od druge strane u razmeni.",
+  "notifyMarketplace": "Marketplace poruke",
+  "notifyMarketplaceDescription": "Nove poruke od kupaca i prodavaca u Marketplace-u.",
+  "notifyDisputesAdmin": "Sporovi i administrator",
+  "notifyDisputesAdminDescription": "Promene u sporovima i poruke od rešavača ili administratora.",
+  "serbianLatin": "Srpski (latinica)"
+}

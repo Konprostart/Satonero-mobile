@@ -250,6 +250,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         return s.portuguese;
       case 'nl':
         return s.dutch;
+      case 'sr_Latn':
+        return s.serbianLatin;
       default:
         return s.systemDefault;
     }

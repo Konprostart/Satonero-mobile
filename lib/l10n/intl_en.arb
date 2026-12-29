@@ -2205,5 +2205,6 @@
   "notifyMarketplace": "Marketplace messages",
   "notifyMarketplaceDescription": "New messages from buyers and sellers in the Marketplace.",
   "notifyDisputesAdmin": "Disputes & Admin",
-  "notifyDisputesAdminDescription": "Dispute updates and messages from a solver or administrator."
+  "notifyDisputesAdminDescription": "Dispute updates and messages from a solver or administrator.",
+  "serbianLatin": "Serbian (Latin)"
 }

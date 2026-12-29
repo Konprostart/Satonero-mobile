@@ -16,6 +16,7 @@ class LanguageSelector extends ConsumerWidget {
     'de': 'german',
     'pt': 'portuguese',
     'nl': 'dutch',
+    'sr_Latn': 'serbianLatin',
   };
 
   @override

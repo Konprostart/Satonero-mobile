@@ -2127,5 +2127,6 @@
   "notifyMarketplace": "Marketplace-Nachrichten",
   "notifyMarketplaceDescription": "Neue Nachrichten von Käufern und Verkäufern im Marketplace.",
   "notifyDisputesAdmin": "Streitfälle & Admin",
-  "notifyDisputesAdminDescription": "Updates zu Streitfällen und Nachrichten von einem Schlichter oder Administrator."
+  "notifyDisputesAdminDescription": "Updates zu Streitfällen und Nachrichten von einem Schlichter oder Administrator.",
+  "serbianLatin": "Serbisch (Latein)"
 }

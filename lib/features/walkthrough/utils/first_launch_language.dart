@@ -12,6 +12,7 @@ const List<({String code, String name})> firstLaunchLanguages = [
   (code: 'de', name: 'Deutsch'),
   (code: 'pt', name: 'Português'),
   (code: 'nl', name: 'Nederlands'),
+  (code: 'sr_Latn', name: 'Srpski (latinica)'),
 ];
 
 /// True when the language screen must be shown before the walkthrough: the

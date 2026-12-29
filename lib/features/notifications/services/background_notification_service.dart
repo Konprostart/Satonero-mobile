@@ -826,6 +826,7 @@ Future<NotificationText> _getLocalizedNotificationText(mostro_action.Action acti
       'fr' => SFr(),
       'pt' => SPt(),
       'nl' => SNl(),
+      'sr_Latn' || 'sr' => SSrLatn(),
       _ => SEn(),
     };
 
@@ -858,6 +859,7 @@ String? _getExpandedText(Map<String, dynamic> values) {
     'fr' => SFr(),
     'pt' => SPt(),
     'nl' => SNl(),
+    'sr_Latn' || 'sr' => SSrLatn(),
     _ => SEn(),
   };
 

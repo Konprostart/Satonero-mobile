@@ -50,6 +50,27 @@ void main() {
     }
   });
 
+
+  test('Serbian Latin ARB translates every English key', () {
+    final sr = jsonDecode(File('lib/l10n/intl_sr_Latn.arb').readAsStringSync())
+        as Map<String, dynamic>;
+    expect(sr['@@locale'], 'sr_Latn');
+    final missing = <String>[];
+    final englishLeftovers = <String>[];
+    for (final k in en.keys) {
+      if (k.startsWith('@')) continue;
+      final v = sr[k];
+      if (v is! String || v.trim().isEmpty) {
+        missing.add(k);
+      } else if (v == en[k] && k != 'mitLicenseText') {
+        englishLeftovers.add(k);
+      }
+    }
+    expect(missing, isEmpty, reason: 'Serbian ARB is missing keys');
+    expect(englishLeftovers, isEmpty,
+        reason: 'Serbian ARB still has untranslated English values');
+  });
+
   test('localeFromCode handles plain and script-tagged codes', () {
     expect(localeFromCode('en'), const Locale('en'));
     expect(localeFromCode('de'), const Locale('de'));
