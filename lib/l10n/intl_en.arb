@@ -2104,5 +2104,22 @@
     }
   },
   "marketKeyNotReady": "Keys are not ready yet. Please try again.",
-  "delete": "Delete"
+  "delete": "Delete",
+  "marketLayout": "Card layout",
+  "marketLayoutOne": "1 per row",
+  "marketLayoutTwo": "2 per row",
+  "marketLayoutThree": "3 per row",
+  "marketSubcategory": "Subcategory",
+  "marketExtraFields": "Details",
+  "marketReviewTitle": "Review listing",
+  "marketReviewAndPublish": "Review & publish",
+  "marketPhotoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
+  "@marketPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "Number of photos attached to the listing"
+      }
+    }
+  }
 }

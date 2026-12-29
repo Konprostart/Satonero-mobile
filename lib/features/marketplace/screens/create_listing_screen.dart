@@ -7,10 +7,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
+import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
+import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import 'package:uuid/uuid.dart';
 
+/// Free listing creation: category → price → title → description → photos →
+/// category details → review → publish.
 class CreateListingScreen extends ConsumerStatefulWidget {
   /// When set, the screen edits an existing (owned) listing.
   final Listing? existing;
@@ -29,10 +34,11 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   final _descriptionController = TextEditingController();
   final _locationController = TextEditingController();
   final _urlController = TextEditingController();
-  final _fiatController = TextEditingController();
   final _picker = ImagePicker();
 
-  String _category = kMarketplaceCategories.first;
+  String? _category;
+  String? _subcategory;
+  final Map<String, TextEditingController> _attrControllers = {};
   final List<String> _photoPaths = [];
   bool _publishing = false;
 
@@ -48,11 +54,23 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       _descriptionController.text = e.description;
       _locationController.text = e.location ?? '';
       _urlController.text = e.url ?? '';
-      _fiatController.text = e.fiatAmount?.toStringAsFixed(2) ?? '';
       _category = kMarketplaceCategories.contains(e.category)
           ? e.category
-          : kMarketplaceCategories.first;
+          : null;
+      _subcategory = e.subcategory;
       _photoPaths.addAll(e.photoUrls);
+      e.attributes.forEach((k, v) {
+        _attrControllers[k] = TextEditingController(text: v);
+      });
+    }
+    // A field's controller is created lazily for the selected category.
+    _ensureAttrControllers();
+  }
+
+  void _ensureAttrControllers() {
+    final fields = marketplaceFields(_category ?? '');
+    for (final f in fields) {
+      _attrControllers.putIfAbsent(f.key, TextEditingController.new);
     }
   }
 
@@ -63,7 +81,9 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     _descriptionController.dispose();
     _locationController.dispose();
     _urlController.dispose();
-    _fiatController.dispose();
+    for (final c in _attrControllers.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -86,8 +106,115 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     }
   }
 
-  Future<void> _publish() async {
+  Map<String, String> _collectedAttrs() {
+    final out = <String, String>{};
+    for (final f in marketplaceFields(_category ?? '')) {
+      final value = _attrControllers[f.key]?.text.trim() ?? '';
+      if (value.isNotEmpty) out[f.key] = value;
+    }
+    return out;
+  }
+
+  Future<void> _reviewAndPublish() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_category == null) return;
+
+    final priceSats = int.parse(_priceController.text.trim());
+    final fiatCode = ref.read(marketplaceFiatCodeProvider);
+    final rate = ref.read(exchangeRateProvider(fiatCode)).asData?.value;
+    final double? fiat = (rate != null && rate > 0)
+        ? priceSats / 100000000 * rate
+        : null;
+
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.colors(context).cardBackground,
+      builder: (ctx) {
+        final colors = AppTheme.colors(ctx);
+        final attrs = _collectedAttrs();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    S.of(ctx)!.marketReviewTitle,
+                    style: TextStyle(
+                      color: colors.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _reviewRow(ctx, S.of(ctx)!.marketFieldCategory,
+                      _subcategory == null ? _category! : '$_category · $_subcategory'),
+                  _reviewRow(ctx, S.of(ctx)!.marketFieldTitle,
+                      _titleController.text.trim()),
+                  _reviewRow(ctx, S.of(ctx)!.marketFieldPriceSats,
+                      '$priceSats sats'),
+                  if (fiat != null)
+                    _reviewRow(ctx, S.of(ctx)!.marketFieldFiatOptional,
+                        '≈ $fiatCode ${fiat.toStringAsFixed(2)}'),
+                  for (final f in marketplaceFields(_category!))
+                    if ((attrs[f.key] ?? '').isNotEmpty)
+                      _reviewRow(ctx, f.label, attrs[f.key]!),
+                  _reviewRow(
+                    ctx,
+                    S.of(ctx)!.marketFieldPhotos,
+                    S.of(ctx)!.marketPhotoCount(_photoPaths.length),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: Text(S.of(ctx)!.marketPublish),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    await _publish(fiatCode: fiatCode, fiatAmount: fiat);
+  }
+
+  Widget _reviewRow(BuildContext context, String label, String value) {
+    final colors = AppTheme.colors(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: TextStyle(color: colors.textSecondary, fontSize: 12),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(color: colors.textPrimary, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _publish({
+    required String fiatCode,
+    required double? fiatAmount,
+  }) async {
     final privateKey = ref.read(currentUserPrivateKeyProvider);
     final pubkey = ref.read(currentUserPublicKeyProvider);
     if (privateKey == null || pubkey == null) {
@@ -101,26 +228,27 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     try {
       final service = ref.read(listingServiceProvider);
 
-      // Upload new local photos (existing URL entries are kept as-is).
       final photos = <String>[];
-      final localPaths = _photoPaths.where((p) => !p.startsWith('http')).toList();
-      final existingUrls = _photoPaths.where((p) => p.startsWith('http')).toList();
+      final localPaths =
+          _photoPaths.where((p) => !p.startsWith('http')).toList();
+      final existingUrls =
+          _photoPaths.where((p) => p.startsWith('http')).toList();
       photos.addAll(existingUrls);
       if (localPaths.isNotEmpty) {
         photos.addAll(await service.uploadPhotos(localPaths));
       }
 
       final id = widget.existing?.id ?? const Uuid().v4();
-      final priceSats = int.parse(_priceController.text.trim());
-      final fiatText = _fiatController.text.trim().replaceAll(',', '.');
       final listing = Listing(
         id: id,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
-        category: _category,
-        priceSats: priceSats,
-        fiatCode: fiatText.isEmpty ? null : 'USD',
-        fiatAmount: fiatText.isEmpty ? null : double.tryParse(fiatText),
+        category: _category!,
+        subcategory: _subcategory,
+        attributes: _collectedAttrs(),
+        priceSats: int.parse(_priceController.text.trim()),
+        fiatCode: fiatAmount == null ? null : fiatCode,
+        fiatAmount: fiatAmount,
         photoUrls: photos,
         location: _locationController.text.trim().isEmpty
             ? null
@@ -157,6 +285,11 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
+    final subcategories = marketplaceSubcategories(_category ?? '');
+    final fields = marketplaceFields(_category ?? '');
+
+    final fiatCode = ref.watch(marketplaceFiatCodeProvider);
+    final rate = ref.watch(exchangeRateProvider(fiatCode)).asData?.value;
 
     return Scaffold(
       backgroundColor: colors.scaffoldBackground,
@@ -172,6 +305,82 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
+            // 1. Category (main + subcategory dropdowns)
+            DropdownButtonFormField<String>(
+              value: _category,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: S.of(context)!.marketFieldCategory,
+              ),
+              items: [
+                for (final c in kMarketplaceCategories)
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text(c, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) {
+                setState(() {
+                  _category = v;
+                  _subcategory = null;
+                });
+                _ensureAttrControllers();
+              },
+              validator: (v) => v == null ? S.of(context)!.marketFieldRequired : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _subcategory,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: S.of(context)!.marketSubcategory,
+              ),
+              items: [
+                for (final s in subcategories)
+                  DropdownMenuItem(
+                    value: s,
+                    child: Text(s, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: subcategories.isEmpty
+                  ? null
+                  : (v) => setState(() => _subcategory = v),
+            ),
+            const SizedBox(height: 12),
+
+            // 2. Price (sats) + informational fiat equivalent
+            TextFormField(
+              controller: _priceController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: S.of(context)!.marketFieldPriceSats,
+              ),
+              onChanged: (_) => setState(() {}),
+              validator: (v) {
+                final n = int.tryParse((v ?? '').trim());
+                if (n == null || n <= 0) {
+                  return S.of(context)!.marketFieldPriceInvalid;
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 6),
+            Builder(
+              builder: (_) {
+                final sats = int.tryParse(_priceController.text.trim());
+                if (sats == null || sats <= 0 || rate == null || rate <= 0) {
+                  return const SizedBox.shrink();
+                }
+                final fiat = sats / 100000000 * rate;
+                return Text(
+                  '≈ $fiatCode ${fiat.toStringAsFixed(2)}',
+                  style: TextStyle(color: colors.textSubtle, fontSize: 12),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+
+            // 3. Title
             TextFormField(
               controller: _titleController,
               maxLength: 80,
@@ -184,42 +393,8 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   : null,
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: _category,
-              decoration: InputDecoration(
-                labelText: S.of(context)!.marketFieldCategory,
-              ),
-              items: kMarketplaceCategories
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
-              onChanged: (v) => setState(() => _category = v ?? _category),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _priceController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: S.of(context)!.marketFieldPriceSats,
-              ),
-              validator: (v) {
-                final n = int.tryParse((v ?? '').trim());
-                if (n == null || n <= 0) {
-                  return S.of(context)!.marketFieldPriceInvalid;
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _fiatController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: S.of(context)!.marketFieldFiatOptional,
-                helperText: S.of(context)!.marketFieldFiatHelper,
-              ),
-            ),
-            const SizedBox(height: 12),
+
+            // 4. Description
             TextFormField(
               controller: _descriptionController,
               maxLines: 5,
@@ -230,30 +405,9 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   ? S.of(context)!.marketFieldRequired
                   : null,
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _locationController,
-              decoration: InputDecoration(
-                labelText: S.of(context)!.marketFieldLocationOptional,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _urlController,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: S.of(context)!.marketFieldUrlOptional,
-              ),
-              validator: (v) {
-                final s = (v ?? '').trim();
-                if (s.isEmpty) return null;
-                if (!s.startsWith('http://') && !s.startsWith('https://')) {
-                  return S.of(context)!.marketFieldUrlInvalid;
-                }
-                return null;
-              },
-            ),
             const SizedBox(height: 20),
+
+            // 5. Photos (up to 3, gallery or camera)
             Text(
               S.of(context)!.marketFieldPhotos,
               style: TextStyle(
@@ -314,16 +468,65 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+
+            // 6. Category-specific details
+            if (fields.isNotEmpty) ...[
+              Text(
+                S.of(context)!.marketExtraFields,
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final f in fields)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextFormField(
+                    controller: _attrControllers[f.key],
+                    decoration: InputDecoration(labelText: f.label),
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+
+            // Optional location and reference URL
+            TextFormField(
+              controller: _locationController,
+              decoration: InputDecoration(
+                labelText: S.of(context)!.marketFieldLocationOptional,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _urlController,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: S.of(context)!.marketFieldUrlOptional,
+              ),
+              validator: (v) {
+                final s = (v ?? '').trim();
+                if (s.isEmpty) return null;
+                if (!s.startsWith('http://') && !s.startsWith('https://')) {
+                  return S.of(context)!.marketFieldUrlInvalid;
+                }
+                return null;
+              },
+            ),
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _publishing ? null : _publish,
-              child: _publishing
+
+            // 7. Review & publish
+            FilledButton.icon(
+              onPressed: _publishing ? null : _reviewAndPublish,
+              icon: _publishing
                   ? const SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(S.of(context)!.marketPublish),
+                  : const Icon(Icons.publish),
+              label: Text(S.of(context)!.marketReviewAndPublish),
             ),
           ],
         ),

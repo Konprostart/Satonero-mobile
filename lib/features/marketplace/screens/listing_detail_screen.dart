@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
+import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import '../widgets/listing_gallery.dart';
 
 class ListingDetailScreen extends ConsumerWidget {
@@ -72,10 +74,28 @@ class ListingDetailScreen extends ConsumerWidget {
     await _openEscrow(context, ref);
   }
 
+  String _attrLabel(BuildContext context, String key) {
+    for (final f in marketplaceFields(listing.category)) {
+      if (f.key == key) return f.label;
+    }
+    return key;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppTheme.colors(context);
     final isMine = _isMine(ref);
+
+    // Informational fiat equivalent from the live exchange rate; falls back to
+    // the value captured when the listing was published.
+    final fiatCode = ref.watch(marketplaceFiatCodeProvider);
+    final rate = ref.watch(exchangeRateProvider(fiatCode)).asData?.value;
+    final double? approxFiat = (rate != null && rate > 0)
+        ? listing.priceSats / 100000000 * rate
+        : listing.fiatAmount;
+    final approxCode = (rate != null && rate > 0)
+        ? fiatCode
+        : (listing.fiatCode ?? fiatCode);
 
     return Scaffold(
       backgroundColor: colors.scaffoldBackground,
@@ -134,7 +154,9 @@ class ListingDetailScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    listing.category,
+                    listing.subcategory == null
+                        ? listing.category
+                        : '${listing.category} · ${listing.subcategory}',
                     style: TextStyle(
                       color: colors.accent,
                       fontWeight: FontWeight.w700,
@@ -176,9 +198,9 @@ class ListingDetailScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  if (listing.fiatAmount != null)
+                  if (approxFiat != null)
                     Text(
-                      '~ ${listing.fiatCode ?? ''} ${listing.fiatAmount!.toStringAsFixed(2)}',
+                      '≈ $approxCode ${approxFiat.toStringAsFixed(2)}',
                       style: TextStyle(color: colors.textSubtle),
                     ),
                 ],
@@ -197,6 +219,42 @@ class ListingDetailScreen extends ConsumerWidget {
               listing.description,
               style: TextStyle(color: colors.textPrimary, height: 1.3),
             ),
+            if (listing.attributes.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                S.of(context)!.marketExtraFields,
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final e in listing.attributes.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_attrLabel(context, e.key)}: ',
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          e.value,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
             if (listing.location != null && listing.location!.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
-import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
+import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/shared/widgets/custom_drawer_overlay.dart';
 import 'package:satonero_mobile/shared/widgets/satonero_app_bar.dart';
@@ -91,30 +91,30 @@ class MarketplaceScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  SizedBox(
-                    height: 36,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        _categoryChip(
-                          context,
-                          label: S.of(context)!.marketAllCategories,
-                          selected: category == null,
-                          onTap: () => ref
-                              .read(listingCategoryFilterProvider.notifier)
-                              .state = null,
-                        ),
-                        for (final c in kMarketplaceCategories)
-                          _categoryChip(
-                            context,
-                            label: c,
-                            selected: category == c,
-                            onTap: () => ref
-                                .read(listingCategoryFilterProvider.notifier)
-                                .state = c,
-                          ),
-                      ],
+                  // Category filter — one dropdown, same taxonomy as publish.
+                  DropdownButtonFormField<String?>(
+                    value: category,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.category_outlined, size: 20),
+                      contentPadding:
+                          const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                     ),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(S.of(context)!.marketAllCategories),
+                      ),
+                      for (final c in kMarketplaceCategories)
+                        DropdownMenuItem<String?>(
+                          value: c,
+                          child: Text(c, overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (v) => ref
+                        .read(listingCategoryFilterProvider.notifier)
+                        .state = v,
                   ),
                 ],
               ),
@@ -158,12 +158,13 @@ class MarketplaceScreen extends ConsumerWidget {
                                         color: colors.textSubtle,
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 16),
                                     Center(
-                                      child: TextButton(
+                                      child: FilledButton.icon(
                                         onPressed: () =>
                                             context.push('/listing/create'),
-                                        child: Text(
+                                        icon: const Icon(Icons.add),
+                                        label: Text(
                                           S.of(context)!.marketCreateListing,
                                         ),
                                       ),
@@ -179,9 +180,9 @@ class MarketplaceScreen extends ConsumerWidget {
                                     crossAxisSpacing: 12,
                                     mainAxisSpacing: 12,
                                     childAspectRatio: density == 1
-                                        ? 1.2
+                                        ? 1.25
                                         : density == 2
-                                            ? 0.8
+                                            ? 0.82
                                             : 0.72,
                                   ),
                                   itemCount: listings.length,
@@ -202,30 +203,6 @@ class MarketplaceScreen extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _categoryChip(
-    BuildContext context, {
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final colors = AppTheme.colors(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        labelStyle: TextStyle(
-          color: selected ? colors.onAccent : colors.textPrimary,
-          fontSize: 12,
-        ),
-        selectedColor: colors.accent,
-        backgroundColor: colors.cardBackground,
-        side: BorderSide(color: colors.divider),
       ),
     );
   }

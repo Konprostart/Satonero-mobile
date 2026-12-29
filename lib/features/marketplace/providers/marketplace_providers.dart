@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
+import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/features/settings/settings_provider.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/storage_providers.dart';
 
@@ -169,16 +171,26 @@ final listingsStateProvider =
 final listingQueryProvider = StateProvider<String>((ref) => '');
 final listingCategoryFilterProvider = StateProvider<String?>((ref) => null);
 
+/// Fiat currency used for the informational "≈ fiat" display. Reads the
+/// user's default fiat from Settings; falls back to USD.
+final marketplaceFiatCodeProvider = Provider<String>((ref) {
+  final code = ref.watch(settingsProvider).defaultFiatCode;
+  return (code == null || code.isEmpty) ? 'USD' : code;
+});
+
 final filteredListingsProvider = Provider<List<Listing>>((ref) {
   final listings = ref.watch(listingsStateProvider).listings;
   final query = ref.watch(listingQueryProvider).trim().toLowerCase();
   final category = ref.watch(listingCategoryFilterProvider);
 
   return listings.where((l) {
-    if (category != null && l.category != category) return false;
+    if (category != null && normalizeMainCategory(l.category) != category) {
+      return false;
+    }
     if (query.isEmpty) return true;
     return l.title.toLowerCase().contains(query) ||
         l.description.toLowerCase().contains(query) ||
-        l.category.toLowerCase().contains(query);
+        l.category.toLowerCase().contains(query) ||
+        (l.subcategory?.toLowerCase().contains(query) ?? false);
   }).toList();
 });
