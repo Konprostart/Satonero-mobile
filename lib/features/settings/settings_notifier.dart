@@ -292,6 +292,26 @@ class SettingsNotifier extends StateNotifier<Settings> {
     await _saveToPrefs();
   }
 
+  Future<void> updateNotifyBitcoinTradingEnabled(bool newValue) async {
+    state = state.copyWith(notifyBitcoinTradingEnabled: newValue);
+    await _saveToPrefs();
+  }
+
+  Future<void> updateNotifyTradeChatEnabled(bool newValue) async {
+    state = state.copyWith(notifyTradeChatEnabled: newValue);
+    await _saveToPrefs();
+  }
+
+  Future<void> updateNotifyMarketplaceEnabled(bool newValue) async {
+    state = state.copyWith(notifyMarketplaceEnabled: newValue);
+    await _saveToPrefs();
+  }
+
+  Future<void> updateNotifyDisputesAdminEnabled(bool newValue) async {
+    state = state.copyWith(notifyDisputesAdminEnabled: newValue);
+    await _saveToPrefs();
+  }
+
   Future<void> updateTelegramNotificationsEnabled(bool newValue) async {
     state = state.copyWith(telegramNotificationsEnabled: newValue);
     await _saveToPrefs();

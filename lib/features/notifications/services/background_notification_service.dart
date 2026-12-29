@@ -53,6 +53,51 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterL
 /// silence notifications, not just stop the FCM registration.
 bool localNotificationsEnabled = true;
 
+/// Per-category switches for the system notifications. They mirror the
+/// Settings values (pushed into the isolate through the same settings message
+/// as [localNotificationsEnabled]) and are independent of each other: turning
+/// one category off never affects another. All default to on.
+bool notificationsBitcoinTradingEnabled = true;
+bool notificationsTradeChatEnabled = true;
+bool notificationsMarketplaceEnabled = true;
+bool notificationsDisputesAdminEnabled = true;
+
+/// Applies the notification-related fields of [settings] to this isolate.
+/// Called wherever settings arrive (start / update-settings).
+void applyNotificationSettings(Settings settings) {
+  localNotificationsEnabled = settings.pushNotificationsEnabled;
+  notificationsBitcoinTradingEnabled = settings.notifyBitcoinTradingEnabled;
+  notificationsTradeChatEnabled = settings.notifyTradeChatEnabled;
+  notificationsMarketplaceEnabled = settings.notifyMarketplaceEnabled;
+  notificationsDisputesAdminEnabled = settings.notifyDisputesAdminEnabled;
+}
+
+/// Whether a Mostro trade action belongs to an enabled notification category.
+///
+///  * Trade chat  – direct buyer/seller chat messages (`chatMessage`).
+///  * Disputes & Admin – solver/admin DMs and dispute lifecycle notices.
+///  * Bitcoin trading – everything else from the trade flow.
+bool isNotificationCategoryEnabled(mostro_action.Action action) {
+  switch (action) {
+    case mostro_action.Action.chatMessage:
+      return notificationsTradeChatEnabled;
+    case mostro_action.Action.sendDm:
+    case mostro_action.Action.disputeInitiatedByPeer:
+    case mostro_action.Action.disputeInitiatedByYou:
+    case mostro_action.Action.dispute:
+    case mostro_action.Action.adminSettled:
+    case mostro_action.Action.adminCanceled:
+    case mostro_action.Action.adminCancel:
+    case mostro_action.Action.adminSettle:
+    case mostro_action.Action.adminAddSolver:
+    case mostro_action.Action.adminTakeDispute:
+    case mostro_action.Action.adminTookDispute:
+      return notificationsDisputesAdminEnabled;
+    default:
+      return notificationsBitcoinTradingEnabled;
+  }
+}
+
 Future<void> initializeNotifications() async {
   const android = AndroidInitializationSettings('@drawable/ic_bg_service_small');
   const ios = DarwinInitializationSettings();
@@ -207,6 +252,11 @@ Future<void> showLocalNotification(NostrEvent event) async {
     final notificationData = await NotificationDataExtractor.extractFromMostroMessage(mostroMessage, null, session: matchingSession);
 
     if (notificationData == null || notificationData.isTemporary) {
+      return;
+    }
+
+    // Per-category switch (independent of the master and of other categories).
+    if (!isNotificationCategoryEnabled(notificationData.action)) {
       return;
     }
 
@@ -696,6 +746,7 @@ Future<void> handleMarketplaceChatEvent(
   EventStorage store,
 ) async {
   if (!localNotificationsEnabled) return;
+  if (!notificationsMarketplaceEnabled) return;
   try {
     final id = event.id ?? '';
     if (id.isEmpty) return;

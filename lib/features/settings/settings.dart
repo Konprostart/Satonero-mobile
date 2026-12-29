@@ -36,6 +36,13 @@ class Settings extends Equatable {
   final bool pushNotificationsEnabled;
   final bool notificationSoundEnabled;
   final bool notificationVibrationEnabled;
+
+  /// Per-category notification switches. Independent of each other and of the
+  /// master [pushNotificationsEnabled]; each defaults to on.
+  final bool notifyBitcoinTradingEnabled;
+  final bool notifyTradeChatEnabled;
+  final bool notifyMarketplaceEnabled;
+  final bool notifyDisputesAdminEnabled;
   // Telegram notification linking (read-only): whether the user enabled the
   // account link. The daemon sends notifications directly once linked.
   final bool telegramNotificationsEnabled;
@@ -56,6 +63,10 @@ class Settings extends Equatable {
     this.pushNotificationsEnabled = true,
     this.notificationSoundEnabled = true,
     this.notificationVibrationEnabled = true,
+    this.notifyBitcoinTradingEnabled = true,
+    this.notifyTradeChatEnabled = true,
+    this.notifyMarketplaceEnabled = true,
+    this.notifyDisputesAdminEnabled = true,
     this.telegramNotificationsEnabled = false,
     this.sessionExpirationHours,
     this.themeMode = ThemeModePreference.dark,
@@ -78,6 +89,10 @@ class Settings extends Equatable {
         pushNotificationsEnabled,
         notificationSoundEnabled,
         notificationVibrationEnabled,
+        notifyBitcoinTradingEnabled,
+        notifyTradeChatEnabled,
+        notifyMarketplaceEnabled,
+        notifyDisputesAdminEnabled,
         telegramNotificationsEnabled,
         sessionExpirationHours,
         themeMode,
@@ -98,6 +113,10 @@ class Settings extends Equatable {
     bool? pushNotificationsEnabled,
     bool? notificationSoundEnabled,
     bool? notificationVibrationEnabled,
+    bool? notifyBitcoinTradingEnabled,
+    bool? notifyTradeChatEnabled,
+    bool? notifyMarketplaceEnabled,
+    bool? notifyDisputesAdminEnabled,
     bool? telegramNotificationsEnabled,
     int? sessionExpirationHours,
     bool clearSessionExpiration = false,
@@ -122,6 +141,14 @@ class Settings extends Equatable {
           notificationSoundEnabled ?? this.notificationSoundEnabled,
       notificationVibrationEnabled:
           notificationVibrationEnabled ?? this.notificationVibrationEnabled,
+      notifyBitcoinTradingEnabled:
+          notifyBitcoinTradingEnabled ?? this.notifyBitcoinTradingEnabled,
+      notifyTradeChatEnabled:
+          notifyTradeChatEnabled ?? this.notifyTradeChatEnabled,
+      notifyMarketplaceEnabled:
+          notifyMarketplaceEnabled ?? this.notifyMarketplaceEnabled,
+      notifyDisputesAdminEnabled:
+          notifyDisputesAdminEnabled ?? this.notifyDisputesAdminEnabled,
       telegramNotificationsEnabled:
           telegramNotificationsEnabled ?? this.telegramNotificationsEnabled,
       sessionExpirationHours: clearSessionExpiration
@@ -145,6 +172,10 @@ class Settings extends Equatable {
         'pushNotificationsEnabled': pushNotificationsEnabled,
         'notificationSoundEnabled': notificationSoundEnabled,
         'notificationVibrationEnabled': notificationVibrationEnabled,
+        'notifyBitcoinTradingEnabled': notifyBitcoinTradingEnabled,
+        'notifyTradeChatEnabled': notifyTradeChatEnabled,
+        'notifyMarketplaceEnabled': notifyMarketplaceEnabled,
+        'notifyDisputesAdminEnabled': notifyDisputesAdminEnabled,
         'telegramNotificationsEnabled': telegramNotificationsEnabled,
         'sessionExpirationHours': sessionExpirationHours,
         'themeMode': themeMode.name,
@@ -171,6 +202,14 @@ class Settings extends Equatable {
           json['notificationSoundEnabled'] as bool? ?? true,
       notificationVibrationEnabled:
           json['notificationVibrationEnabled'] as bool? ?? true,
+      notifyBitcoinTradingEnabled:
+          json['notifyBitcoinTradingEnabled'] as bool? ?? true,
+      notifyTradeChatEnabled:
+          json['notifyTradeChatEnabled'] as bool? ?? true,
+      notifyMarketplaceEnabled:
+          json['notifyMarketplaceEnabled'] as bool? ?? true,
+      notifyDisputesAdminEnabled:
+          json['notifyDisputesAdminEnabled'] as bool? ?? true,
       telegramNotificationsEnabled:
           json['telegramNotificationsEnabled'] as bool? ?? false,
       sessionExpirationHours: json['sessionExpirationHours'] as int?,

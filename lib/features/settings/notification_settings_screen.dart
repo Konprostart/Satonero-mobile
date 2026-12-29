@@ -60,6 +60,8 @@ class NotificationSettingsScreen extends ConsumerWidget {
           children: [
             _buildPushNotificationsCard(context, ref, settings),
             const SizedBox(height: 16),
+            _buildCategoriesCard(context, ref, settings),
+            const SizedBox(height: 16),
             _buildNotificationPreferencesCard(context, ref, settings),
             const SizedBox(height: 16),
             _buildPrivacyInfoCard(context),
@@ -157,6 +159,105 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Per-category switches. Independent of each other and of the master
+  /// switch; when the master switch is off they are shown but disabled.
+  Widget _buildCategoriesCard(BuildContext context, WidgetRef ref, settings) {
+    final master = settings.pushNotificationsEnabled;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.colors(context).cardBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+            color: AppTheme.colors(context).textPrimary.withValues(alpha: 0.1)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  LucideIcons.list,
+                  color: AppTheme.colors(context).accent,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    S.of(context)!.notificationCategories,
+                    style: TextStyle(
+                      color: AppTheme.colors(context).textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              S.of(context)!.notificationCategoriesDescription,
+              style: TextStyle(
+                color: AppTheme.colors(context).textSecondary,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildPreferenceToggle(
+              context: context,
+              icon: LucideIcons.bitcoin,
+              title: S.of(context)!.notifyBitcoinTrading,
+              subtitle: S.of(context)!.notifyBitcoinTradingDescription,
+              value: settings.notifyBitcoinTradingEnabled,
+              enabled: master,
+              onChanged: (value) => ref
+                  .read(settingsProvider.notifier)
+                  .updateNotifyBitcoinTradingEnabled(value),
+            ),
+            const SizedBox(height: 12),
+            _buildPreferenceToggle(
+              context: context,
+              icon: LucideIcons.messageCircle,
+              title: S.of(context)!.notifyTradeChat,
+              subtitle: S.of(context)!.notifyTradeChatDescription,
+              value: settings.notifyTradeChatEnabled,
+              enabled: master,
+              onChanged: (value) => ref
+                  .read(settingsProvider.notifier)
+                  .updateNotifyTradeChatEnabled(value),
+            ),
+            const SizedBox(height: 12),
+            _buildPreferenceToggle(
+              context: context,
+              icon: LucideIcons.store,
+              title: S.of(context)!.notifyMarketplace,
+              subtitle: S.of(context)!.notifyMarketplaceDescription,
+              value: settings.notifyMarketplaceEnabled,
+              enabled: master,
+              onChanged: (value) => ref
+                  .read(settingsProvider.notifier)
+                  .updateNotifyMarketplaceEnabled(value),
+            ),
+            const SizedBox(height: 12),
+            _buildPreferenceToggle(
+              context: context,
+              icon: LucideIcons.shield,
+              title: S.of(context)!.notifyDisputesAdmin,
+              subtitle: S.of(context)!.notifyDisputesAdminDescription,
+              value: settings.notifyDisputesAdminEnabled,
+              enabled: master,
+              onChanged: (value) => ref
+                  .read(settingsProvider.notifier)
+                  .updateNotifyDisputesAdminEnabled(value),
+            ),
           ],
         ),
       ),

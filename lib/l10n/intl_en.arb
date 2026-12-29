@@ -2195,5 +2195,15 @@
   "marketInboxEmpty": "No Marketplace conversations yet. Open a listing and tap Contact seller.",
   "marketYouPrefix": "You: ",
   "marketChatSyncFailed": "Could not sync messages. Check your relay connection.",
-  "marketChatRetry": "Retry"
+  "marketChatRetry": "Retry",
+  "notificationCategories": "Notification categories",
+  "notificationCategoriesDescription": "Choose which notifications you receive. Each category works independently.",
+  "notifyBitcoinTrading": "Bitcoin trading",
+  "notifyBitcoinTradingDescription": "New trade requests and status changes on your Bitcoin orders.",
+  "notifyTradeChat": "Trade chat",
+  "notifyTradeChatDescription": "Messages from your trade counterpart.",
+  "notifyMarketplace": "Marketplace messages",
+  "notifyMarketplaceDescription": "New messages from buyers and sellers in the Marketplace.",
+  "notifyDisputesAdmin": "Disputes & Admin",
+  "notifyDisputesAdminDescription": "Dispute updates and messages from a solver or administrator."
 }

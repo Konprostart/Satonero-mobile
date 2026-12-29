@@ -129,8 +129,7 @@ Future<void> serviceMain(ServiceInstance service) async {
         SharedPreferencesAsync(),
       );
       currentLanguage = settings.selectedLanguage ?? PlatformDispatcher.instance.locale.languageCode;
-      notification_service.localNotificationsEnabled =
-          settings.pushNotificationsEnabled;
+      notification_service.applyNotificationSettings(settings);
       await nostrService.init(settings);
 
       // Restore persisted subscription filters so the background service can
@@ -363,8 +362,7 @@ Future<void> serviceMain(ServiceInstance service) async {
       SharedPreferencesAsync(),
     );
     currentLanguage = settings.selectedLanguage ?? PlatformDispatcher.instance.locale.languageCode;
-    notification_service.localNotificationsEnabled =
-        settings.pushNotificationsEnabled;
+    notification_service.applyNotificationSettings(settings);
     await nostrService.updateSettings(settings);
 
     service.invoke('service-ready', {});
