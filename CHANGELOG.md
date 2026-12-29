@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.16.4] - 2026-12-29
+
+### Fixed
+- fix(marketplace): route order (/listing/create, /listing/edit before /listing/:id) so Create Listing opens the form; detail resolves listing by id; local cache of own listings; robust publish; Bro-style price/reputation/contact (1aba732)
+
+### Changed
+- chore: bump version to 1.16.4+1215 (Marketplace create-listing routing fix) (b00679f)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
