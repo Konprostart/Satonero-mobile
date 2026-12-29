@@ -2138,5 +2138,54 @@
   "marketContactNeedsOrder": "Satonero chat is tied to a trade. Open a Lightning order for this listing to start the conversation with the seller.",
   "marketRateNeedsTrade": "You can rate a seller after completing a trade with them. This listing has no completed trade yet.",
   "marketListingPublishedLocalOnly": "Listing saved on this device. Relay delivery could not be confirmed yet — it will sync when a relay is reachable.",
-  "marketListingPublishedNoPhoto": "Listing published, but the photo could not be uploaded."
+  "marketListingPublishedNoPhoto": "Listing published, but the photo could not be uploaded.",
+  "marketPayProduct": "Product",
+  "marketPaySeller": "Seller",
+  "marketPayAmount": "Amount",
+  "marketPayFiat": "≈ Fiat",
+  "marketPayDirectTitle": "Direct",
+  "marketPayDirectSubtitle": "Pay the seller directly — no escrow, you rely on the seller",
+  "marketPayEscrowTitle": "With Escrow",
+  "marketPayEscrowSubtitle": "Sats stay locked until you confirm you received the item",
+  "marketPayWarning": "Lightning payments are irreversible. Make sure you want to buy this product/service.",
+  "marketPayBuy": "Buy",
+  "marketPayJustChat": "Just chat",
+  "marketLightningPayment": "Lightning Payment",
+  "marketEscrowInfoTitle": "How escrow works",
+  "marketEscrowInfoBody": "Escrow protects you when buying from someone you do not know yet.\n\nYour sats are locked in Lightning for the agreed amount — not paid to the seller yet. The seller sees that the money is locked and sends the item or does the work. When you receive it and check that everything is fine, you confirm receipt and the sats are released to the seller.\n\nIf something goes wrong — the item never arrives, or it is not what was described — do not confirm. You can cancel or open a dispute and an administrator helps resolve it. While the trade is open the seller cannot take the money on their own.\n\nEscrow reduces the risk of fraud, but it is not a guarantee: always check the other side and describe the item accurately.",
+  "marketEscrowInfoGotIt": "Got it",
+  "marketRateService": "Service:",
+  "marketRateProduct": "Product/Service:",
+  "marketRateGood": "Good",
+  "marketRateAverage": "Average",
+  "marketRateBad": "Bad",
+  "marketRateCommentHint": "Comment (optional)",
+  "marketRatePublish": "Publish",
+  "marketRateSubmitted": "Rating submitted",
+  "marketRateFailed": "Could not submit the rating",
+  "marketRateAlreadyRated": "You already rated this purchase.",
+  "marketChatEmpty": "No messages yet. Say hello to the seller.",
+  "marketChatHint": "Write a message…",
+  "marketChatSend": "Send",
+  "marketChatSendFailed": "Message could not be sent",
+  "marketVerifiedPurchase": "Verified purchase",
+  "marketDirectBuyMessage": "Hi! I want to buy \"{title}\" for {sats} sats with direct Lightning payment. Please send me your Lightning invoice.",
+  "marketReviewsCount": "{count, plural, =1{1 review} other{{count} reviews}}",
+  "@marketDirectBuyMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "sats": {
+        "type": "String"
+      }
+    }
+  },
+  "@marketReviewsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

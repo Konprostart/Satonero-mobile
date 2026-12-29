@@ -8,6 +8,12 @@ import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/marketplace_rating_store.dart';
+import 'package:satonero_mobile/features/marketplace/widgets/pay_with_lightning_sheet.dart';
+import 'package:satonero_mobile/features/marketplace/widgets/rate_seller_dialog.dart';
+import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
+import 'package:satonero_mobile/data/models/enums/status.dart';
+import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import '../widgets/listing_gallery.dart';
@@ -122,66 +128,141 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     }
   }
 
-  Future<void> _openEscrow(BuildContext context, WidgetRef ref) async {
-    // The existing Add Order flow is reused; the listing id is remembered so
-    // the resulting order can be linked back to this listing.
-    await context.push('/add_order', extra: listing);
-  }
-
-  void _rateSeller(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.colors(ctx).cardBackground,
-        title: Text(
-          S.of(ctx)!.marketRateSeller,
-          style: TextStyle(color: AppTheme.colors(ctx).textPrimary),
-        ),
-        content: Text(
-          S.of(ctx)!.marketRateNeedsTrade,
-          style: TextStyle(color: AppTheme.colors(ctx).textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
+  /// Opens the Marketplace-only DM conversation with the seller (NIP-44
+  /// encrypted kind-14 events). The trade chat stays untouched.
+  Future<void> _openChat(BuildContext context, {String? initialText}) async {
+    final peer = listing.sellerPubkey;
+    if (peer == null || peer.isEmpty) return;
+    await context.push(
+      '/marketplace_chat/$peer',
+      extra: {'listing': listing, 'initialText': initialText},
     );
   }
 
-  Future<void> _contactSeller(BuildContext context, WidgetRef ref) async {
-    // Satonero's chat is keyed by a trade (orderId): Marketplace contact opens
-    // the existing Lightning order flow for this listing, which then carries
-    // the conversation. We do not build a parallel chat.
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.colors(ctx).cardBackground,
-        title: Text(
-          S.of(ctx)!.marketContactSeller,
-          style: TextStyle(color: AppTheme.colors(ctx).textPrimary),
-        ),
-        content: Text(
-          S.of(ctx)!.marketContactNeedsOrder,
-          style: TextStyle(color: AppTheme.colors(ctx).textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(S.of(ctx)!.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _openEscrow(context, ref);
-            },
-            child: Text(S.of(ctx)!.marketPayWithLightning),
-          ),
-        ],
-      ),
+  Future<void> _contactSeller(BuildContext context) async {
+    await _openChat(context);
+  }
+
+  Future<void> _payWithLightning(BuildContext context) async {
+    final fiatCode = ref.read(marketplaceFiatCodeProvider);
+    final rate = ref.read(exchangeRateProvider(fiatCode)).asData?.value;
+    final String? fiatText = (rate != null && rate > 0)
+        ? '≈ $fiatCode ${(listing.priceSats / 100000000 * rate).toStringAsFixed(2)}'
+        : (listing.fiatAmount != null
+            ? '≈ ${listing.fiatCode ?? fiatCode} ${listing.fiatAmount!.toStringAsFixed(2)}'
+            : null);
+
+    final mode = await showPayWithLightningSheet(
+      context,
+      productTitle: listing.title,
+      sellerName: _displayName(),
+      sats: listing.priceSats,
+      fiatText: fiatText,
     );
+    if (mode == null || !context.mounted) return;
+
+    if (mode == MarketplacePayMode.escrow) {
+      // Existing Satonero Lightning escrow flow — the standard Add Order screen
+      // (Mostro), unchanged.
+      await context.push('/add_order', extra: listing);
+    } else {
+      // Direct: no escrow. The seller sends the Lightning invoice in chat and
+      // the buyer pays it; the app starts that conversation pre-filled.
+      await _openChat(
+        context,
+        initialText: S.of(context)!.marketDirectBuyMessage(
+          listing.title,
+          listing.priceSats.toString(),
+        ),
+      );
+    }
+  }
+
+  /// Most recent completed trade with [sellerPubkey], if any. The only real
+  /// purchase this account has with that seller — the anchor for rating.
+  String? _completedOrderWithSeller(String sellerPubkey) {
+    try {
+      final sessions = ref.read(sessionNotifierProvider);
+      for (final s in sessions) {
+        final id = s.orderId;
+        if (id == null) continue;
+        if (s.peer?.publicKey != sellerPubkey) continue;
+        try {
+          final st = ref.read(orderNotifierProvider(id)).status;
+          if (st == Status.success ||
+              st == Status.settledHoldInvoice ||
+              st == Status.settledByAdmin ||
+              st == Status.completedByAdmin) {
+            return id;
+          }
+        } catch (_) {
+          // order not loaded in this session
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _rateSeller(BuildContext context) async {
+    final me = ref.read(currentUserPublicKeyProvider);
+    final seller = listing.sellerPubkey;
+    if (me == null || seller == null || seller.isEmpty || seller == me) return;
+
+    final orderId = _completedOrderWithSeller(seller);
+    if (orderId == null) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.colors(ctx).cardBackground,
+          title: Text(
+            S.of(ctx)!.marketRateSeller,
+            style: TextStyle(color: AppTheme.colors(ctx).textPrimary),
+          ),
+          content: Text(
+            S.of(ctx)!.marketRateNeedsTrade,
+            style: TextStyle(color: AppTheme.colors(ctx).textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final result = await showRateSellerDialog(context, sellerName: _displayName());
+    if (result == null || !context.mounted) return;
+
+    try {
+      // Existing Mostro rating on the real completed order (1..5).
+      await ref
+          .read(orderNotifierProvider(orderId).notifier)
+          .submitRating(result.mostroRating);
+      await ref.read(marketplaceRatingStoreProvider).add(
+            MarketplaceRating(
+              sellerPubkey: seller,
+              listingId: listing.id,
+              serviceScore: result.service,
+              productScore: result.product,
+              comment: result.comment,
+              createdAt: DateTime.now(),
+              orderId: orderId,
+            ),
+          );
+      ref.invalidate(sellerRatingsProvider(seller));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context)!.marketRateSubmitted)),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context)!.marketRateFailed)),
+      );
+    }
   }
 
   String _displayName() {
@@ -498,23 +579,103 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                           ),
                         ),
                         const Spacer(),
-                        Text(
-                          S.of(context)!.marketNoReviews,
-                          style: TextStyle(
-                            color: colors.textSubtle,
-                            fontSize: 12,
-                          ),
-                        ),
+                        Builder(builder: (_) {
+                          final seller = listing.sellerPubkey;
+                          final ratings = seller == null
+                              ? const <MarketplaceRating>[]
+                              : (ref
+                                      .watch(sellerRatingsProvider(seller))
+                                      .asData
+                                      ?.value ??
+                                  const <MarketplaceRating>[]);
+                          final count = ratings.length;
+                          final avg = count == 0
+                              ? null
+                              : ratings.fold<double>(
+                                      0, (a, r) => a + r.average) /
+                                  count;
+                          return Text(
+                            count == 0
+                                ? S.of(context)!.marketNoReviews
+                                : '${avg!.toStringAsFixed(1)} / 5 · ' +
+                                    S.of(context)!.marketReviewsCount(count),
+                            style: TextStyle(
+                              color: colors.textSubtle,
+                              fontSize: 12,
+                            ),
+                          );
+                        }),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      S.of(context)!.marketNoReviewsYet,
-                      style: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 12,
+                    Builder(builder: (_) {
+                      final seller = listing.sellerPubkey;
+                      final ratings = seller == null
+                          ? const <MarketplaceRating>[]
+                          : (ref
+                                  .watch(sellerRatingsProvider(seller))
+                                  .asData
+                                  ?.value ??
+                              const <MarketplaceRating>[]);
+                      if (ratings.isEmpty) {
+                        return Text(
+                          S.of(context)!.marketNoReviewsYet,
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final r in ratings.reversed.take(5))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    r.average >= 2.5
+                                        ? Icons.thumb_up
+                                        : r.average >= 1.5
+                                            ? Icons.thumbs_up_down
+                                            : Icons.thumb_down,
+                                    size: 14,
+                                    color: colors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      r.comment.isEmpty
+                                          ? S.of(context)!
+                                              .marketVerifiedPurchase
+                                          : r.comment,
+                                      style: TextStyle(
+                                        color: colors.textSecondary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    }),
+                    // Rate Seller lives in the same section, as on the
+                    // reference screen.
+                    if (!isMine) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _rateSeller(context),
+                          icon: const Icon(Icons.star_border, size: 18),
+                          label: Text(S.of(context)!.marketRateSeller),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -600,7 +761,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: () => _contactSeller(context, ref),
+                  onPressed: () => _contactSeller(context),
                   icon: const Icon(Icons.chat_bubble),
                   label: Text(S.of(context)!.marketContactSeller),
                   style: FilledButton.styleFrom(
@@ -613,7 +774,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: () => _openEscrow(context, ref),
+                  onPressed: () => _payWithLightning(context),
                   icon: const Icon(Icons.bolt),
                   label: Text(S.of(context)!.marketPayWithLightning),
                   style: FilledButton.styleFrom(
@@ -624,20 +785,6 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              // Rate Seller — only possible against a real completed trade; the
-              // Marketplace has no trade yet, so we explain instead of faking.
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => _rateSeller(context),
-                  icon: const Icon(Icons.star_border),
-                  label: Text(S.of(context)!.marketRateSeller),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

@@ -27,6 +27,7 @@ import 'package:satonero_mobile/features/marketplace/screens/marketplace_screen.
 import 'package:satonero_mobile/features/marketplace/screens/listing_detail_screen.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
+import 'package:satonero_mobile/features/marketplace/screens/marketplace_chat_screen.dart';
 
 import 'package:satonero_mobile/features/disputes/screens/dispute_chat_screen.dart';
 import 'package:satonero_mobile/features/wallet/screens/wallet_settings_screen.dart';
@@ -219,6 +220,30 @@ GoRouter createRouter(WidgetRef ref) {
                 context: context,
                 state: state,
                 child: const CreateListingScreen(),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/marketplace_chat/:peerPubkey',
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              Listing? listing;
+              String? initialText;
+              if (extra is Listing) {
+                listing = extra;
+              } else if (extra is Map) {
+                listing = extra['listing'] as Listing?;
+                initialText = extra['initialText'] as String?;
+              }
+              return buildPageWithDefaultTransition<void>(
+                context: context,
+                state: state,
+                child: MarketplaceChatScreen(
+                  peerPubkey: state.pathParameters['peerPubkey']!,
+                  peerName: listing?.sellerName,
+                  listing: listing,
+                  initialText: initialText,
+                ),
               );
             },
           ),
