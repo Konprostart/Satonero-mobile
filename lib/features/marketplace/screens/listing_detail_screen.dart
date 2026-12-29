@@ -789,7 +789,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               // When the viewer owns the listing the buyer actions stay
               // visible but disabled with an explanation (never a silent
               // hide, never a self-purchase).
-              if (isMine) ...[
+              if (isMine || listing.sellerPubkey == null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -804,7 +804,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          S.of(context)!.marketOwnListingNotice,
+                          listing.sellerPubkey == null
+                              ? S.of(context)!.marketSellerUnknownNotice
+                              : S.of(context)!.marketOwnListingNotice,
                           style: TextStyle(
                               color: colors.textSecondary, fontSize: 12),
                         ),
@@ -818,7 +820,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: isMine ? null : () => _contactSeller(context),
+                  onPressed: isMine || listing.sellerPubkey == null
+                      ? null
+                      : () => _contactSeller(context),
                   icon: const Icon(Icons.chat_bubble),
                   label: Text(S.of(context)!.marketContactSeller),
                   style: FilledButton.styleFrom(
@@ -831,7 +835,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: isMine ? null : () => _payWithLightning(context),
+                  onPressed: isMine || listing.sellerPubkey == null
+                      ? null
+                      : () => _payWithLightning(context),
                   icon: const Icon(Icons.bolt),
                   label: Text(S.of(context)!.marketPayWithLightning),
                   style: FilledButton.styleFrom(
