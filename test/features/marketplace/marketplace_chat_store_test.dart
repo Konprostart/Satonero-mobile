@@ -84,8 +84,8 @@ void main() {
     final c = convs.first;
     expect(c.peerPubkey, bob);
     expect(c.lastMessage?.text, 'is it available?');
-    // Two messages from Bob are unread for Alice.
-    expect(c.unread, 2);
+    // Only Bob's message (a2) is unread for Alice; her own messages are not.
+    expect(c.unread, 1);
   });
 
   test('markRead clears unread and survives a reread', () async {
