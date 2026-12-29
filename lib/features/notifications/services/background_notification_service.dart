@@ -724,7 +724,7 @@ Future<void> handleMarketplaceChatEvent(
       'listing': msg.listingId,
     });
 
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: AndroidNotificationDetails(
         Config.notificationChannelId,
         'Satonero Notifications',
