@@ -150,9 +150,8 @@ class MarketplaceScreen extends ConsumerWidget {
                                     const SizedBox(height: 12),
                                     Text(
                                       state.loaded && query.isEmpty
-                                          ? S.of(context)
-                                              .marketNoListingsYet
-                                          : S.of(context)
+                                          ? S.of(context)!.marketNoListingsYet
+                                          : S.of(context)!
                                               .marketNoMatchingListings,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
@@ -165,8 +164,7 @@ class MarketplaceScreen extends ConsumerWidget {
                                         onPressed: () =>
                                             context.push('/listing/create'),
                                         child: Text(
-                                          S.of(context)
-                                              .marketCreateListing,
+                                          S.of(context)!.marketCreateListing,
                                         ),
                                       ),
                                     ),
