@@ -30,8 +30,15 @@ class MobileBackgroundService implements BackgroundService {
       androidConfiguration: AndroidConfiguration(
           autoStart: false,
           onStart: serviceMain,
-          isForegroundMode: false,
-          autoStartOnBoot: false,
+          // Foreground mode keeps the Nostr subscription alive while the app
+          // is in the background or swiped away. Without it Android's
+          // background-service limits stop the service within minutes (the
+          // reason notifications became unreliable). Foreground mode shows a
+          // small persistent status notification, as Android requires.
+          isForegroundMode: true,
+          // Restore the service after a reboot so background notifications
+          // keep working without the user reopening the app.
+          autoStartOnBoot: true,
           initialNotificationTitle: "Satonero",
           initialNotificationContent: "Connected to Mostro network",
           foregroundServiceTypes: [
