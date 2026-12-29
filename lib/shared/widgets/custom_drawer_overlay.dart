@@ -100,6 +100,13 @@ class CustomDrawerOverlay extends ConsumerWidget {
                       _buildMenuItem(
                         context,
                         ref,
+                        icon: LucideIcons.store,
+                        title: 'Marketplace',
+                        route: '/marketplace',
+                      ),
+                      _buildMenuItem(
+                        context,
+                        ref,
                         icon: LucideIcons.user,
                         title: S.of(context)!.account,
                         route: '/key_management',

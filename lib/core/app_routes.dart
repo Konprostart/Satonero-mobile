@@ -23,6 +23,10 @@ import 'package:satonero_mobile/features/order/screens/pay_bond_invoice_screen.d
 import 'package:satonero_mobile/features/order/screens/pay_lightning_invoice_screen.dart';
 import 'package:satonero_mobile/features/order/screens/take_order_screen.dart';
 import 'package:satonero_mobile/features/walkthrough/screens/walkthrough_screen.dart';
+import 'package:satonero_mobile/features/marketplace/screens/marketplace_screen.dart';
+import 'package:satonero_mobile/features/marketplace/screens/listing_detail_screen.dart';
+import 'package:satonero_mobile/features/marketplace/models/listing.dart';
+import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
 
 import 'package:satonero_mobile/features/disputes/screens/dispute_chat_screen.dart';
 import 'package:satonero_mobile/features/wallet/screens/wallet_settings_screen.dart';
@@ -182,6 +186,63 @@ GoRouter createRouter(WidgetRef ref) {
                     orderId: state.pathParameters['orderId']!,
                   ),
                 ),
+          ),
+          // Marketplace routes
+          GoRoute(
+            path: '/marketplace',
+            pageBuilder: (context, state) => buildPageWithDefaultTransition<void>(
+              context: context,
+              state: state,
+              child: const MarketplaceScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/listing/:id',
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              if (extra is Listing) {
+                return buildPageWithDefaultTransition<void>(
+                  context: context,
+                  state: state,
+                  child: ListingDetailScreen(listing: extra),
+                );
+              }
+              // If Listing not provided, fall back to a simple empty shell.
+              return buildPageWithDefaultTransition<void>(
+                context: context,
+                state: state,
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('Listing')),
+                  body: const Center(child: Text('Listing not found')),
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/listing/create',
+            pageBuilder: (context, state) => buildPageWithDefaultTransition<void>(
+              context: context,
+              state: state,
+              child: const CreateListingScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/listing/edit',
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              if (extra is Listing) {
+                return buildPageWithDefaultTransition<void>(
+                  context: context,
+                  state: state,
+                  child: CreateListingScreen(existing: extra),
+                );
+              }
+              return buildPageWithDefaultTransition<void>(
+                context: context,
+                state: state,
+                child: const CreateListingScreen(),
+              );
+            },
           ),
           GoRoute(
             path: '/dispute_details/:disputeId',
