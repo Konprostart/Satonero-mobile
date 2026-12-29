@@ -78,7 +78,10 @@ class MarketplaceChatService {
   }
 
   /// Filter for everything addressed to me (inbox sync / live inbox).
-  NostrFilter _inboxFilter(String myPubkey, {DateTime? since}) {
+  ///
+  /// Public and static so the background notification service subscribes to
+  /// exactly the same filter the foreground inbox uses.
+  static NostrFilter inboxFilterFor(String myPubkey, {DateTime? since}) {
     return NostrFilter(
       kinds: [kindDm],
       additionalFilters: {
@@ -89,6 +92,9 @@ class MarketplaceChatService {
       since: since,
     );
   }
+
+  NostrFilter _inboxFilter(String myPubkey, {DateTime? since}) =>
+      inboxFilterFor(myPubkey, since: since);
 
   /// Fetches the conversation history between me and [peerPubkey].
   Future<List<MarketplaceMessage>> fetchConversation({
@@ -152,11 +158,14 @@ class MarketplaceChatService {
 
   /// Decodes one kind-14 event into a message. The peer is derived from the
   /// event author, so the same decoder serves the pair view and the inbox.
-  Future<MarketplaceMessage?> _decode(
-    NostrEvent event,
-    String privateKey,
-    String myPubkey,
-  ) async {
+  ///
+  /// Static so the background notification service can reuse the exact same
+  /// decoding (NIP-44 with the master key) without a second implementation.
+  static Future<MarketplaceMessage?> decodeEvent(
+    NostrEvent event, {
+    required String privateKey,
+    required String myPubkey,
+  }) async {
     try {
       if (event.kind != kindDm) return null;
       final tags = event.tags ?? [];
@@ -208,6 +217,13 @@ class MarketplaceChatService {
       return null;
     }
   }
+
+  Future<MarketplaceMessage?> _decode(
+    NostrEvent event,
+    String privateKey,
+    String myPubkey,
+  ) =>
+      decodeEvent(event, privateKey: privateKey, myPubkey: myPubkey);
 }
 
 final marketplaceChatServiceProvider = Provider<MarketplaceChatService>((ref) {

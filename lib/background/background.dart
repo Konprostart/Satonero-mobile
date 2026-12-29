@@ -12,6 +12,7 @@ import 'package:satonero_mobile/data/models/nostr_event.dart';
 import 'package:satonero_mobile/data/models/nostr_filter.dart';
 import 'package:satonero_mobile/data/repositories/event_storage.dart';
 import 'package:satonero_mobile/features/notifications/services/background_notification_service.dart' as notification_service;
+import 'package:satonero_mobile/features/marketplace/services/marketplace_chat_service.dart';
 import 'package:satonero_mobile/services/chat_cursor_store.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:satonero_mobile/services/logger_service.dart' as logger_service;
@@ -171,6 +172,39 @@ Future<void> serviceMain(ServiceInstance service) async {
         }
       } catch (e) {
         logger?.e('Failed to restore background filters: $e');
+      }
+
+      // Marketplace inbox: NIP-44 kind-14 events tagged
+      // `satonero-marketplace-chat` addressed to this user. A new message is
+      // stored by the same Marketplace chat handler the foreground inbox uses
+      // and raises a generic notification (the private text is never shown).
+      try {
+        final myPubkey = await notification_service.marketplaceOwnerPubkey();
+        if (myPubkey != null && myPubkey.isNotEmpty) {
+          final filter = MarketplaceChatService.inboxFilterFor(myPubkey);
+          final request = NostrRequest(filters: [filter]);
+          final subscription = nostrService.subscribeToEvents(request);
+          activeSubscriptions[request.subscriptionId!] = {
+            'filters': [filter.toMap()],
+            'subscription': subscription,
+          };
+          subscription.listen((event) async {
+            try {
+              if (isAppForeground) return;
+              final store = eventStore;
+              if (store == null) return;
+              await notification_service.handleMarketplaceChatEvent(
+                event,
+                store,
+              );
+            } catch (e) {
+              logger?.e('Marketplace inbox event error', error: e);
+            }
+          });
+          logger?.i('Marketplace inbox subscription active');
+        }
+      } catch (e) {
+        logger?.e('Failed to subscribe Marketplace inbox', error: e);
       }
 
       // Expose a hook so accepted chat envelopes get a durable marker,

@@ -2,7 +2,10 @@ import 'package:satonero_mobile/features/notifications/services/background_sessi
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:dart_nostr/nostr/model/event/event.dart';
+import 'package:dart_nostr/dart_nostr.dart';
+import 'package:satonero_mobile/data/repositories/event_storage.dart';
+import 'package:satonero_mobile/features/marketplace/services/marketplace_chat_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/marketplace_chat_store.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
@@ -84,6 +87,10 @@ const String peerChatPayloadType = 'peer_chat';
 /// Payload `type` marking an admin/solver DM, which belongs to a dispute chat.
 const String adminDmPayloadType = 'admin_dm';
 
+/// Payload `type` marking a Marketplace buyer/seller conversation. The tap
+/// opens the Marketplace chat for [peer] (route already exists).
+const String marketplaceChatPayloadType = 'marketplace_chat';
+
 /// Builds the notification payload for a notification about [orderId].
 ///
 /// Chat actions get a structured JSON payload so the tap handler can open the
@@ -129,10 +136,18 @@ String resolveNotificationRoute(String? payload) {
     final type = decoded['type'] as String?;
     final orderId = decoded['orderId'] as String?;
     final disputeId = decoded['disputeId'] as String?;
+    final peer = decoded['peer'] as String?;
 
     // Chat notifications open the conversation they belong to.
     if (type == peerChatPayloadType && orderId != null) {
       return '/chat_room/$orderId';
+    }
+
+    // Marketplace: open the existing buyer/seller conversation for the peer.
+    if (type == marketplaceChatPayloadType &&
+        peer != null &&
+        peer.isNotEmpty) {
+      return '/marketplace_chat/$peer';
     }
 
     if (type == adminDmPayloadType && orderId != null) {
@@ -634,6 +649,112 @@ Future<List<Session>> _loadSessionsFromDatabase() async {
     // arrives during a transient database/secure-storage failure.
     logger.e('Session load error: $e');
     rethrow;
+  }
+}
+
+/// Marketplace chat in the background isolate.
+///
+/// The message is decoded with the same NIP-44 path the foreground uses
+/// (`MarketplaceChatService.decodeEvent`), stored through the existing
+/// Marketplace chat store (record key = Nostr event id, so a re-delivered
+/// event cannot duplicate) and surfaced as a generic Android notification
+/// that never shows the private message text on the lock screen.
+
+NostrKeyPairs? _marketplaceKeys;
+bool _marketplaceKeysLoaded = false;
+
+Future<NostrKeyPairs?> _marketplaceOwnerKeys() async {
+  if (_marketplaceKeysLoaded) return _marketplaceKeys;
+  _marketplaceKeysLoaded = true;
+  try {
+    const secureStorage = FlutterSecureStorage();
+    final sharedPrefs = SharedPreferencesAsync();
+    final keyStorage = KeyStorage(
+      secureStorage: secureStorage,
+      sharedPrefs: sharedPrefs,
+    );
+    final keyDerivator = KeyDerivator(Config.keyDerivationPath);
+    final keyManager = KeyManager(keyStorage, keyDerivator);
+    await keyManager.init();
+    _marketplaceKeys = keyManager.masterKeyPair;
+  } catch (e) {
+    logger.e('Marketplace notification: key load failed: $e');
+    _marketplaceKeysLoaded = false;
+  }
+  return _marketplaceKeys;
+}
+
+/// The owner's public key for the Marketplace inbox subscription.
+Future<String?> marketplaceOwnerPubkey() async {
+  final keys = await _marketplaceOwnerKeys();
+  return keys?.public;
+}
+
+/// Handles one incoming Marketplace kind-14 event in the background isolate.
+Future<void> handleMarketplaceChatEvent(
+  NostrEvent event,
+  EventStorage store,
+) async {
+  if (!localNotificationsEnabled) return;
+  try {
+    final id = event.id ?? '';
+    if (id.isEmpty) return;
+
+    final keys = await _marketplaceOwnerKeys();
+    if (keys == null) return;
+
+    // Own message echo: never notify about a message this user sent.
+    if (event.pubkey.toLowerCase() == keys.public.toLowerCase()) return;
+
+    // Dedup: the Marketplace chat store keys records by the Nostr event id.
+    if (await store.hasItem(id)) return;
+
+    final msg = await MarketplaceChatService.decodeEvent(
+      event,
+      privateKey: keys.private,
+      myPubkey: keys.public,
+    );
+    if (msg == null) return;
+
+    await MarketplaceChatStore(store, SharedPreferencesAsync()).saveMessage(msg);
+
+    final payload = jsonEncode({
+      'type': marketplaceChatPayloadType,
+      'peer': msg.fromPubkey,
+      'listing': msg.listingId,
+    });
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        Config.notificationChannelId,
+        'Satonero Notifications',
+        channelDescription: 'Notifications for Satonero trades and messages',
+        importance: Importance.high,
+        priority: Priority.high,
+        // Generic text only: nothing from the private message is shown.
+        visibility: NotificationVisibility.private,
+        icon: '@drawable/ic_notification',
+        tag: 'marketplace-chat',
+        groupKey: 'marketplace-chat',
+        autoCancel: true,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+        threadIdentifier: 'marketplace-chat',
+      ),
+    );
+
+    await flutterLocalNotificationsPlugin.show(
+      id.hashCode & 0x7FFFFFFF,
+      'Nova Marketplace poruka',
+      'Neko te kontaktira u vezi sa oglasom.',
+      details,
+      payload: payload,
+    );
+  } catch (e) {
+    logger.e('Marketplace notification error: $e');
   }
 }
 
