@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.16.2] - 2026-12-29
+
+### Added
+- feat(marketplace): category taxonomy with dropdowns and category details, review & publish flow, compact card-layout dropdown, live fiat equivalent (9b5f61b)
+
+### Changed
+- chore: bump version to 1.16.2+1213 for Marketplace taxonomy release (8c3c46f)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
