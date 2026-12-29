@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.16.1] - 2026-12-29
+
+### Fixed
+- fix(marketplace): add missing null assertions in marketplace empty-state strings (34a705b)
+- fix(marketplace): ARB named placeholder, missing l10n keys, S.of(context)! calls, unused imports, notifier state setters; bump 1.16.1+1212 (aa9d11e)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
