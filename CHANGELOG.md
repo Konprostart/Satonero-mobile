@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.16.3] - 2026-12-29
+
+### Fixed
+- fix(marketplace): prominent always-visible Create listing button; robust refresh/listen; Bro-style listing detail (reputation, link card, Contact/Pay with Lightning/Share/Report) (7bc8e23)
+
+### Changed
+- chore: bump version to 1.16.3+1214 (Marketplace create listing button + detail) (d3c10ca)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
