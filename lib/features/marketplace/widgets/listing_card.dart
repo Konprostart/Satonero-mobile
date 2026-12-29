@@ -73,8 +73,8 @@ class ListingCard extends ConsumerWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: catColor.withOpacity(0.15),
-                      border: Border.all(color: catColor.withOpacity(0.5)),
+                      color: catColor.withValues(alpha: 0.15),
+                      border: Border.all(color: catColor.withValues(alpha: 0.5)),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(

@@ -2094,5 +2094,15 @@
   "marketListingPublished": "Listing published",
   "marketListingPublishError": "Could not publish the listing",
   "marketReportListingTitle": "Report listing",
-  "marketReportListingBody": "Please contact support and include Listing #{0}."
+  "marketReportListingBody": "Please contact support and include Listing #{id}.",
+  "@marketReportListingBody": {
+    "placeholders": {
+      "id": {
+        "type": "String",
+        "description": "Marketplace listing id"
+      }
+    }
+  },
+  "marketKeyNotReady": "Keys are not ready yet. Please try again.",
+  "delete": "Delete"
 }

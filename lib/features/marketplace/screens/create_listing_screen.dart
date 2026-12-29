@@ -80,7 +80,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).marketPhotoPickError)),
+          SnackBar(content: Text(S.of(context)!.marketPhotoPickError)),
         );
       }
     }
@@ -92,7 +92,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     final pubkey = ref.read(currentUserPublicKeyProvider);
     if (privateKey == null || pubkey == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).marketKeyNotReady)),
+        SnackBar(content: Text(S.of(context)!.marketKeyNotReady)),
       );
       return;
     }
@@ -142,14 +142,14 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).marketListingPublished)),
+        SnackBar(content: Text(S.of(context)!.marketListingPublished)),
       );
       context.pop();
     } catch (e) {
       if (!mounted) return;
       setState(() => _publishing = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).marketListingPublishError)),
+        SnackBar(content: Text(S.of(context)!.marketListingPublishError)),
       );
     }
   }
@@ -164,8 +164,8 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
         backgroundColor: colors.scaffoldBackground,
         foregroundColor: colors.textPrimary,
         title: Text(_isEdit
-            ? S.of(context).marketEditListing
-            : S.of(context).marketCreateListing),
+            ? S.of(context)!.marketEditListing
+            : S.of(context)!.marketCreateListing),
       ),
       body: Form(
         key: _formKey,
@@ -176,18 +176,18 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               controller: _titleController,
               maxLength: 80,
               decoration: InputDecoration(
-                labelText: S.of(context).marketFieldTitle,
+                labelText: S.of(context)!.marketFieldTitle,
                 counterText: '',
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? S.of(context).marketFieldRequired
+                  ? S.of(context)!.marketFieldRequired
                   : null,
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _category,
               decoration: InputDecoration(
-                labelText: S.of(context).marketFieldCategory,
+                labelText: S.of(context)!.marketFieldCategory,
               ),
               items: kMarketplaceCategories
                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -199,12 +199,12 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               controller: _priceController,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                labelText: S.of(context).marketFieldPriceSats,
+                labelText: S.of(context)!.marketFieldPriceSats,
               ),
               validator: (v) {
                 final n = int.tryParse((v ?? '').trim());
                 if (n == null || n <= 0) {
-                  return S.of(context).marketFieldPriceInvalid;
+                  return S.of(context)!.marketFieldPriceInvalid;
                 }
                 return null;
               },
@@ -215,8 +215,8 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: S.of(context).marketFieldFiatOptional,
-                helperText: S.of(context).marketFieldFiatHelper,
+                labelText: S.of(context)!.marketFieldFiatOptional,
+                helperText: S.of(context)!.marketFieldFiatHelper,
               ),
             ),
             const SizedBox(height: 12),
@@ -224,17 +224,17 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               controller: _descriptionController,
               maxLines: 5,
               decoration: InputDecoration(
-                labelText: S.of(context).marketFieldDescription,
+                labelText: S.of(context)!.marketFieldDescription,
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? S.of(context).marketFieldRequired
+                  ? S.of(context)!.marketFieldRequired
                   : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _locationController,
               decoration: InputDecoration(
-                labelText: S.of(context).marketFieldLocationOptional,
+                labelText: S.of(context)!.marketFieldLocationOptional,
               ),
             ),
             const SizedBox(height: 12),
@@ -242,20 +242,20 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               controller: _urlController,
               keyboardType: TextInputType.url,
               decoration: InputDecoration(
-                labelText: S.of(context).marketFieldUrlOptional,
+                labelText: S.of(context)!.marketFieldUrlOptional,
               ),
               validator: (v) {
                 final s = (v ?? '').trim();
                 if (s.isEmpty) return null;
                 if (!s.startsWith('http://') && !s.startsWith('https://')) {
-                  return S.of(context).marketFieldUrlInvalid;
+                  return S.of(context)!.marketFieldUrlInvalid;
                 }
                 return null;
               },
             ),
             const SizedBox(height: 20),
             Text(
-              S.of(context).marketFieldPhotos,
+              S.of(context)!.marketFieldPhotos,
               style: TextStyle(
                 color: colors.textSecondary,
                 fontWeight: FontWeight.w700,
@@ -302,12 +302,12 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   if (_photoPaths.length < kMarketplaceMaxPhotos) ...[
                     _photoPickerTile(
                       icon: Icons.photo_library_outlined,
-                      label: S.of(context).marketPhotoGallery,
+                      label: S.of(context)!.marketPhotoGallery,
                       onTap: () => _pick(ImageSource.gallery),
                     ),
                     _photoPickerTile(
                       icon: Icons.photo_camera_outlined,
-                      label: S.of(context).marketPhotoCamera,
+                      label: S.of(context)!.marketPhotoCamera,
                       onTap: () => _pick(ImageSource.camera),
                     ),
                   ],
@@ -323,7 +323,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(S.of(context).marketPublish),
+                  : Text(S.of(context)!.marketPublish),
             ),
           ],
         ),

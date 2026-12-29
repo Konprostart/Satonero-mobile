@@ -89,6 +89,25 @@ class ListingsNotifier extends StateNotifier<ListingsState> {
     );
   }
 
+  /// Add or replace a listing locally (publish, edit, or a live event).
+  void upsertLocal(Listing listing) {
+    if (!mounted) return;
+    state = state.copyWith(
+      listings: [
+        listing,
+        ...state.listings.where((l) => l.id != listing.id),
+      ],
+    );
+  }
+
+  /// Remove a listing locally after a successful delete.
+  void removeLocal(String listingId) {
+    if (!mounted) return;
+    state = state.copyWith(
+      listings: state.listings.where((l) => l.id != listingId).toList(),
+    );
+  }
+
   List<Listing> _merge(List<Listing> current, List<Listing> incoming) {
     final byId = <String, Listing>{for (final l in current) l.id: l};
     for (final l in incoming) {

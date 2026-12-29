@@ -6,8 +6,6 @@ import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
-import 'package:satonero_mobile/features/marketplace/services/marketplace_order_link_repository.dart';
-import 'package:satonero_mobile/features/order/screens/add_order_screen.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import '../widgets/listing_gallery.dart';
 
@@ -29,16 +27,16 @@ class ListingDetailScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(S.of(context).marketDeleteListingTitle),
-        content: Text(S.of(context).marketDeleteListingBody),
+        title: Text(S.of(context)!.marketDeleteListingTitle),
+        content: Text(S.of(context)!.marketDeleteListingBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(S.of(context).cancel),
+            child: Text(S.of(context)!.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(S.of(context).delete),
+            child: Text(S.of(context)!.delete),
           ),
         ],
       ),
@@ -51,19 +49,12 @@ class ListingDetailScreen extends ConsumerWidget {
             listingId: listing.id,
             sellerPubkey: me,
           );
-      ref.read(listingsStateProvider.notifier).state =
-          ref.read(listingsStateProvider).copyWith(
-                listings: ref
-                    .read(listingsStateProvider)
-                    .listings
-                    .where((l) => l.id != listing.id)
-                    .toList(),
-              );
+      ref.read(listingsStateProvider.notifier).removeLocal(listing.id);
       if (context.mounted) context.pop();
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).marketDeleteListingError)),
+          SnackBar(content: Text(S.of(context)!.marketDeleteListingError)),
         );
       }
     }
@@ -91,7 +82,7 @@ class ListingDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: colors.scaffoldBackground,
         foregroundColor: colors.textPrimary,
-        title: Text(S.of(context).marketListingTitle),
+        title: Text(S.of(context)!.marketListingTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.share_outlined),
@@ -109,17 +100,17 @@ class ListingDetailScreen extends ConsumerWidget {
               if (isMine)
                 PopupMenuItem(
                   value: 'edit',
-                  child: Text(S.of(context).marketEditListing),
+                  child: Text(S.of(context)!.marketEditListing),
                 ),
               if (isMine)
                 PopupMenuItem(
                   value: 'delete',
-                  child: Text(S.of(context).marketDeleteListing),
+                  child: Text(S.of(context)!.marketDeleteListing),
                 ),
               if (!isMine)
                 PopupMenuItem(
                   value: 'report',
-                  child: Text(S.of(context).marketReportListing),
+                  child: Text(S.of(context)!.marketReportListing),
                 ),
             ],
           ),
@@ -138,8 +129,8 @@ class ListingDetailScreen extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: colors.accent.withOpacity(0.15),
-                    border: Border.all(color: colors.accent.withOpacity(0.5)),
+                    color: colors.accent.withValues(alpha: 0.15),
+                    border: Border.all(color: colors.accent.withValues(alpha: 0.5)),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -152,7 +143,7 @@ class ListingDetailScreen extends ConsumerWidget {
                 ),
                 const Spacer(),
                 Text(
-                  '${S.of(context).marketListingId} #${listing.id}',
+                  '${S.of(context)!.marketListingId} #${listing.id}',
                   style: TextStyle(color: colors.textSubtle),
                 ),
               ],
@@ -195,7 +186,7 @@ class ListingDetailScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              S.of(context).marketDescription,
+              S.of(context)!.marketDescription,
               style: TextStyle(
                 color: colors.textSecondary,
                 fontWeight: FontWeight.w700,
@@ -209,7 +200,7 @@ class ListingDetailScreen extends ConsumerWidget {
             if (listing.location != null && listing.location!.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
-                S.of(context).marketLocation,
+                S.of(context)!.marketLocation,
                 style: TextStyle(
                   color: colors.textSecondary,
                   fontWeight: FontWeight.w700,
@@ -222,7 +213,7 @@ class ListingDetailScreen extends ConsumerWidget {
             if (listing.url != null && listing.url!.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
-                S.of(context).marketWebsite,
+                S.of(context)!.marketWebsite,
                 style: TextStyle(
                   color: colors.textSecondary,
                   fontWeight: FontWeight.w700,
@@ -235,7 +226,7 @@ class ListingDetailScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             if (listing.sellerName != null || listing.sellerPubkey != null) ...[
               Text(
-                S.of(context).marketSeller,
+                S.of(context)!.marketSeller,
                 style: TextStyle(
                   color: colors.textSecondary,
                   fontWeight: FontWeight.w700,
@@ -255,7 +246,7 @@ class ListingDetailScreen extends ConsumerWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _contactSeller(context, ref),
                       icon: const Icon(Icons.chat_bubble_outline),
-                      label: Text(S.of(context).marketContactSeller),
+                      label: Text(S.of(context)!.marketContactSeller),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -263,14 +254,14 @@ class ListingDetailScreen extends ConsumerWidget {
                     child: FilledButton.icon(
                       onPressed: () => _openEscrow(context, ref),
                       icon: const Icon(Icons.lock_outline),
-                      label: Text(S.of(context).marketOpenEscrow),
+                      label: Text(S.of(context)!.marketOpenEscrow),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               Text(
-                S.of(context).marketEscrowDisclaimer,
+                S.of(context)!.marketEscrowDisclaimer,
                 style: TextStyle(color: colors.textSubtle, fontSize: 12),
               ),
             ],

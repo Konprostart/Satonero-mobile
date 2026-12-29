@@ -25,7 +25,7 @@ class DensitySelector extends ConsumerWidget {
       {required String label,
       required int value,
       required bool selected,
-      required dynamic colors}) {
+      required AppColors colors}) {
     return ChoiceChip(
       label: Text(label),
       selected: selected,

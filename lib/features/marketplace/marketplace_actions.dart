@@ -13,14 +13,7 @@ class ListingPublishNotifier {
   ListingPublishNotifier(this.ref);
 
   void addLocal(Listing listing) {
-    final notifier = ref.read(listingsStateProvider.notifier);
-    final current = ref.read(listingsStateProvider).listings;
-    notifier.state = notifier.state.copyWith(
-      listings: [
-        listing,
-        ...current.where((l) => l.id != listing.id),
-      ],
-    );
+    ref.read(listingsStateProvider.notifier).upsertLocal(listing);
   }
 }
 
@@ -49,11 +42,11 @@ Future<void> reportListing(BuildContext context, Listing listing) async {
     builder: (dialogContext) => AlertDialog(
       backgroundColor: colors.cardBackground,
       title: Text(
-        S.of(context).marketReportListingTitle,
+        S.of(context)!.marketReportListingTitle,
         style: TextStyle(color: colors.textPrimary),
       ),
       content: Text(
-        S.of(context).marketReportListingBody(listing.id),
+        S.of(context)!.marketReportListingBody(listing.id),
         style: TextStyle(color: colors.textSecondary),
       ),
       actions: [

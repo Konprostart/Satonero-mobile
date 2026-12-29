@@ -44,7 +44,7 @@ class MarketplaceScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        S.of(context).marketplace,
+                        S.of(context)!.marketplace,
                         style: TextStyle(
                           color: colors.textPrimary,
                           fontSize: 20,
@@ -54,14 +54,14 @@ class MarketplaceScreen extends ConsumerWidget {
                       Row(
                         children: [
                           IconButton(
-                            tooltip: S.of(context).marketRefresh,
+                            tooltip: S.of(context)!.marketRefresh,
                             icon: Icon(Icons.refresh, color: colors.accent),
                             onPressed: () => ref
                                 .read(listingsStateProvider.notifier)
                                 .refresh(),
                           ),
                           IconButton(
-                            tooltip: S.of(context).marketCreateListing,
+                            tooltip: S.of(context)!.marketCreateListing,
                             icon: Icon(Icons.add, color: colors.accent),
                             onPressed: () => context.push('/listing/create'),
                           ),
@@ -76,7 +76,7 @@ class MarketplaceScreen extends ConsumerWidget {
                         child: TextField(
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: S.of(context).marketSearchHint,
+                            hintText: S.of(context)!.marketSearchHint,
                             prefixIcon: const Icon(Icons.search, size: 20),
                             contentPadding:
                                 const EdgeInsets.symmetric(vertical: 10),
@@ -98,7 +98,7 @@ class MarketplaceScreen extends ConsumerWidget {
                       children: [
                         _categoryChip(
                           context,
-                          label: S.of(context).marketAllCategories,
+                          label: S.of(context)!.marketAllCategories,
                           selected: category == null,
                           onTap: () => ref
                               .read(listingCategoryFilterProvider.notifier)
