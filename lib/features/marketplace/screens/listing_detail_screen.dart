@@ -597,8 +597,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                           return Text(
                             count == 0
                                 ? S.of(context)!.marketNoReviews
-                                : '${avg!.toStringAsFixed(1)} / 5 · ' +
-                                    S.of(context)!.marketReviewsCount(count),
+                                : '${avg!.toStringAsFixed(1)} / 5 · ${S.of(context)!.marketReviewsCount(count)}',
                             style: TextStyle(
                               color: colors.textSubtle,
                               fontSize: 12,
