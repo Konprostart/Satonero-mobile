@@ -88,35 +88,7 @@ Future<void> serviceMain(ServiceInstance service) async {
     logger?.d('FCM wake signal received - subscriptions already active');
   });
 
-  service.on('start').listen((data) async {
-    if (data == null) return;
-
-    final settingsMap = data['settings'];
-    if (settingsMap == null) return;
-
-    await _startService(settingsMap);
-  });
-
-  // Boot / revival path: Android started the service on its own
-  // (autoStartOnBoot) or revived it without a foreground `start` message.
-  // Read the persisted settings and run the normal start path so the
-  // subscriptions are restored too.
-  service.on('start-from-boot').listen((_) async {
-    try {
-      final prefs = SharedPreferencesAsync();
-      final settingsJson = await readMigratedSettingsJson(prefs);
-      if (settingsJson == null) {
-        logger?.w('Background service auto-start: no persisted settings');
-        return;
-      }
-      final settingsMap = jsonDecode(settingsJson) as Map<String, dynamic>;
-      await _startService(settingsMap);
-    } catch (e) {
-      logger?.e('Background service auto-start failed', error: e);
-    }
-  });
-
-  Future<void> _startService(Map<String, dynamic> settingsMap) async {
+  Future<void> startServiceFlow(Map<String, dynamic> settingsMap) async {
     // Already fully initialized — just ack.
     if (initialized) {
       service.invoke('service-ready', {});
@@ -309,6 +281,34 @@ Future<void> serviceMain(ServiceInstance service) async {
       initInFlight!.completeError(e);
     }
   }
+
+  service.on('start').listen((data) async {
+    if (data == null) return;
+
+    final settingsMap = data['settings'];
+    if (settingsMap == null) return;
+
+    await startServiceFlow(settingsMap);
+  });
+
+  // Boot / revival path: Android started the service on its own
+  // (autoStartOnBoot) or revived it without a foreground `start` message.
+  // Read the persisted settings and run the normal start path so the
+  // subscriptions are restored too.
+  service.on('start-from-boot').listen((_) async {
+    try {
+      final prefs = SharedPreferencesAsync();
+      final settingsJson = await readMigratedSettingsJson(prefs);
+      if (settingsJson == null) {
+        logger?.w('Background service auto-start: no persisted settings');
+        return;
+      }
+      final settingsMap = jsonDecode(settingsJson) as Map<String, dynamic>;
+      await startServiceFlow(settingsMap);
+    } catch (e) {
+      logger?.e('Background service auto-start failed', error: e);
+    }
+  });
 
   // Signal that Dart handlers are registered and ready to receive events.
   // Sent before database open so callers (e.g. FCM handler) can safely
