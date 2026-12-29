@@ -235,7 +235,7 @@ class _SatoneroAppState extends ConsumerState<SatoneroApp> {
           },
           // Use language override from settings if available, otherwise let callback handle detection
           locale: selectedLanguage != null
-              ? Locale(selectedLanguage)
+              ? localeFromCode(selectedLanguage)
               : systemLocale,
           localizationsDelegates: const [
             S.delegate,
@@ -248,20 +248,21 @@ class _SatoneroAppState extends ConsumerState<SatoneroApp> {
             // Use the current system locale from our provider
             final deviceLocale = locale ?? systemLocale;
 
-            // Check for Spanish language code (es) - includes es_AR, es_ES, etc.
-            if (deviceLocale.languageCode == 'es') {
-              return const Locale('es');
-            }
-
-            // Check for exact match with any supported locale
-            for (var supportedLocale in supportedLocales) {
-              if (supportedLocale.languageCode == deviceLocale.languageCode) {
+            // A supported locale with a script (e.g. sr-Latn) only wins when
+            // the device asks for that same script, so sr-Cyrl is not forced
+            // into the Latin translation.
+            for (final supportedLocale in supportedLocales) {
+              if (supportedLocale.languageCode != deviceLocale.languageCode) {
+                continue;
+              }
+              if (supportedLocale.scriptCode == null ||
+                  supportedLocale.scriptCode == deviceLocale.scriptCode) {
                 return supportedLocale;
               }
             }
 
-            // If no match found, return Spanish as fallback
-            return const Locale('es');
+            // Unsupported device language: fall back to English.
+            return const Locale('en');
           },
         );
       },
@@ -280,4 +281,17 @@ class _SatoneroAppState extends ConsumerState<SatoneroApp> {
       ),
     );
   }
+}
+
+/// Builds a [Locale] from a stored language code such as `en`, `pt` or a
+/// script variant like `sr_Latn` (language_Script).
+Locale localeFromCode(String code) {
+  final parts = code.split('_');
+  if (parts.length >= 2 && parts[1].isNotEmpty) {
+    return Locale.fromSubtags(
+      languageCode: parts[0],
+      scriptCode: parts[1],
+    );
+  }
+  return Locale(parts[0]);
 }
