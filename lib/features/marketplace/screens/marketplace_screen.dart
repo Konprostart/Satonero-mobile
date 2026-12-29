@@ -60,11 +60,6 @@ class MarketplaceScreen extends ConsumerWidget {
                                 .read(listingsStateProvider.notifier)
                                 .refresh(),
                           ),
-                          IconButton(
-                            tooltip: S.of(context)!.marketCreateListing,
-                            icon: Icon(Icons.add, color: colors.accent),
-                            onPressed: () => context.push('/listing/create'),
-                          ),
                         ],
                       ),
                     ],
@@ -89,6 +84,19 @@ class MarketplaceScreen extends ConsumerWidget {
                       const SizedBox(width: 8),
                       const DensitySelector(),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  // Prominent, always-visible entry point to listing creation.
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => context.push('/listing/create'),
+                      icon: const Icon(Icons.add),
+                      label: Text(S.of(context)!.marketCreateListing),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   // Category filter — one dropdown, same taxonomy as publish.
@@ -123,53 +131,21 @@ class MarketplaceScreen extends ConsumerWidget {
               child: state.loading && state.listings.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : state.error != null && state.listings.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              state.error!,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: colors.textSubtle),
-                            ),
-                          ),
+                      ? _buildEmptyState(
+                          context,
+                          message: state.error!,
                         )
                       : RefreshIndicator(
                           onRefresh: () => ref
                               .read(listingsStateProvider.notifier)
                               .refresh(),
                           child: listings.isEmpty
-                              ? ListView(
-                                  padding: const EdgeInsets.all(24),
-                                  children: [
-                                    const SizedBox(height: 80),
-                                    Icon(
-                                      Icons.storefront_outlined,
-                                      color: colors.textInactive,
-                                      size: 48,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      state.loaded && query.isEmpty
-                                          ? S.of(context)!.marketNoListingsYet
-                                          : S.of(context)!
-                                              .marketNoMatchingListings,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: colors.textSubtle,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Center(
-                                      child: FilledButton.icon(
-                                        onPressed: () =>
-                                            context.push('/listing/create'),
-                                        icon: const Icon(Icons.add),
-                                        label: Text(
-                                          S.of(context)!.marketCreateListing,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                              ? _buildEmptyState(
+                                  context,
+                                  message: state.loaded && query.isEmpty
+                                      ? S.of(context)!.marketNoListingsYet
+                                      : S.of(context)!
+                                          .marketNoMatchingListings,
                                 )
                               : GridView.builder(
                                   padding: const EdgeInsets.fromLTRB(
@@ -204,6 +180,38 @@ class MarketplaceScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildEmptyState(
+    BuildContext context, {
+    required String message,
+  }) {
+    final colors = AppTheme.colors(context);
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const SizedBox(height: 80),
+        Icon(
+          Icons.storefront_outlined,
+          color: colors.textInactive,
+          size: 48,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.textSubtle),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: FilledButton.icon(
+            onPressed: () => context.push('/listing/create'),
+            icon: const Icon(Icons.add),
+            label: Text(S.of(context)!.marketCreateListing),
+          ),
+        ),
+      ],
     );
   }
 }

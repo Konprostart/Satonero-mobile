@@ -50,16 +50,20 @@ final gridDensityProvider =
 class ListingsNotifier extends StateNotifier<ListingsState> {
   final ListingService _service;
   StreamSubscription<Listing>? _sub;
+  bool _refreshing = false;
 
   ListingsNotifier(this._service) : super(const ListingsState()) {
     refresh();
   }
 
   Future<void> refresh() async {
-    if (!mounted) return;
-    state = state.copyWith(loading: true, clearError: true);
+    if (!mounted || _refreshing) return;
+    _refreshing = true;
+    state = state.copyWith(loading: state.listings.isEmpty, clearError: true);
     try {
-      final fetched = await _service.fetchListings();
+      final fetched = await _service.fetchListings().timeout(
+            const Duration(seconds: 20),
+          );
       if (!mounted) return;
       final merged = _merge(state.listings, fetched);
       state = state.copyWith(
@@ -71,11 +75,18 @@ class ListingsNotifier extends StateNotifier<ListingsState> {
     } catch (e) {
       logger.w('Marketplace: failed to fetch listings: $e');
       if (!mounted) return;
+      // Keep whatever we already have (including listings published from this
+      // device) and still open the live subscription.
       state = state.copyWith(
         loading: false,
         loaded: true,
-        error: 'Could not load listings. Check your relay connection.',
+        error: state.listings.isEmpty
+            ? 'Could not load listings. Check your relay connection.'
+            : null,
       );
+      _listen();
+    } finally {
+      _refreshing = false;
     }
   }
 

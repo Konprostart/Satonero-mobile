@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
@@ -270,57 +271,223 @@ class ListingDetailScreen extends ConsumerWidget {
             ],
             if (listing.url != null && listing.url!.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text(
-                S.of(context)!.marketWebsite,
-                style: TextStyle(
-                  color: colors.textSecondary,
-                  fontWeight: FontWeight.w700,
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.divider),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.link, color: colors.accent, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            S.of(context)!.marketWebsiteOrReferences,
+                            style: TextStyle(
+                              color: colors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            listing.url!,
+                            style: TextStyle(color: colors.accent, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: S.of(context)!.marketCopy,
+                      icon: Icon(Icons.copy, size: 18, color: colors.textSecondary),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: listing.url!));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(S.of(context)!.marketCopied),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(listing.url!,
-                  style: TextStyle(color: colors.accent)),
             ],
             const SizedBox(height: 24),
             if (listing.sellerName != null || listing.sellerPubkey != null) ...[
-              Text(
-                S.of(context)!.marketSeller,
-                style: TextStyle(
-                  color: colors.textSecondary,
-                  fontWeight: FontWeight.w700,
+              // Seller Reputation panel (matches the Bro listing detail).
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.divider),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.star, color: colors.accent, size: 18),
+                        const SizedBox(width: 8),
+                        Text(
+                          S.of(context)!.marketSellerReputation,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          S.of(context)!.marketNoReviews,
+                          style: TextStyle(
+                            color: colors.textSubtle,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      S.of(context)!.marketNoReviewsYet,
+                      style: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                listing.sellerName ?? listing.sellerPubkey!,
-                style: TextStyle(color: colors.textPrimary),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.divider),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: colors.accent.withValues(alpha: 0.15),
+                      child: Icon(Icons.person, color: colors.accent, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            listing.sellerName ?? listing.sellerPubkey!,
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (listing.sellerPubkey != null &&
+                              listing.sellerName != null)
+                            Text(
+                              listing.sellerPubkey!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.textSubtle,
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (listing.sellerPubkey != null)
+                      IconButton(
+                        tooltip: S.of(context)!.marketCopy,
+                        icon: Icon(Icons.copy,
+                            size: 18, color: colors.textSecondary),
+                        onPressed: () {
+                          Clipboard.setData(
+                              ClipboardData(text: listing.sellerPubkey!));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(S.of(context)!.marketCopied),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
             ],
             if (!isMine) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _contactSeller(context, ref),
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: Text(S.of(context)!.marketContactSeller),
-                    ),
+              const SizedBox(height: 8),
+              // Disclaimer box (Bro-style, red outline)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.danger.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: colors.danger.withValues(alpha: 0.5),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => _openEscrow(context, ref),
-                      icon: const Icon(Icons.lock_outline),
-                      label: Text(S.of(context)!.marketOpenEscrow),
+                ),
+                child: Text(
+                  S.of(context)!.marketEscrowDisclaimer,
+                  style: TextStyle(color: colors.danger, fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 14),
+              // Primary action: Contact seller
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _contactSeller(context, ref),
+                  icon: const Icon(Icons.chat_bubble),
+                  label: Text(S.of(context)!.marketContactSeller),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Pay with Lightning (opens the existing order/escrow flow)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _openEscrow(context, ref),
+                  icon: const Icon(Icons.bolt),
+                  label: Text(S.of(context)!.marketPayWithLightning),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.sell,
+                    foregroundColor: colors.onSell,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => shareListing(context, listing),
+                    icon: const Icon(Icons.share, size: 18),
+                    label: Text(S.of(context)!.marketShare),
+                  ),
+                  const SizedBox(width: 16),
+                  TextButton.icon(
+                    onPressed: () => reportListing(context, listing),
+                    icon: Icon(Icons.flag_outlined,
+                        size: 18, color: colors.danger),
+                    label: Text(
+                      S.of(context)!.marketReport,
+                      style: TextStyle(color: colors.danger),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                S.of(context)!.marketEscrowDisclaimer,
-                style: TextStyle(color: colors.textSubtle, fontSize: 12),
               ),
             ],
           ],

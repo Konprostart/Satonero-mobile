@@ -2121,5 +2121,15 @@
         "description": "Number of photos attached to the listing"
       }
     }
-  }
+  },
+  "marketPayWithLightning": "Pay with Lightning",
+  "marketShare": "Share",
+  "marketReport": "Report",
+  "marketSellerReputation": "Seller Reputation",
+  "marketNoReviewsYet": "No reviews yet. Be the first!",
+  "marketNoReviews": "0 reviews",
+  "marketWebsiteOrReferences": "Website or References",
+  "marketListingPriceLabel": "Price",
+  "marketCopy": "Copy",
+  "marketCopied": "Copied to clipboard"
 }
