@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.17.0] - 2026-12-29
+
+### Added
+- feat(settings): per-category notification switches (bitcoin trading, trade chat, marketplace, disputes/admin) with independent gating in the background isolate (282464b)
+- feat(marketplace): background notification for new Marketplace chat messages (NIP-44 reuse, store dedupe, generic text, payload route) (20340eb)
+- feat(marketplace): durable Marketplace chat - local store (sembast events type marketplace_chat), inbox with unread, cursor sync, live inbox subscription, send confirm/retry (e4a5dff)
+- feat(marketplace): Contact seller DM chat, Pay with Lightning sheet (Direct + With Escrow + escrow info), merged Seller Reputation + Rate Seller wired to real completed order (f9de617)
+
+### Fixed
+- fix(marketplace): notification details cannot be const (channel id is not a constant) (8acf34b)
+- fix(background): declare start flow before use (lint: referenced_before_declaration) (f8bd913)
+- fix(background): stabilize notification service - foreground mode + boot autostart, boot bootstrap from persisted settings, restart-safe start path (fc60e9a)
+- fix(marketplace): use null-aware operator for the chat sync cursor (lint) (a1dae75)
+- fix(marketplace): guard actions when the listing author is unknown (legacy cache entry) (d1abbf5)
+- fix(marketplace): consistent seller-actions across devices - ownership from author key (case-insensitive), cache keeps sellerPubkey/createdAt, actions always rendered with owner-safe disabled state (f8e5f45)
+- fix(marketplace): use interpolation for the review count string (lint) (ab7300a)
+
+### Changed
+- chore: bump version to 1.17.0+1216 (notifications: background service, marketplace, categories) (5c66b5b)
+- test(marketplace): fix unread expectation (only the peer's message counts) (2859bca)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
