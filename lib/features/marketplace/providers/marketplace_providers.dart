@@ -71,7 +71,7 @@ class ListingsNotifier extends StateNotifier<ListingsState> {
       final own = <Listing>[];
       for (final s in raw) {
         try {
-          final l = Listing.fromJson(s);
+          final l = Listing.fromCacheJson(s);
           own.add(l);
           _ownIds.add(l.id);
         } catch (_) {
@@ -89,7 +89,7 @@ class ListingsNotifier extends StateNotifier<ListingsState> {
     try {
       final own = state.listings
           .where((l) => _ownIds.contains(l.id))
-          .map((l) => l.toJson())
+          .map((l) => l.toCacheJson())
           .toList();
       // Keep the cache bounded.
       final bounded = own.length > 100 ? own.sublist(0, 100) : own;
@@ -173,7 +173,10 @@ class ListingsNotifier extends StateNotifier<ListingsState> {
     for (final l in incoming) {
       final existing = byId[l.id];
       if (existing == null ||
-          (l.createdAt ?? DateTime(0)).isAfter(existing.createdAt ?? DateTime(0))) {
+          (l.createdAt ?? DateTime(0)).isAfter(existing.createdAt ?? DateTime(0)) ||
+          // A copy that knows its author (relay event) always beats a cached
+          // copy that lost the author key.
+          (existing.sellerPubkey == null && l.sellerPubkey != null)) {
         byId[l.id] = l;
       }
     }

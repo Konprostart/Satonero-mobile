@@ -82,9 +82,13 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
   Listing get listing => _listing!;
 
+  /// Ownership is decided from the listing's own author key (the Nostr event
+  /// `pubkey` of the relay copy, or the cached copy that now stores it) and
+  /// the authenticated user's public key — never from a local "mine" flag.
   bool _isMine(WidgetRef ref) {
-    final me = ref.watch(currentUserPublicKeyProvider);
-    return me != null && listing.sellerPubkey == me;
+    final me = ref.watch(currentUserPublicKeyProvider)?.toLowerCase();
+    final seller = _listing?.sellerPubkey?.toLowerCase();
+    return me != null && seller != null && seller == me;
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -206,7 +210,31 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   Future<void> _rateSeller(BuildContext context) async {
     final me = ref.read(currentUserPublicKeyProvider);
     final seller = listing.sellerPubkey;
-    if (me == null || seller == null || seller.isEmpty || seller == me) return;
+    if (me == null || seller == null || seller.isEmpty) return;
+
+    if (seller.toLowerCase() == me.toLowerCase()) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.colors(ctx).cardBackground,
+          title: Text(
+            S.of(ctx)!.marketRateSeller,
+            style: TextStyle(color: AppTheme.colors(ctx).textPrimary),
+          ),
+          content: Text(
+            S.of(ctx)!.marketRateOwnListing,
+            style: TextStyle(color: AppTheme.colors(ctx).textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
 
     final orderId = _completedOrderWithSeller(seller);
     if (orderId == null) {
@@ -663,18 +691,16 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       );
                     }),
                     // Rate Seller lives in the same section, as on the
-                    // reference screen.
-                    if (!isMine) ...[
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () => _rateSeller(context),
-                          icon: const Icon(Icons.star_border, size: 18),
-                          label: Text(S.of(context)!.marketRateSeller),
-                        ),
+                    // reference screen — on every device.
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _rateSeller(context),
+                        icon: const Icon(Icons.star_border, size: 18),
+                        label: Text(S.of(context)!.marketRateSeller),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -738,8 +764,11 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            if (!isMine) ...[
-              const SizedBox(height: 8),
+            const SizedBox(height: 8),
+            // Buyer-facing block below is shown to every viewer (owner
+            // included) so the same listing looks the same on every device;
+            // owner-only restrictions are applied to the individual actions.
+            ...[
               // Disclaimer box (Bro-style, red outline)
               Container(
                 padding: const EdgeInsets.all(12),
@@ -756,11 +785,40 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              // Action block is rendered for every viewer on every device.
+              // When the viewer owns the listing the buyer actions stay
+              // visible but disabled with an explanation (never a silent
+              // hide, never a self-purchase).
+              if (isMine) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.cardBackground,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: colors.divider),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline,
+                          color: colors.textSecondary, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          S.of(context)!.marketOwnListingNotice,
+                          style: TextStyle(
+                              color: colors.textSecondary, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               // Primary action: Contact seller
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: () => _contactSeller(context),
+                  onPressed: isMine ? null : () => _contactSeller(context),
                   icon: const Icon(Icons.chat_bubble),
                   label: Text(S.of(context)!.marketContactSeller),
                   style: FilledButton.styleFrom(
@@ -769,11 +827,11 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              // Pay with Lightning (opens the existing order/escrow flow)
+              // Pay with Lightning (existing order/escrow flow)
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: () => _payWithLightning(context),
+                  onPressed: isMine ? null : () => _payWithLightning(context),
                   icon: const Icon(Icons.bolt),
                   label: Text(S.of(context)!.marketPayWithLightning),
                   style: FilledButton.styleFrom(

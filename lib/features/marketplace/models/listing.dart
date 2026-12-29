@@ -141,6 +141,26 @@ class Listing extends Equatable {
 
   String toJson() => jsonEncode(toContentMap());
 
+  /// Local-cache JSON: the Nostr content map **plus** the author key, so a
+  /// listing reloaded from the device cache keeps the same ownership as the
+  /// relay copy (the content itself never carries the author — the event
+  /// `pubkey` does).
+  String toCacheJson() => jsonEncode({
+        ...toContentMap(),
+        if (sellerPubkey != null) 'sellerPubkey': sellerPubkey,
+        if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+      });
+
+  /// Reads a listing written by [toCacheJson].
+  factory Listing.fromCacheJson(String source) {
+    final map = jsonDecode(source) as Map<String, dynamic>;
+    return Listing.fromContentMap(
+      map,
+      sellerPubkey: map['sellerPubkey']?.toString(),
+      createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? ''),
+    );
+  }
+
   factory Listing.fromContentMap(
     Map<String, dynamic> map, {
     String? eventId,
@@ -188,7 +208,6 @@ class Listing extends Equatable {
 
   factory Listing.fromJson(String source) =>
       Listing.fromContentMap(jsonDecode(source) as Map<String, dynamic>);
-
   @override
   List<Object?> get props => [id, title, priceSats, photoUrls, category];
 }
