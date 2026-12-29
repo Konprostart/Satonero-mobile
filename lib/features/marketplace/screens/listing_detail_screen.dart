@@ -12,10 +12,69 @@ import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import '../widgets/listing_gallery.dart';
 
-class ListingDetailScreen extends ConsumerWidget {
-  final Listing listing;
+class ListingDetailScreen extends ConsumerStatefulWidget {
+  final String listingId;
 
-  const ListingDetailScreen({super.key, required this.listing});
+  /// Optional preloaded listing (fast path from the grid). When null the
+  /// screen resolves the id from the loaded listings, then via Nostr.
+  final Listing? listing;
+
+  const ListingDetailScreen({
+    super.key,
+    required this.listingId,
+    this.listing,
+  });
+
+  @override
+  ConsumerState<ListingDetailScreen> createState() =>
+      _ListingDetailScreenState();
+}
+
+class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
+  Listing? _listing;
+  bool _loading = false;
+  bool _notFound = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _listing = widget.listing;
+    if (_listing == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _resolve());
+    }
+  }
+
+  Future<void> _resolve() async {
+    final loaded = ref
+        .read(listingsStateProvider)
+        .listings
+        .where((l) => l.id == widget.listingId)
+        .toList();
+    if (loaded.isNotEmpty) {
+      if (mounted) setState(() => _listing = loaded.first);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      final fetched =
+          await ref.read(listingServiceProvider).fetchListing(widget.listingId);
+      if (!mounted) return;
+      setState(() {
+        _listing = fetched;
+        _loading = false;
+        _notFound = fetched == null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _notFound = true;
+      });
+    }
+  }
+
+  Listing get listing => _listing!;
 
   bool _isMine(WidgetRef ref) {
     final me = ref.watch(currentUserPublicKeyProvider);
@@ -69,10 +128,68 @@ class ListingDetailScreen extends ConsumerWidget {
     await context.push('/add_order', extra: listing);
   }
 
+  void _rateSeller(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.colors(ctx).cardBackground,
+        title: Text(
+          S.of(ctx)!.marketRateSeller,
+          style: TextStyle(color: AppTheme.colors(ctx).textPrimary),
+        ),
+        content: Text(
+          S.of(ctx)!.marketRateNeedsTrade,
+          style: TextStyle(color: AppTheme.colors(ctx).textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _contactSeller(BuildContext context, WidgetRef ref) async {
-    // Marketplace chat goes through the existing trade chat once an order
-    // exists. With no order yet, the buyer is offered Open Escrow first.
-    await _openEscrow(context, ref);
+    // Satonero's chat is keyed by a trade (orderId): Marketplace contact opens
+    // the existing Lightning order flow for this listing, which then carries
+    // the conversation. We do not build a parallel chat.
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.colors(ctx).cardBackground,
+        title: Text(
+          S.of(ctx)!.marketContactSeller,
+          style: TextStyle(color: AppTheme.colors(ctx).textPrimary),
+        ),
+        content: Text(
+          S.of(ctx)!.marketContactNeedsOrder,
+          style: TextStyle(color: AppTheme.colors(ctx).textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(S.of(ctx)!.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _openEscrow(context, ref);
+            },
+            child: Text(S.of(ctx)!.marketPayWithLightning),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _displayName() {
+    final name = listing.sellerName;
+    if (name != null && name.trim().isNotEmpty) return name.trim();
+    final pk = listing.sellerPubkey;
+    if (pk == null || pk.isEmpty) return 'Anonymous';
+    return 'Usuario ${pk.length >= 6 ? pk.substring(0, 6) : pk}';
   }
 
   String _attrLabel(BuildContext context, String key) {
@@ -83,8 +200,34 @@ class ListingDetailScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
+
+    if (_listing == null) {
+      return Scaffold(
+        backgroundColor: colors.scaffoldBackground,
+        appBar: AppBar(
+          backgroundColor: colors.scaffoldBackground,
+          foregroundColor: colors.textPrimary,
+          title: Text(S.of(context)!.marketListingTitle),
+        ),
+        body: Center(
+          child: _loading
+              ? const CircularProgressIndicator()
+              : Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    _notFound
+                        ? S.of(context)!.marketListingNotFound
+                        : S.of(context)!.marketLoadingListing,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.textSubtle),
+                  ),
+                ),
+        ),
+      );
+    }
+
     final isMine = _isMine(ref);
 
     // Informational fiat equivalent from the live exchange rate; falls back to
@@ -181,29 +324,42 @@ class ListingDetailScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 8),
+            // Price card (Bro layout): fiat primary, ≈ sats secondary.
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: colors.cardBackground,
+                color: colors.sell.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.divider),
+                border: Border.all(color: colors.sell.withValues(alpha: 0.45)),
               ),
               child: Row(
                 children: [
-                  Text(
-                    '${listing.priceSats} sats',
-                    style: TextStyle(
-                      color: colors.accent,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  Icon(Icons.currency_bitcoin, color: colors.sell, size: 26),
                   const SizedBox(width: 10),
-                  if (approxFiat != null)
-                    Text(
-                      '≈ $approxCode ${approxFiat.toStringAsFixed(2)}',
-                      style: TextStyle(color: colors.textSubtle),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (approxFiat != null)
+                        Text(
+                          '$approxCode ${approxFiat.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            color: colors.sell,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      Text(
+                        '≈ ${listing.priceSats} sats',
+                        style: TextStyle(
+                          color: colors.textSubtle,
+                          fontSize: approxFiat == null ? 18 : 12,
+                          fontWeight:
+                              approxFiat == null ? FontWeight.w800 : FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -383,14 +539,13 @@ class ListingDetailScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            listing.sellerName ?? listing.sellerPubkey!,
+                            _displayName(),
                             style: TextStyle(
                               color: colors.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          if (listing.sellerPubkey != null &&
-                              listing.sellerName != null)
+                          if (listing.sellerPubkey != null)
                             Text(
                               listing.sellerPubkey!,
                               maxLines: 1,
@@ -464,6 +619,20 @@ class ListingDetailScreen extends ConsumerWidget {
                   style: FilledButton.styleFrom(
                     backgroundColor: colors.sell,
                     foregroundColor: colors.onSell,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Rate Seller — only possible against a real completed trade; the
+              // Marketplace has no trade yet, so we explain instead of faking.
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _rateSeller(context),
+                  icon: const Icon(Icons.star_border),
+                  label: Text(S.of(context)!.marketRateSeller),
+                  style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                   ),
                 ),

@@ -2131,5 +2131,12 @@
   "marketWebsiteOrReferences": "Website or References",
   "marketListingPriceLabel": "Price",
   "marketCopy": "Copy",
-  "marketCopied": "Copied to clipboard"
+  "marketCopied": "Copied to clipboard",
+  "marketListingNotFound": "Listing not found",
+  "marketLoadingListing": "Loading listing…",
+  "marketRateSeller": "Rate Seller",
+  "marketContactNeedsOrder": "Satonero chat is tied to a trade. Open a Lightning order for this listing to start the conversation with the seller.",
+  "marketRateNeedsTrade": "You can rate a seller after completing a trade with them. This listing has no completed trade yet.",
+  "marketListingPublishedLocalOnly": "Listing saved on this device. Relay delivery could not be confirmed yet — it will sync when a relay is reachable.",
+  "marketListingPublishedNoPhoto": "Listing published, but the photo could not be uploaded."
 }

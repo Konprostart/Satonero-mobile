@@ -11,6 +11,7 @@ import 'package:satonero_mobile/features/marketplace/models/marketplace_categori
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -225,60 +226,77 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     }
 
     setState(() => _publishing = true);
-    try {
-      final service = ref.read(listingServiceProvider);
+    final service = ref.read(listingServiceProvider);
 
-      final photos = <String>[];
-      final localPaths =
-          _photoPaths.where((p) => !p.startsWith('http')).toList();
-      final existingUrls =
-          _photoPaths.where((p) => p.startsWith('http')).toList();
-      photos.addAll(existingUrls);
-      if (localPaths.isNotEmpty) {
+    // Photos: existing Blossom pipeline. A failed upload must not block the
+    // listing — it is published without that photo and the user is told.
+    final photos = <String>[];
+    var photoFailed = false;
+    final localPaths = _photoPaths.where((p) => !p.startsWith('http')).toList();
+    final existingUrls = _photoPaths.where((p) => p.startsWith('http')).toList();
+    photos.addAll(existingUrls);
+    if (localPaths.isNotEmpty) {
+      try {
         photos.addAll(await service.uploadPhotos(localPaths));
+      } catch (e) {
+        photoFailed = true;
+        logger.w('Marketplace: photo upload failed: $e');
       }
+    }
 
-      final id = widget.existing?.id ?? const Uuid().v4();
-      final listing = Listing(
-        id: id,
-        title: _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
-        category: _category!,
-        subcategory: _subcategory,
-        attributes: _collectedAttrs(),
-        priceSats: int.parse(_priceController.text.trim()),
-        fiatCode: fiatAmount == null ? null : fiatCode,
-        fiatAmount: fiatAmount,
-        photoUrls: photos,
-        location: _locationController.text.trim().isEmpty
-            ? null
-            : _locationController.text.trim(),
-        url: _urlController.text.trim().isEmpty
-            ? null
-            : _urlController.text.trim(),
-        sellerPubkey: pubkey,
-        sellerName: widget.existing?.sellerName,
-      );
+    final id = widget.existing?.id ?? const Uuid().v4();
+    final listing = Listing(
+      id: id,
+      title: _titleController.text.trim(),
+      description: _descriptionController.text.trim(),
+      category: _category!,
+      subcategory: _subcategory,
+      attributes: _collectedAttrs(),
+      priceSats: int.parse(_priceController.text.trim()),
+      fiatCode: fiatAmount == null ? null : fiatCode,
+      fiatAmount: fiatAmount,
+      photoUrls: photos,
+      location: _locationController.text.trim().isEmpty
+          ? null
+          : _locationController.text.trim(),
+      url: _urlController.text.trim().isEmpty
+          ? null
+          : _urlController.text.trim(),
+      sellerPubkey: pubkey,
+      sellerName: widget.existing?.sellerName,
+    );
 
+    // The card appears immediately: the listing is added to the local state
+    // (and cached) before the relay round-trip.
+    ref.read(listingPublishNotifierProvider).addLocal(listing);
+
+    // Relay publish is best-effort: a node/relay problem must not lose the
+    // listing the user just created on this device.
+    var relayFailed = false;
+    try {
       await service.publishListing(
         privateKey: privateKey,
         listing: listing,
         sellerPubkey: pubkey,
       );
-
-      ref.read(listingPublishNotifierProvider).addLocal(listing);
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context)!.marketListingPublished)),
-      );
-      context.pop();
     } catch (e) {
-      if (!mounted) return;
-      setState(() => _publishing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context)!.marketListingPublishError)),
-      );
+      relayFailed = true;
+      logger.w('Marketplace: relay publish failed: $e');
+    }
+
+    if (!mounted) return;
+    final message = relayFailed
+        ? S.of(context)!.marketListingPublishedLocalOnly
+        : photoFailed
+            ? S.of(context)!.marketListingPublishedNoPhoto
+            : S.of(context)!.marketListingPublished;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/marketplace');
     }
   }
 

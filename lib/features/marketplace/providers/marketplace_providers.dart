@@ -49,11 +49,54 @@ final gridDensityProvider =
 /// not available.
 class ListingsNotifier extends StateNotifier<ListingsState> {
   final ListingService _service;
+  final SharedPreferencesAsync _prefs;
   StreamSubscription<Listing>? _sub;
   bool _refreshing = false;
 
-  ListingsNotifier(this._service) : super(const ListingsState()) {
+  /// Own listings published from this device are cached locally so they stay
+  /// available after a restart even when the relays are unreachable.
+  static const String _ownListingsKey = 'marketplace_own_listings';
+
+  ListingsNotifier(this._service, this._prefs) : super(const ListingsState()) {
+    _loadOwnListings();
     refresh();
+  }
+
+  /// Ids published/edited from this device; only these are cached locally.
+  final Set<String> _ownIds = {};
+
+  Future<void> _loadOwnListings() async {
+    try {
+      final raw = await _prefs.getStringList(_ownListingsKey) ?? const [];
+      final own = <Listing>[];
+      for (final s in raw) {
+        try {
+          final l = Listing.fromJson(s);
+          own.add(l);
+          _ownIds.add(l.id);
+        } catch (_) {
+          // ignore a corrupt entry
+        }
+      }
+      if (own.isEmpty || !mounted) return;
+      state = state.copyWith(listings: _merge(state.listings, own));
+    } catch (e) {
+      logger.w('Marketplace: could not read cached listings: $e');
+    }
+  }
+
+  Future<void> _persistOwnListings() async {
+    try {
+      final own = state.listings
+          .where((l) => _ownIds.contains(l.id))
+          .map((l) => l.toJson())
+          .toList();
+      // Keep the cache bounded.
+      final bounded = own.length > 100 ? own.sublist(0, 100) : own;
+      await _prefs.setStringList(_ownListingsKey, bounded);
+    } catch (e) {
+      logger.w('Marketplace: could not cache listings: $e');
+    }
   }
 
   Future<void> refresh() async {
@@ -105,20 +148,24 @@ class ListingsNotifier extends StateNotifier<ListingsState> {
   /// Add or replace a listing locally (publish, edit, or a live event).
   void upsertLocal(Listing listing) {
     if (!mounted) return;
+    _ownIds.add(listing.id);
     state = state.copyWith(
       listings: [
         listing,
         ...state.listings.where((l) => l.id != listing.id),
       ],
     );
+    _persistOwnListings();
   }
 
   /// Remove a listing locally after a successful delete.
   void removeLocal(String listingId) {
     if (!mounted) return;
+    _ownIds.remove(listingId);
     state = state.copyWith(
       listings: state.listings.where((l) => l.id != listingId).toList(),
     );
+    _persistOwnListings();
   }
 
   List<Listing> _merge(List<Listing> current, List<Listing> incoming) {
@@ -175,7 +222,8 @@ class ListingsState {
 final listingsStateProvider =
     StateNotifierProvider<ListingsNotifier, ListingsState>((ref) {
   final service = ref.watch(listingServiceProvider);
-  return ListingsNotifier(service);
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return ListingsNotifier(service, prefs);
 });
 
 /// Search + category filter over the loaded listings.

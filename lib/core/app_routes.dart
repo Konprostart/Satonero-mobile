@@ -197,28 +197,6 @@ GoRouter createRouter(WidgetRef ref) {
             ),
           ),
           GoRoute(
-            path: '/listing/:id',
-            pageBuilder: (context, state) {
-              final extra = state.extra;
-              if (extra is Listing) {
-                return buildPageWithDefaultTransition<void>(
-                  context: context,
-                  state: state,
-                  child: ListingDetailScreen(listing: extra),
-                );
-              }
-              // If Listing not provided, fall back to a simple empty shell.
-              return buildPageWithDefaultTransition<void>(
-                context: context,
-                state: state,
-                child: Scaffold(
-                  appBar: AppBar(title: const Text('Listing')),
-                  body: const Center(child: Text('Listing not found')),
-                ),
-              );
-            },
-          ),
-          GoRoute(
             path: '/listing/create',
             pageBuilder: (context, state) => buildPageWithDefaultTransition<void>(
               context: context,
@@ -243,6 +221,21 @@ GoRouter createRouter(WidgetRef ref) {
                 child: const CreateListingScreen(),
               );
             },
+          ),
+          // NOTE: the literal routes above MUST stay before `/listing/:id` —
+          // go_router matches top-down, so a `:id` route first would capture
+          // "create"/"edit" and show "Listing not found".
+          GoRoute(
+            path: '/listing/:id',
+            pageBuilder: (context, state) => buildPageWithDefaultTransition<void>(
+              context: context,
+              state: state,
+              child: ListingDetailScreen(
+                listingId: state.pathParameters['id']!,
+                listing:
+                    state.extra is Listing ? state.extra as Listing : null,
+              ),
+            ),
           ),
           GoRoute(
             path: '/dispute_details/:disputeId',
