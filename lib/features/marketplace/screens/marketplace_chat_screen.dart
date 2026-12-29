@@ -2,18 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_message.dart';
+import 'package:satonero_mobile/features/marketplace/providers/marketplace_chat_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/features/marketplace/services/marketplace_chat_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/marketplace_chat_store.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 
 /// Conversation between a buyer and a seller about one listing.
 ///
-/// Uses the Marketplace-only DM channel (NIP-44 encrypted kind-14 events). It
-/// does not replace the order-scoped trade chat.
+/// Local-first: stored messages are shown immediately, then the conversation
+/// is synced from the relays (with a `since` cursor) and kept live while the
+/// screen is open. Messages are only added to the thread after the relay
+/// accepted them (or when they arrive from Nostr).
+///
+/// Marketplace-only (NIP-44 kind-14 events tagged `satonero-marketplace-chat`);
+/// the order-scoped trade chat is untouched.
 class MarketplaceChatScreen extends ConsumerStatefulWidget {
   final String peerPubkey;
   final String? peerName;
@@ -44,8 +52,10 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
   StreamSubscription<MarketplaceMessage>? _sub;
   bool _loading = true;
   bool _sending = false;
+  bool _sendFailed = false;
   bool _noKeys = false;
   String? _error;
+  String _conversationId = '';
 
   String? get _myPrivateKey => ref.read(currentUserPrivateKeyProvider);
   String? get _myPubkey => ref.read(currentUserPublicKeyProvider);
@@ -56,52 +66,112 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
     if (widget.initialText != null && widget.initialText!.isNotEmpty) {
       _controller.text = widget.initialText!;
     }
-    _start();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
   Future<void> _start() async {
     final priv = _myPrivateKey;
     final me = _myPubkey;
     if (priv == null || me == null) {
-      setState(() {
-        _loading = false;
-        _noKeys = true;
-      });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _noKeys = true;
+        });
+      }
       return;
     }
-    final service = ref.read(marketplaceChatServiceProvider);
+    if (!mounted) return;
+    _conversationId = MarketplaceChatStore.conversationId(me, widget.peerPubkey);
+    final store = ref.read(marketplaceChatStoreProvider);
+
+    // 1. Local history first — available right after a restart, offline too.
+    final local = await store.messagesFor(_conversationId);
+    if (!mounted) return;
+    setState(() {
+      _messages
+        ..clear()
+        ..addAll(local);
+      _loading = false;
+    });
+    _scrollToBottom();
+    _markRead();
+
+    // 2. Live subscription (Marketplace-only events for this pair).
     try {
-      final history = await service.fetchConversation(
-        privateKey: priv,
-        myPubkey: me,
-        peerPubkey: widget.peerPubkey,
-      );
+      _sub = ref
+          .read(marketplaceChatServiceProvider)
+          .watchConversation(
+            privateKey: priv,
+            myPubkey: me,
+            peerPubkey: widget.peerPubkey,
+          )
+          .listen(_onIncoming, onError: (Object e) {
+        logger.w('Marketplace chat: stream error: $e');
+      });
+    } catch (e) {
+      logger.w('Marketplace chat: subscription not started: $e');
+    }
+
+    // 3. Sync anything new since the last cursor.
+    await _sync(priv, me, store);
+  }
+
+  Future<void> _sync(String priv, String me, MarketplaceChatStore store) async {
+    try {
+      final scope = 'conv:$_conversationId';
+      final cursor = await store.lastSync(scope);
+      final fetched = await ref
+          .read(marketplaceChatServiceProvider)
+          .fetchConversation(
+            privateKey: priv,
+            myPubkey: me,
+            peerPubkey: widget.peerPubkey,
+            since: cursor == null
+                ? null
+                : cursor.subtract(MarketplaceChatService.cursorOverlap),
+          )
+          .timeout(const Duration(seconds: 20));
+      await store.saveAll(fetched);
+      await store.setLastSync(scope, DateTime.now().toUtc());
+      final all = await store.messagesFor(_conversationId);
       if (!mounted) return;
       setState(() {
         _messages
           ..clear()
-          ..addAll(history);
-        _loading = false;
+          ..addAll(all);
       });
       _scrollToBottom();
+      _markRead();
     } catch (e) {
-      logger.w('Marketplace chat: history failed: $e');
-      if (mounted) setState(() => _loading = false);
-    }
-    _sub ??= service
-        .watchConversation(
-      privateKey: priv,
-      myPubkey: me,
-      peerPubkey: widget.peerPubkey,
-    )
-        .listen((msg) {
+      logger.w('Marketplace chat: sync failed: $e');
       if (!mounted) return;
-      if (_messages.any((m) => m.id == msg.id)) return;
-      setState(() => _messages.add(msg));
-      _scrollToBottom();
-    }, onError: (Object e) {
-      logger.w('Marketplace chat: stream error: $e');
+      setState(() => _error = S.of(context)!.marketChatSyncFailed);
+    }
+  }
+
+  Future<void> _onIncoming(MarketplaceMessage msg) async {
+    await ref.read(marketplaceChatStoreProvider).saveMessage(msg);
+    if (!mounted) return;
+    if (_messages.any((m) => m.id == msg.id)) return;
+    setState(() {
+      _messages.add(msg);
+      _error = null;
     });
+    _messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    _scrollToBottom();
+    _markRead();
+  }
+
+  void _markRead() {
+    if (_conversationId.isEmpty) return;
+    try {
+      ref
+          .read(marketplaceInboxProvider.notifier)
+          .markConversationRead(_conversationId);
+    } catch (_) {
+      // inbox provider not mounted is fine
+    }
   }
 
   @override
@@ -126,26 +196,39 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
     final priv = _myPrivateKey;
     final me = _myPubkey;
     if (priv == null || me == null) return;
-    setState(() => _sending = true);
+
+    setState(() {
+      _sending = true;
+      _sendFailed = false;
+    });
+
     try {
-      await ref.read(marketplaceChatServiceProvider).sendMessage(
+      final msg = await ref.read(marketplaceChatServiceProvider).sendMessage(
             privateKey: priv,
             myPubkey: me,
             peerPubkey: widget.peerPubkey,
             listingId: widget.listing?.id ?? '',
             text: text,
-          );
-      if (mounted) {
-        _controller.clear();
-        setState(() => _sending = false);
+          ).timeout(const Duration(seconds: 30));
+
+      await ref.read(marketplaceChatStoreProvider).saveMessage(msg);
+      if (!mounted) return;
+      if (!_messages.any((m) => m.id == msg.id)) {
+        setState(() => _messages.add(msg));
       }
+      _messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      _controller.clear();
+      setState(() => _sending = false);
+      _scrollToBottom();
     } catch (e) {
       logger.w('Marketplace chat: send failed: $e');
       if (!mounted) return;
-      setState(() => _sending = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context)!.marketChatSendFailed)),
-      );
+      // The message is NOT added to the thread: without a relay confirmation
+      // it must not look delivered. The text stays in the composer for retry.
+      setState(() {
+        _sending = false;
+        _sendFailed = true;
+      });
     }
   }
 
@@ -158,6 +241,10 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Keep the inbox (and its live subscription) alive while chatting, so the
+    // unread badge and the conversation list stay current.
+    ref.watch(marketplaceInboxProvider);
+
     final colors = AppTheme.colors(context);
     final me = _myPubkey ?? '';
     final listing = widget.listing;
@@ -197,7 +284,8 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
                       '${listing.title} · ${listing.priceSats} sats',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                      style:
+                          TextStyle(color: colors.textSecondary, fontSize: 12),
                     ),
                   ),
                 ],
@@ -211,7 +299,9 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(
-                            _noKeys ? S.of(context)!.marketKeyNotReady : _error!,
+                            _noKeys
+                                ? S.of(context)!.marketKeyNotReady
+                                : _error!,
                             textAlign: TextAlign.center,
                             style: TextStyle(color: colors.textSubtle),
                           ),
@@ -240,7 +330,8 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
                                     ? Alignment.centerRight
                                     : Alignment.centerLeft,
                                 child: Container(
-                                  margin: const EdgeInsets.symmetric(vertical: 3),
+                                  margin:
+                                      const EdgeInsets.symmetric(vertical: 3),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                     vertical: 8,
@@ -255,19 +346,58 @@ class _MarketplaceChatScreenState extends ConsumerState<MarketplaceChatScreen> {
                                         : colors.cardBackground,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Text(
-                                    m.text,
-                                    style: TextStyle(
-                                      color: mine
-                                          ? colors.onAccent
-                                          : colors.textPrimary,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        m.text,
+                                        style: TextStyle(
+                                          color: mine
+                                              ? colors.onAccent
+                                              : colors.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        DateFormat.Hm().format(
+                                            m.createdAt.toLocal()),
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          color: (mine
+                                                  ? colors.onAccent
+                                                  : colors.textSubtle)
+                                              .withValues(alpha: 0.7),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               );
                             },
                           ),
           ),
+          if (_sendFailed)
+            Container(
+              width: double.infinity,
+              color: colors.danger.withValues(alpha: 0.12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.error_outline, size: 16, color: colors.danger),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      S.of(context)!.marketChatSendFailed,
+                      style: TextStyle(color: colors.danger, fontSize: 12),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _sending ? null : _send,
+                    child: Text(S.of(context)!.marketChatRetry),
+                  ),
+                ],
+              ),
+            ),
           SafeArea(
             top: false,
             child: Container(

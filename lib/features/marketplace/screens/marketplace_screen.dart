@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
+import 'package:satonero_mobile/features/marketplace/providers/marketplace_chat_providers.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/shared/widgets/custom_drawer_overlay.dart';
 import 'package:satonero_mobile/shared/widgets/satonero_app_bar.dart';
@@ -22,6 +23,9 @@ class MarketplaceScreen extends ConsumerWidget {
     final density = ref.watch(gridDensityProvider);
     final query = ref.watch(listingQueryProvider);
     final category = ref.watch(listingCategoryFilterProvider);
+    // Keeps the Marketplace inbox (and its live relay subscription) alive
+    // while the Marketplace is open; the trade chat is not involved.
+    final inbox = ref.watch(marketplaceInboxProvider);
 
     return Scaffold(
       backgroundColor: colors.scaffoldBackground,
@@ -53,6 +57,40 @@ class MarketplaceScreen extends ConsumerWidget {
                       ),
                       Row(
                         children: [
+                          // Marketplace inbox with the unread counter.
+                          Stack(
+                            children: [
+                              IconButton(
+                                tooltip: S.of(context)!.marketInbox,
+                                icon: Icon(Icons.forum_outlined,
+                                    color: colors.accent),
+                                onPressed: () =>
+                                    context.push('/marketplace_inbox'),
+                              ),
+                              if (inbox.unreadTotal > 0)
+                                Positioned(
+                                  right: 6,
+                                  top: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: colors.danger,
+                                      borderRadius:
+                                          BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '${inbox.unreadTotal}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                           IconButton(
                             tooltip: S.of(context)!.marketRefresh,
                             icon: Icon(Icons.refresh, color: colors.accent),

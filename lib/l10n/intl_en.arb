@@ -2190,5 +2190,10 @@
   },
   "marketOwnListingNotice": "This is your listing. Buyers can contact you and pay with Lightning; buying or rating your own listing is not possible.",
   "marketRateOwnListing": "You cannot rate your own listing. Ratings are left by buyers after a completed purchase.",
-  "marketSellerUnknownNotice": "The seller of this listing is not known yet. Open the listing again once it has been synced from the relays."
+  "marketSellerUnknownNotice": "The seller of this listing is not known yet. Open the listing again once it has been synced from the relays.",
+  "marketInbox": "Messages",
+  "marketInboxEmpty": "No Marketplace conversations yet. Open a listing and tap Contact seller.",
+  "marketYouPrefix": "You: ",
+  "marketChatSyncFailed": "Could not sync messages. Check your relay connection.",
+  "marketChatRetry": "Retry"
 }

@@ -28,6 +28,7 @@ import 'package:satonero_mobile/features/marketplace/screens/listing_detail_scre
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_chat_screen.dart';
+import 'package:satonero_mobile/features/marketplace/screens/marketplace_inbox_screen.dart';
 
 import 'package:satonero_mobile/features/disputes/screens/dispute_chat_screen.dart';
 import 'package:satonero_mobile/features/wallet/screens/wallet_settings_screen.dart';
@@ -222,6 +223,14 @@ GoRouter createRouter(WidgetRef ref) {
                 child: const CreateListingScreen(),
               );
             },
+          ),
+          GoRoute(
+            path: '/marketplace_inbox',
+            pageBuilder: (context, state) => buildPageWithDefaultTransition<void>(
+              context: context,
+              state: state,
+              child: const MarketplaceInboxScreen(),
+            ),
           ),
           GoRoute(
             path: '/marketplace_chat/:peerPubkey',

@@ -19,12 +19,19 @@ class MarketplaceChatService {
   static const int kindDm = 14;
   static const String chatTag = 'satonero-marketplace-chat';
 
+  /// Overlap subtracted from a stored `since` cursor: a slow relay can deliver
+  /// an event slightly after its timestamp, and the id dedup absorbs the
+  /// replayed tail.
+  static const Duration cursorOverlap = Duration(minutes: 30);
+
   final NostrService _nostr;
 
   MarketplaceChatService(this._nostr);
 
-  /// Sends one message to [peerPubkey] about [listingId].
-  Future<void> sendMessage({
+  /// Publishes one message to [peerPubkey] about [listingId] and returns the
+  /// stored message (with the real Nostr event id). Throws when the relay
+  /// publish failed, so the caller never marks an unconfirmed message as sent.
+  Future<MarketplaceMessage> sendMessage({
     required String privateKey,
     required String myPubkey,
     required String peerPubkey,
@@ -32,7 +39,9 @@ class MarketplaceChatService {
     required String text,
   }) async {
     final body = text.trim();
-    if (body.isEmpty) return;
+    if (body.isEmpty) {
+      throw ArgumentError('Empty message');
+    }
     final cipher = await NostrUtils.encryptNIP44(body, privateKey, peerPubkey);
     final event = NostrUtils.createEvent(
       kind: kindDm,
@@ -45,27 +54,54 @@ class MarketplaceChatService {
       ],
     );
     await _nostr.publishEvent(event);
+    return MarketplaceMessage(
+      id: event.id ?? '',
+      listingId: listingId,
+      fromPubkey: myPubkey,
+      toPubkey: peerPubkey,
+      text: body,
+      createdAt: event.createdAt ?? DateTime.now(),
+    );
   }
 
-  NostrFilter _filter(String peerPubkey, String myPubkey) => NostrFilter(
-        kinds: [kindDm],
-        authors: [peerPubkey, myPubkey],
-        additionalFilters: {
-          '#t': [chatTag],
-        },
-        limit: 300,
-      );
+  /// Filter for the pair me <-> peer (both directions).
+  NostrFilter _pairFilter(String peerPubkey, String myPubkey, {DateTime? since}) {
+    return NostrFilter(
+      kinds: [kindDm],
+      authors: [peerPubkey, myPubkey],
+      additionalFilters: {
+        '#t': [chatTag],
+      },
+      limit: 300,
+      since: since,
+    );
+  }
+
+  /// Filter for everything addressed to me (inbox sync / live inbox).
+  NostrFilter _inboxFilter(String myPubkey, {DateTime? since}) {
+    return NostrFilter(
+      kinds: [kindDm],
+      additionalFilters: {
+        '#t': [chatTag],
+        '#p': [myPubkey],
+      },
+      limit: 300,
+      since: since,
+    );
+  }
 
   /// Fetches the conversation history between me and [peerPubkey].
   Future<List<MarketplaceMessage>> fetchConversation({
     required String privateKey,
     required String myPubkey,
     required String peerPubkey,
+    DateTime? since,
   }) async {
-    final events = await _nostr.fetchEvents(_filter(peerPubkey, myPubkey));
+    final events =
+        await _nostr.fetchEvents(_pairFilter(peerPubkey, myPubkey, since: since));
     final out = <MarketplaceMessage>[];
     for (final e in events) {
-      final msg = await _decode(e, privateKey, myPubkey, peerPubkey);
+      final msg = await _decode(e, privateKey, myPubkey);
       if (msg != null) out.add(msg);
     }
     out.sort((a, b) => a.createdAt.compareTo(b.createdAt));
@@ -78,18 +114,48 @@ class MarketplaceChatService {
     required String myPubkey,
     required String peerPubkey,
   }) {
-    final request = NostrRequest(filters: [_filter(peerPubkey, myPubkey)]);
-    return _nostr.subscribeToEvents(request).asyncMap((e) async {
-      final msg = await _decode(e, privateKey, myPubkey, peerPubkey);
-      return msg;
-    }).where((m) => m != null).cast<MarketplaceMessage>();
+    final request = NostrRequest(filters: [_pairFilter(peerPubkey, myPubkey)]);
+    return _nostr
+        .subscribeToEvents(request)
+        .asyncMap((e) => _decode(e, privateKey, myPubkey))
+        .where((m) => m != null)
+        .cast<MarketplaceMessage>();
   }
 
+  /// Fetches every Marketplace message addressed to me (all conversations).
+  Future<List<MarketplaceMessage>> fetchInbox({
+    required String privateKey,
+    required String myPubkey,
+    DateTime? since,
+  }) async {
+    final events = await _nostr.fetchEvents(_inboxFilter(myPubkey, since: since));
+    final out = <MarketplaceMessage>[];
+    for (final e in events) {
+      final msg = await _decode(e, privateKey, myPubkey);
+      if (msg != null) out.add(msg);
+    }
+    return out;
+  }
+
+  /// Live subscription for every Marketplace message addressed to me.
+  Stream<MarketplaceMessage> watchInbox({
+    required String privateKey,
+    required String myPubkey,
+  }) {
+    final request = NostrRequest(filters: [_inboxFilter(myPubkey)]);
+    return _nostr
+        .subscribeToEvents(request)
+        .asyncMap((e) => _decode(e, privateKey, myPubkey))
+        .where((m) => m != null)
+        .cast<MarketplaceMessage>();
+  }
+
+  /// Decodes one kind-14 event into a message. The peer is derived from the
+  /// event author, so the same decoder serves the pair view and the inbox.
   Future<MarketplaceMessage?> _decode(
     NostrEvent event,
     String privateKey,
     String myPubkey,
-    String peerPubkey,
   ) async {
     try {
       if (event.kind != kindDm) return null;
@@ -108,16 +174,21 @@ class MarketplaceChatService {
       if (!isMarketplaceChat) return null;
 
       final from = event.pubkey;
-      // Only the pair I care about (me <-> peer).
-      final isKnownPeer = from == peerPubkey || from == myPubkey;
-      if (!isKnownPeer) return null;
+      final isFromMe = from.toLowerCase() == myPubkey.toLowerCase();
+      // The recipient must be me (incoming) or the peer I wrote to (own echo).
       if (recipient != null &&
-          recipient != myPubkey &&
-          recipient != peerPubkey) {
+          recipient.toLowerCase() != myPubkey.toLowerCase() &&
+          isFromMe == false) {
+        return null;
+      }
+      if (!isFromMe && recipient == null) {
+        // Without a recipient tag we cannot tell who it was for.
         return null;
       }
 
-      final other = from == myPubkey ? peerPubkey : from;
+      final other = isFromMe ? (recipient ?? '') : from;
+      if (other.isEmpty) return null;
+
       final text = await NostrUtils.decryptNIP44(
         event.content ?? '',
         privateKey,
@@ -128,7 +199,7 @@ class MarketplaceChatService {
         id: event.id ?? '',
         listingId: listingId ?? '',
         fromPubkey: from,
-        toPubkey: recipient ?? (from == myPubkey ? peerPubkey : myPubkey),
+        toPubkey: isFromMe ? other : myPubkey,
         text: text,
         createdAt: event.createdAt ?? DateTime.now(),
       );
