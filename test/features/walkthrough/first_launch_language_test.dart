@@ -37,7 +37,7 @@ void main() {
     test('offers only languages the app ships translations for', () {
       expect(
         firstLaunchLanguages.map((l) => l.code).toList(),
-        ['en', 'es', 'it', 'fr', 'de', 'pt', 'nl'],
+        ['en', 'es', 'it', 'fr', 'de', 'pt', 'nl', 'sr_Latn'],
       );
     });
 
