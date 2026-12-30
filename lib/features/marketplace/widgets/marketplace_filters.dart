@@ -46,11 +46,6 @@ class _MarketplaceFiltersState extends ConsumerState<MarketplaceFilters> {
     super.dispose();
   }
 
-  String _fieldLabel(BuildContext context, String key) {
-    final f = findMarketplaceField(widget.category ?? '', key);
-    return f != null ? marketplaceFieldLabel(context, f) : key;
-  }
-
   List<MarketplaceField> _fieldsFor(String? category) {
     if (category == null) return const [];
     final entry = marketplaceCategory(category);
