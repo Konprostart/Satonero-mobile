@@ -290,6 +290,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     // listing the user just created on this device.
     var relayFailed = false;
     String? publishedEventId;
+    Map<String, dynamic>? publishedEvent;
     try {
       final result = await service.publishListingEvent(
         privateKey: privateKey,
@@ -297,37 +298,41 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
         sellerPubkey: pubkey,
       );
       publishedEventId = result.eventId;
+      publishedEvent = result.event;
     } catch (e) {
       relayFailed = true;
       logger.w('Marketplace: relay publish failed: $e');
     }
 
-    // Ownership registration: the backend pins this listing to the exact
-    // original event id, authenticated as the owner (NIP-98). Without a
-    // confirmed registration the listing exists on the relay but cannot be
-    // promoted — that is enforced by the backend, not just shown here.
+    // Ownership registration: the backend pins this listing to the SIGNED
+    // kind-30019 event (the ownership proof), authenticated as the owner
+    // (NIP-98). Without a confirmed registration the listing exists on the
+    // relay but cannot be promoted — that is enforced by the backend.
     //
-    // A failed registration is stored (listing id + original event id) for a
-    // later retry with the SAME identifiers; the listing is never duplicated.
+    // A failed registration is stored (listing id + signed original event)
+    // for a later retry with the SAME event; the listing is never duplicated.
     var ownershipRegistered = false;
     if (mounted &&
-        !relayFailed &&
+        publishedEvent != null &&
         publishedEventId != null &&
         publishedEventId.isNotEmpty) {
       final registration = ref.read(listingRegistrationServiceProvider);
       if (ref.read(promotionApiClientProvider).isConfigured) {
-        // An edit publishes a new event id for the same listing. If this
-        // listing already has a pending registration, the ORIGINAL event id
-        // stays the ownership proof and the new event id is only the latest
-        // version. A new listing uses its own event id as the proof.
+        // An edit publishes a NEW signed event for the same listing. If this
+        // listing already has a pending registration, its ORIGINAL signed
+        // event stays the ownership proof and the new event is only the
+        // latest version. A new listing uses its own signed event as proof.
         final store = ref.read(listingRegistrationStoreProvider);
         final pending = await store.entryFor(pubkey, listing.id);
         if (!mounted) return;
+        final proofEvent = pending?.originalEvent ?? publishedEvent;
+        final proofEventId = pending?.originalEventId ?? publishedEventId;
         ownershipRegistered = await registration.register(
           privateKey: privateKey,
           ownerPubkey: pubkey,
           listingId: listing.id,
-          originalEventId: pending?.originalEventId ?? publishedEventId,
+          originalEventId: proofEventId,
+          originalEvent: proofEvent,
           latestEventId: publishedEventId,
         );
       }

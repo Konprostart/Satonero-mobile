@@ -12,8 +12,14 @@ import 'package:satonero_mobile/shared/providers.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
 /// Result of publishing a Marketplace listing: the stable listing id (`d` tag
-/// and `content.listingId`) and the Nostr event id of the published kind-30019
-/// event. The event id is the ownership proof sent to the backend registry.
+/// and `content.listingId`), the Nostr event id and the SIGNED kind-30019
+/// event itself.
+///
+/// The signed event is the ownership proof the backend verifies at publish
+/// time (POST /marketplace/listings/register): its signature, kind, d-tag,
+/// listingId and author are checked against the NIP-98 identity. The event
+/// map is stored together with the pending registration so a retry always
+/// re-sends the exact same signed original event.
 class PublishListingResult {
   final String listingId;
 
@@ -21,7 +27,15 @@ class PublishListingResult {
   /// event had no id, which cannot happen for a signed event).
   final String? eventId;
 
-  const PublishListingResult({required this.listingId, required this.eventId});
+  /// The signed event as a JSON map (`id`, `pubkey`, `created_at`, `kind`,
+  /// `tags`, `content`, `sig`). Sent to the ownership registry.
+  final Map<String, dynamic>? event;
+
+  const PublishListingResult({
+    required this.listingId,
+    required this.eventId,
+    this.event,
+  });
 }
 
 /// Nostr classifieds (NIP-15 style) for the Satonero Marketplace.
@@ -43,9 +57,9 @@ class ListingService {
   /// Publish (or republish, for an edit) a listing.
   ///
   /// Returns the published listing id (the `d`-tag `listingId`), unchanged.
-  /// The Nostr event id of the published event is exposed separately by
-  /// [publishListingEvent] — it is what `/marketplace/listings/register`
-  /// needs to pin ownership to the exact original event.
+  /// The SIGNED event (id + serialized event) is exposed separately by
+  /// [publishListingEvent] — it is the ownership proof sent to
+  /// `/marketplace/listings/register` at publish time.
   Future<String> publishListing({
     required String privateKey,
     required Listing listing,
@@ -100,7 +114,11 @@ class ListingService {
 
     await _nostr.publishEvent(event);
     final listingId = listing.id.isNotEmpty ? listing.id : (event.id ?? '');
-    return PublishListingResult(listingId: listingId, eventId: event.id);
+    return PublishListingResult(
+      listingId: listingId,
+      eventId: event.id,
+      event: event.toMap(),
+    );
   }
 
   /// Replace an existing listing (NIP-33: same `d` tag supersedes the old

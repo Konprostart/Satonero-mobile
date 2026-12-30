@@ -124,6 +124,7 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
             ownerPubkey: ownerPubkey,
             listingId: listingId,
             originalEventId: entry.originalEventId,
+            originalEvent: entry.originalEvent,
             latestEventId: entry.latestEventId,
           );
     } catch (e) {

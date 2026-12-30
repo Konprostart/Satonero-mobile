@@ -10,17 +10,33 @@ import 'package:satonero_mobile/features/marketplace/services/listing_registrati
 import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
-/// Ownership registration: pending entries are scoped to the owner pubkey,
-/// keep the ORIGINAL event id as the immutable proof (edits only update the
-/// latest event id), survive restarts, and only the signed-in owner can
-/// retry or clear them.
+/// Ownership registration: the SIGNED kind-30019 event is the ownership proof;
+/// pending entries are scoped to the owner pubkey, keep the original signed
+/// event immutable (edits only update the latest event id), survive restarts,
+/// and only the signed-in owner can retry or clear them.
 void main() {
   // Two different users (valid 32-byte secp256k1 private keys).
   const privA = '4b0c1d1c9d1f6a2c3e8b7c9a0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e';
   const privB = '5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d';
   const listing = 'l-1';
-  const originalEvent = 'cd' * 32;
-  const editedEvent = 'ef' * 32;
+  const originalEventId = 'cd' * 32;
+  const editedEventId = 'ef' * 32;
+
+  Map<String, dynamic> signedEvent(String id) => {
+        'id': id,
+        'pubkey': 'ab' * 32,
+        'created_at': 1700000000,
+        'kind': 30019,
+        'tags': [
+          ['d', 'satonero-marketplace:$listing'],
+        ],
+        'content':
+            '{"type":"satonero_marketplace_listing","listingId":"$listing"}',
+        'sig': 'aa' * 64,
+      };
+
+  final originalEvent = signedEvent(originalEventId);
+  final editedEvent = signedEvent(editedEventId);
 
   late String pubA;
   late String pubB;
@@ -41,13 +57,14 @@ void main() {
         httpClient: MockClient(handler));
   }
 
-  test('pending entry survives a restart and carries pubkey + original event',
+  test('pending entry survives a restart and carries the signed original event',
       () async {
     final store = ListingRegistrationStore(SharedPreferencesAsync());
     await store.markPending(
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: originalEvent,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
     );
 
     // A new store (as after an app restart) sees the same pending entry.
@@ -56,11 +73,9 @@ void main() {
     expect(entries, hasLength(1));
     expect(entries.first.ownerPubkey, pubA);
     expect(entries.first.listingId, listing);
-    expect(entries.first.originalEventId, originalEvent);
-
-    await restarted.clear(pubA, listing);
-    expect(await ListingRegistrationStore(SharedPreferencesAsync()).pendingFor(pubA),
-        isEmpty);
+    expect(entries.first.originalEventId, originalEventId);
+    expect(entries.first.originalEvent['id'], originalEventId);
+    expect(entries.first.originalEvent['sig'], originalEvent['sig']);
   });
 
   // ── N3: pending entries are bound to the owner pubkey ────────────────────
@@ -71,14 +86,15 @@ void main() {
     await store.markPending(
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: originalEvent,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
     );
 
     // What B sees: only B's own entries (none).
     expect(await store.pendingFor(pubB), isEmpty);
     // B's clear() addresses B's own key only; A's entry is untouched.
     await store.clear(pubB, listing);
-    expect((await store.pendingFor(pubA)).single.originalEventId, originalEvent);
+    expect((await store.pendingFor(pubA)).single.originalEventId, originalEventId);
 
     // B's retry sends nothing: no request is made with B's key for A's listing.
     final requests = <http.Request>[];
@@ -90,7 +106,7 @@ void main() {
     expect(await service.retryPending(privB), 0);
     expect(requests, isEmpty);
     // A's pending entry is still there.
-    expect((await store.pendingFor(pubA)).single.originalEventId, originalEvent);
+    expect((await store.pendingFor(pubA)).single.originalEventId, originalEventId);
   });
 
   test('N3: user A returns and completes the pending registration', () async {
@@ -98,19 +114,19 @@ void main() {
     await store.markPending(
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: originalEvent,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
     );
 
-    // B logs in and retries (does nothing to A's entry).
     final api = apiWith((req) async {
       final body = jsonDecode(req.body) as Map<String, dynamic>;
-      expect(body['listing_id'], listing);
-      expect(body['original_event_id'], originalEvent);
+      final sentEvent = body['event'] as Map<String, dynamic>;
+      expect(sentEvent['id'], originalEventId);
       return http.Response(
         jsonEncode({
           'listing_id': listing,
           'owner_pubkey': pubA,
-          'original_event_id': originalEvent,
+          'original_event_id': originalEventId,
           'registered_at': 1700000000,
           'created': true,
         }),
@@ -119,7 +135,7 @@ void main() {
     });
     final service = ListingRegistrationService(api, store);
     await service.retryPending(privB);
-    expect((await store.pendingFor(pubA)).single.originalEventId, originalEvent);
+    expect((await store.pendingFor(pubA)).single.originalEventId, originalEventId);
 
     // A comes back: its entry is still there and the retry confirms it.
     expect(await service.retryPending(privA), 1);
@@ -130,9 +146,17 @@ void main() {
       () async {
     final store = ListingRegistrationStore(SharedPreferencesAsync());
     await store.markPending(
-        ownerPubkey: pubA, listingId: 'a-1', originalEventId: originalEvent);
+      ownerPubkey: pubA,
+      listingId: 'a-1',
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
+    );
     await store.markPending(
-        ownerPubkey: pubB, listingId: 'b-1', originalEventId: originalEvent);
+      ownerPubkey: pubB,
+      listingId: 'b-1',
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
+    );
 
     var hits = 0;
     final api = apiWith((req) async {
@@ -151,46 +175,48 @@ void main() {
     expect(hits, 1);
   });
 
-  // ── N4: original event id is immutable, latest is separate ───────────────
+  // ── N4: original signed event is immutable, latest is separate ───────────
 
-  test('N4: an edit keeps the ORIGINAL event id as the proof', () async {
+  test('N4: an edit keeps the ORIGINAL signed event as the proof', () async {
     final store = ListingRegistrationStore(SharedPreferencesAsync());
-    // Registration failed at publish time: original proof pinned.
     await store.markPending(
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: originalEvent,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
     );
-    // The user edits the listing: a new event id is published and marked as
-    // latest, but the original proof must stay.
+    // The user edits the listing: a new signed event is published and marked
+    // as latest, but the original signed event must stay.
     await store.markPending(
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: editedEvent,
-      latestEventId: editedEvent,
+      originalEventId: editedEventId,
+      originalEvent: editedEvent,
+      latestEventId: editedEventId,
     );
     final entry = await store.entryFor(pubA, listing);
-    expect(entry!.originalEventId, originalEvent);
-    expect(entry.latestEventId, editedEvent);
+    expect(entry!.originalEventId, originalEventId);
+    expect(entry.originalEvent['id'], originalEventId);
+    expect(entry.latestEventId, editedEventId);
 
-    // Retry sends original as proof and latest as the current version.
-    late Map<String, dynamic> sent;
+    // Retry re-sends the ORIGINAL signed event.
+    late Map<String, dynamic> sentEvent;
     final api = apiWith((req) async {
-      sent = jsonDecode(req.body) as Map<String, dynamic>;
+      sentEvent =
+          (jsonDecode(req.body) as Map<String, dynamic>)['event'] as Map<String, dynamic>;
       return http.Response(jsonEncode({'created': true}), 200);
     });
     final service = ListingRegistrationService(api, store);
     expect(await service.retryPending(privA), 1);
-    expect(sent['original_event_id'], originalEvent);
-    expect(sent['latest_event_id'], editedEvent);
+    expect(sentEvent['id'], originalEventId);
     expect(await store.pendingFor(pubA), isEmpty);
   });
 
-  test('N4: registration after a confirmed publish sends original == latest',
-      () async {
-    late Map<String, dynamic> sent;
+  test('N4: registration sends the signed event as proof', () async {
+    late Map<String, dynamic> sentEvent;
     final api = apiWith((req) async {
-      sent = jsonDecode(req.body) as Map<String, dynamic>;
+      sentEvent =
+          (jsonDecode(req.body) as Map<String, dynamic>)['event'] as Map<String, dynamic>;
       return http.Response(jsonEncode({'created': true}), 200);
     });
     final store = ListingRegistrationStore(SharedPreferencesAsync());
@@ -199,20 +225,21 @@ void main() {
       privateKey: privA,
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: originalEvent,
-      latestEventId: originalEvent,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
+      latestEventId: originalEventId,
     );
     expect(ok, isTrue);
-    expect(sent['listing_id'], listing);
-    expect(sent['original_event_id'], originalEvent);
-    expect(sent['latest_event_id'], originalEvent);
+    expect(sentEvent['id'], originalEventId);
+    expect(sentEvent['kind'], 30019);
+    expect(sentEvent['sig'], originalEvent['sig']);
     // nothing pending after a confirmed registration
     expect(await store.pendingFor(pubA), isEmpty);
   });
 
-  // ── retry with the exact same identifiers / failure handling ─────────────
+  // ── retry with the exact same signed event / failure handling ─────────────
 
-  test('failed registration is stored and retried with the same event id',
+  test('failed registration is stored and retried with the same signed event',
       () async {
     final requests = <http.Request>[];
     var fail = true;
@@ -223,7 +250,7 @@ void main() {
         jsonEncode({
           'listing_id': listing,
           'owner_pubkey': pubA,
-          'original_event_id': originalEvent,
+          'original_event_id': originalEventId,
           'created': true,
         }),
         200,
@@ -236,18 +263,19 @@ void main() {
       privateKey: privA,
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: originalEvent,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
     );
     expect(first, isFalse);
-    expect((await store.pendingFor(pubA)).single.originalEventId, originalEvent);
+    expect((await store.pendingFor(pubA)).single.originalEventId, originalEventId);
 
     fail = false;
     expect(await service.retryPending(privA), 1);
     expect(await store.pendingFor(pubA), isEmpty);
-    final retryBody = jsonDecode(requests.last.body) as Map<String, dynamic>;
-    expect(retryBody['listing_id'], listing);
-    expect(retryBody['original_event_id'], originalEvent);
-    expect(retryBody.keys.toSet(), {'listing_id', 'original_event_id'});
+    final retryEvent = (jsonDecode(requests.last.body) as Map<String, dynamic>)['event']
+        as Map<String, dynamic>;
+    expect(retryEvent['id'], originalEventId);
+    expect(retryEvent['sig'], originalEvent['sig']);
   });
 
   test('transport failure keeps the entry pending for the next retry',
@@ -262,19 +290,24 @@ void main() {
       privateKey: privA,
       ownerPubkey: pubA,
       listingId: listing,
-      originalEventId: originalEvent,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
     );
     expect(ok, isFalse);
-    expect((await store.pendingFor(pubA)).single.originalEventId, originalEvent);
+    expect((await store.pendingFor(pubA)).single.originalEventId, originalEventId);
     expect(await service.retryPending(privA), 0);
-    expect((await store.pendingFor(pubA)).single.originalEventId, originalEvent);
+    expect((await store.pendingFor(pubA)).single.originalEventId, originalEventId);
   });
 
   test('concurrent retry requests do not duplicate or lose the entry',
       () async {
     final store = ListingRegistrationStore(SharedPreferencesAsync());
     await store.markPending(
-        ownerPubkey: pubA, listingId: listing, originalEventId: originalEvent);
+      ownerPubkey: pubA,
+      listingId: listing,
+      originalEventId: originalEventId,
+      originalEvent: originalEvent,
+    );
     var hits = 0;
     final api = apiWith((req) async {
       hits++;

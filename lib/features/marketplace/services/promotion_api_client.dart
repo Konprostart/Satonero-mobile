@@ -114,22 +114,20 @@ class PromotionApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  /// Registers the ownership of [listingId] on the backend registry.
+  /// Registers the ownership of a listing on the backend registry by
+  /// presenting the SIGNED kind-30019 listing event.
   ///
-  /// [originalEventId] is the immutable ownership PROOF: the event id of the
-  /// listing event published when the listing was created (or, for a legacy
-  /// listing, its original event). [latestEventId] is optional and carries
-  /// the event id of the most recent legitimate version (after an edit); it
-  /// is recorded as the listing's latest verified version and never replaces
-  /// the proof. The backend (NIP-98 authenticated as the owner) fetches those
-  /// exact events, verifies signature/kind/d-tag/listingId/author and stores
-  /// the ownership permanently. Ownership is create-once: a repeat by the same
-  /// owner is idempotent; another owner is refused with 403.
+  /// [event] is the serialized signed Nostr event (id, pubkey, created_at,
+  /// kind, tags, content, sig) - the ownership proof. The backend (NIP-98
+  /// authenticated as the owner) verifies the event cryptographically
+  /// (signature + id, kind 30019, d-tag, listingId, author == the NIP-98
+  /// pubkey) and records `listing_ownership` once. Ownership is create-once:
+  /// a repeat by the same owner is idempotent; another owner is refused with
+  /// 403; a contested listing id is refused with 409 (controlled
+  /// verification).
   Future<Map<String, dynamic>> registerListing({
     required String privateKey,
-    required String listingId,
-    required String originalEventId,
-    String? latestEventId,
+    required Map<String, dynamic> event,
   }) async {
     final url = _uri('/marketplace/listings/register');
     final response = await _http
@@ -143,12 +141,7 @@ class PromotionApiClient {
               privateKey: privateKey,
             ),
           },
-          body: jsonEncode({
-            'listing_id': listingId,
-            'original_event_id': originalEventId,
-            if (latestEventId != null && latestEventId.isNotEmpty)
-              'latest_event_id': latestEventId,
-          }),
+          body: jsonEncode({'event': event}),
         )
         .timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {

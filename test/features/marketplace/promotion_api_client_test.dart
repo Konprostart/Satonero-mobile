@@ -91,7 +91,7 @@ void main() {
     expect(list.map((e) => e['price_sats']).toList(), [2000, 10000, 30000]);
   });
 
-  test('registerListing sends listing_id + original_event_id with NIP-98 auth',
+  test('registerListing sends the signed listing event with NIP-98 auth',
       () async {
     late http.Request captured;
     final client = PromotionApiClient('https://api.example',
@@ -108,11 +108,21 @@ void main() {
         200,
       );
     }));
+    const signedEvent = {
+      'id': 'cd' * 32,
+      'pubkey': 'ab' * 32,
+      'created_at': 1700000000,
+      'kind': 30019,
+      'tags': [
+        ['d', 'satonero-marketplace:l-1'],
+      ],
+      'content': '{"type":"satonero_marketplace_listing","listingId":"l-1"}',
+      'sig': 'aa' * 64,
+    };
 
     final json = await client.registerListing(
       privateKey: priv,
-      listingId: 'l-1',
-      originalEventId: 'cd' * 32,
+      event: signedEvent,
     );
 
     expect(json['created'], isTrue);
@@ -120,8 +130,12 @@ void main() {
     expect(captured.method, 'POST');
     expect(captured.headers['Authorization'], startsWith('Nostr '));
     final body = jsonDecode(captured.body) as Map<String, dynamic>;
-    expect(body['listing_id'], 'l-1');
-    expect(body['original_event_id'], 'cd' * 32);
+    // The body carries the SIGNED event — the ownership proof — not a bare id.
+    expect(body.keys.toSet(), {'event'});
+    final sentEvent = body['event'] as Map<String, dynamic>;
+    expect(sentEvent['id'], 'cd' * 32);
+    expect(sentEvent['kind'], 30019);
+    expect(sentEvent['sig'], 'aa' * 64);
     // The client never claims an owner pubkey: NIP-98 auth is the identity.
     expect(body.containsKey('owner_pubkey'), isFalse);
     final decoded = jsonDecode(utf8.decode(base64Decode(
@@ -135,26 +149,6 @@ void main() {
     expect(tags.any((t) => t[0] == 'method' && t[1] == 'POST'), isTrue);
   });
 
-  test('registerListing sends latest_event_id separately from the proof',
-      () async {
-    late http.Request captured;
-    final client = PromotionApiClient('https://api.example',
-        httpClient: MockClient((req) async {
-      captured = req;
-      return http.Response(jsonEncode({'created': false}), 200);
-    }));
-    await client.registerListing(
-      privateKey: priv,
-      listingId: 'l-1',
-      originalEventId: 'cd' * 32,
-      latestEventId: 'ef' * 32,
-    );
-    final body = jsonDecode(captured.body) as Map<String, dynamic>;
-    expect(body['original_event_id'], 'cd' * 32);
-    expect(body['latest_event_id'], 'ef' * 32);
-    expect(body['listing_id'], 'l-1');
-  });
-
   test('registerListing throws when the backend refuses registration', () async {
     final client = PromotionApiClient('https://api.example',
         httpClient: MockClient((req) async {
@@ -162,9 +156,26 @@ void main() {
     }));
     await expectLater(
       client.registerListing(
-          privateKey: priv, listingId: 'l-1', originalEventId: 'cd' * 32),
+          privateKey: priv, event: {'id': 'cd' * 32, 'kind': 30019}),
       throwsA(isA<Exception>()),
     );
+  });
+
+  test('registerListing surfaces a 409 as a non-forbidden PromotionApiException',
+      () async {
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      return http.Response('controlled verification required', 409);
+    }));
+    try {
+      await client.registerListing(
+          privateKey: priv, event: {'id': 'cd' * 32, 'kind': 30019});
+      fail('expected PromotionApiException');
+    } catch (e) {
+      expect(e, isA<PromotionApiException>());
+      expect((e as PromotionApiException).statusCode, 409);
+      expect(e.isForbidden, isFalse);
+    }
   });
 
   test('trailing slash in the base URL is normalised for signing', () async {

@@ -11,15 +11,17 @@ import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 /// at publish time.
 ///
 /// Each pending entry is ALWAYS scoped to the owner pubkey that created it,
-/// and it carries two distinct event ids:
-///  * [originalEventId] — the ownership PROOF: the event id of the listing
-///    event that was first published. It is immutable for the lifetime of
-///    the entry and is what registration/retry sends to the backend.
+/// and it carries:
+///  * [originalEvent] — the SIGNED kind-30019 listing event that was presented
+///    to the registry as the ownership proof. It is immutable for the lifetime
+///    of the entry: an edit only updates [latestEventId] and never replaces
+///    the proof or the signed event.
+///  * [originalEventId] — the id of [originalEvent].
 ///  * [latestEventId] — the event id of the most recent legitimate version
-///    (after an edit). It is informational and never replaces the proof.
+///    (after an edit); informational, never replaces the proof.
 ///
-/// Retrying always reuses the exact same `listingId` + `originalEventId`
-/// pair and is signed with the owner's own key, so:
+/// Retrying always re-sends the exact same signed [originalEvent] with the
+/// owner's own key (NIP-98), so:
 ///  * the backend verifies the same original event again,
 ///  * a retry can never create a duplicate listing or a new identity,
 ///  * a pending entry of user A is never touched by user B.
@@ -31,12 +33,14 @@ class PendingListingRegistration {
   final String ownerPubkey;
   final String listingId;
   final String originalEventId;
+  final Map<String, dynamic> originalEvent;
   final String? latestEventId;
 
   const PendingListingRegistration({
     required this.ownerPubkey,
     required this.listingId,
     required this.originalEventId,
+    required this.originalEvent,
     this.latestEventId,
   });
 
@@ -44,6 +48,7 @@ class PendingListingRegistration {
         'owner_pubkey': ownerPubkey,
         'listing_id': listingId,
         'original_event_id': originalEventId,
+        'original_event': originalEvent,
         if (latestEventId != null) 'latest_event_id': latestEventId,
       };
 
@@ -53,12 +58,15 @@ class PendingListingRegistration {
       final owner = (m['owner_pubkey'] ?? '').toString();
       final listing = (m['listing_id'] ?? '').toString();
       final original = (m['original_event_id'] ?? '').toString();
+      final event = m['original_event'];
       final latest = m['latest_event_id']?.toString();
       if (owner.isEmpty || listing.isEmpty || original.isEmpty) return null;
+      if (event is! Map) return null;
       return PendingListingRegistration(
         ownerPubkey: owner,
         listingId: listing,
         originalEventId: original,
+        originalEvent: Map<String, dynamic>.from(event),
         latestEventId: latest == null || latest.isEmpty ? null : latest,
       );
     } catch (_) {
@@ -81,13 +89,15 @@ class ListingRegistrationStore {
 
   /// Marks [listingId] (owned by [ownerPubkey]) as waiting for registration.
   ///
-  /// The first call pins the **original event id**; a later call for the same
-  /// (owner, listing) — e.g. after an edit — never overwrites it, it only
-  /// updates [latestEventId]. A different owner cannot touch this entry.
+  /// The first call pins the signed [originalEvent] (and its id); a later call
+  /// for the same (owner, listing) — e.g. after an edit — never overwrites
+  /// that proof, it only updates [latestEventId]. A different owner cannot
+  /// touch this entry.
   Future<void> markPending({
     required String ownerPubkey,
     required String listingId,
     required String originalEventId,
+    required Map<String, dynamic> originalEvent,
     String? latestEventId,
   }) async {
     if (ownerPubkey.isEmpty || listingId.isEmpty || originalEventId.isEmpty) {
@@ -95,11 +105,11 @@ class ListingRegistrationStore {
     }
     final key = _key(ownerPubkey, listingId);
     final existing = await _read(key);
-    final pinnedOriginal = existing?.originalEventId ?? originalEventId;
     final entry = PendingListingRegistration(
       ownerPubkey: ownerPubkey.toLowerCase(),
       listingId: listingId,
-      originalEventId: pinnedOriginal,
+      originalEventId: existing?.originalEventId ?? originalEventId,
+      originalEvent: existing?.originalEvent ?? originalEvent,
       latestEventId: latestEventId ?? existing?.latestEventId,
     );
     await _prefs.setString(key, jsonEncode(entry.toJson()));
@@ -162,25 +172,24 @@ class ListingRegistrationService {
 
   ListingRegistrationService(this._api, this._store);
 
-  /// Registers [listingId] with the ownership PROOF [originalEventId] and the
-  /// optional current version [latestEventId].
+  /// Registers the listing by presenting its SIGNED kind-30019 event
+  /// ([originalEvent]) as the ownership proof.
   ///
-  /// On success the pending entry is cleared; on failure it is stored for a
-  /// later retry with the SAME original event id (never a new listing id or
+  /// On success the pending entry is cleared; on failure the signed event is
+  /// stored for a later retry with the SAME event (never a new listing id or
   /// a new proof). Returns true when confirmed.
   Future<bool> register({
     required String privateKey,
     required String ownerPubkey,
     required String listingId,
     required String originalEventId,
+    required Map<String, dynamic> originalEvent,
     String? latestEventId,
   }) async {
     try {
       await _api.registerListing(
         privateKey: privateKey,
-        listingId: listingId,
-        originalEventId: originalEventId,
-        latestEventId: latestEventId,
+        event: originalEvent,
       );
       await _store.clear(ownerPubkey, listingId);
       return true;
@@ -190,6 +199,7 @@ class ListingRegistrationService {
         ownerPubkey: ownerPubkey,
         listingId: listingId,
         originalEventId: originalEventId,
+        originalEvent: originalEvent,
         latestEventId: latestEventId,
       );
       return false;
@@ -200,13 +210,13 @@ class ListingRegistrationService {
   ///
   /// Only entries whose owner equals the pubkey derived from [privateKey]
   /// are processed: a different signed-in user can never send, change or
-  /// delete another user's pending registration. Each retry sends the SAME
-  /// listing id + original event id stored in the entry.
+  /// delete another user's pending registration. Each retry re-sends the SAME
+  /// signed original event stored in the entry.
   Future<int> retryPending(String privateKey) async {
     if (!_api.isConfigured) return 0;
     final String ownerPubkey;
     try {
-      ownerPubkey = NostrUtils.derivePublicKey(privateKey).toLowerCase();
+      ownerPubkey = deriveOwnerPubkey(privateKey);
     } catch (e) {
       logger.w('Marketplace: cannot derive pubkey for retry: $e');
       return 0;
@@ -217,9 +227,7 @@ class ListingRegistrationService {
       try {
         await _api.registerListing(
           privateKey: privateKey,
-          listingId: entry.listingId,
-          originalEventId: entry.originalEventId,
-          latestEventId: entry.latestEventId,
+          event: entry.originalEvent,
         );
         await _store.clear(ownerPubkey, entry.listingId);
         confirmed++;
@@ -240,6 +248,10 @@ class ListingRegistrationService {
     return confirmed;
   }
 }
+
+/// Derives the hex pubkey for [privateKey] (same key the app signs with).
+String deriveOwnerPubkey(String privateKey) =>
+    NostrUtils.derivePublicKey(privateKey).toLowerCase();
 
 final listingRegistrationStoreProvider =
     Provider<ListingRegistrationStore>((ref) {
