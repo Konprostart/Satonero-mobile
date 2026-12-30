@@ -108,7 +108,7 @@ void main() {
         200,
       );
     }));
-    const signedEvent = {
+    final signedEvent = {
       'id': 'cd' * 32,
       'pubkey': 'ab' * 32,
       'created_at': 1700000000,

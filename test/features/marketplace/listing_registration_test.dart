@@ -19,8 +19,8 @@ void main() {
   const privA = '4b0c1d1c9d1f6a2c3e8b7c9a0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e';
   const privB = '5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d';
   const listing = 'l-1';
-  const originalEventId = 'cd' * 32;
-  const editedEventId = 'ef' * 32;
+  final originalEventId = 'cd' * 32;
+  final editedEventId = 'ef' * 32;
 
   Map<String, dynamic> signedEvent(String id) => {
         'id': id,
