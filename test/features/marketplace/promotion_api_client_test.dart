@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:dart_nostr/dart_nostr.dart';
 import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 
 /// Promotion API client: NIP-98 auth header and backend response parsing.
@@ -13,7 +12,7 @@ void main() {
   test('createInvoice sends a NIP-98 header and parses the response', () async {
     late http.Request captured;
     final client = PromotionApiClient('https://api.example', httpClient: MockClient((req) async {
-      captured = req as http.Request;
+      captured = req;
       return http.Response(
         jsonEncode({
           'promotion_id': 'p-1',

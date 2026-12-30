@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:satonero_mobile/core/config.dart';
-import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
