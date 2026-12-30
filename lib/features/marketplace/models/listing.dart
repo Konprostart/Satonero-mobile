@@ -6,7 +6,7 @@ import 'package:equatable/equatable.dart';
 const List<int> kMarketplaceDensities = [1, 2, 3];
 
 /// Maximum number of photos a listing may carry.
-const int kMarketplaceMaxPhotos = 3;
+const int kMarketplaceMaxPhotos = 10;
 
 /// Payment currency of a Marketplace listing. Bitcoin (sats) is the only
 /// settlement currency; the fiat field is an informational display only.

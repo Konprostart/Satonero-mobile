@@ -2206,5 +2206,14 @@
   "notifyMarketplaceDescription": "New messages from buyers and sellers in the Marketplace.",
   "notifyDisputesAdmin": "Disputes & Admin",
   "notifyDisputesAdminDescription": "Dispute updates and messages from a solver or administrator.",
-  "serbianLatin": "Serbian (Latin)"
+  "serbianLatin": "Serbian (Latin)",
+  "marketPhotoLimitReached": "You have reached the maximum of {max} photos.",
+  "@marketPhotoLimitReached": {
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "description": "Maximum number of photos per listing"
+      }
+    }
+  }
 }

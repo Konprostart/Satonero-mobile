@@ -2128,5 +2128,6 @@
   "notifyMarketplaceDescription": "Neue Nachrichten von Käufern und Verkäufern im Marketplace.",
   "notifyDisputesAdmin": "Streitfälle & Admin",
   "notifyDisputesAdminDescription": "Updates zu Streitfällen und Nachrichten von einem Schlichter oder Administrator.",
-  "serbianLatin": "Serbisch (Latein)"
+  "serbianLatin": "Serbisch (Latein)",
+  "marketPhotoLimitReached": "Du hast das Maximum von {max} Fotos erreicht."
 }

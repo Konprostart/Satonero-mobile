@@ -2206,5 +2206,6 @@
   "notifyMarketplaceDescription": "Nove poruke od kupaca i prodavaca u Marketplace-u.",
   "notifyDisputesAdmin": "Sporovi i administrator",
   "notifyDisputesAdminDescription": "Promene u sporovima i poruke od rešavača ili administratora.",
-  "serbianLatin": "Srpski (latinica)"
+  "serbianLatin": "Srpski (latinica)",
+  "marketPhotoLimitReached": "Dostigao si maksimum od {max} fotografija."
 }

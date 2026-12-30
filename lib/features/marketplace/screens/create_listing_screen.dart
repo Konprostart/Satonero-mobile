@@ -89,7 +89,14 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    if (_photoPaths.length >= kMarketplaceMaxPhotos) return;
+    if (_photoPaths.length >= kMarketplaceMaxPhotos) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context)!.marketPhotoLimitReached(kMarketplaceMaxPhotos))),
+        );
+      }
+      return;
+    }
     try {
       final picked = await _picker.pickImage(
         source: source,
@@ -425,13 +432,26 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             ),
             const SizedBox(height: 20),
 
-            // 5. Photos (up to 3, gallery or camera)
-            Text(
-              S.of(context)!.marketFieldPhotos,
-              style: TextStyle(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w700,
-              ),
+            // 5. Photos (up to kMarketplaceMaxPhotos, gallery or camera)
+            Row(
+              children: [
+                Text(
+                  S.of(context)!.marketFieldPhotos,
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '${_photoPaths.length}/$kMarketplaceMaxPhotos',
+                  style: TextStyle(
+                    color: colors.textSubtle,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             SizedBox(
@@ -486,6 +506,13 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 ],
               ),
             ),
+            if (_photoPaths.length >= kMarketplaceMaxPhotos) ...[
+              const SizedBox(height: 8),
+              Text(
+                S.of(context)!.marketPhotoLimitReached(kMarketplaceMaxPhotos),
+                style: TextStyle(color: colors.textSubtle, fontSize: 12),
+              ),
+            ],
             const SizedBox(height: 20),
 
             // 6. Category-specific details
