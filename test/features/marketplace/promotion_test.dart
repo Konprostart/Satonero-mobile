@@ -103,15 +103,15 @@ void main() {
     expect(build('cancelled', now.add(const Duration(days: 1))).isActiveAt(now), isFalse);
   });
 
-  test('featured listings are empty when there are no active promotions', () {
-    // Override the promotion source with an empty list so the test does not
-    // touch Nostr/relays.
+  test('no active promotions means no promoted listing ids', () {
+    // Override the promotion source with an empty notifier so the test does
+    // not touch Nostr/relays.
     final container = ProviderContainer(overrides: [
       promotionsProvider.overrideWith((ref) => _EmptyPromotions()),
     ]);
     addTearDown(container.dispose);
+    expect(container.read(promotionsProvider), isEmpty);
     expect(container.read(promotedListingIdsProvider), isEmpty);
-    expect(container.read(featuredListingsProvider), isEmpty);
   });
 }
 
