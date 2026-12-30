@@ -2353,7 +2353,7 @@
   "marketReportReasonFake": "Lažan ili obmanjujući oglas",
   "marketReportReasonProhibited": "Zabranjena ili nelegalna roba",
   "marketReportReasonHarassment": "Uznemiravanje / uvredljiv sadržaj",
-  "marketReportReasonSpam": "Spam",
+  "marketReportReasonSpam": "Neželjena pošta",
   "marketReportReasonOther": "Ostalo",
   "marketReportExplanationLabel": "Objašnjenje (opciono)",
   "marketReportExplanationHint": "Opiši šta nije u redu sa ovim oglasom",
