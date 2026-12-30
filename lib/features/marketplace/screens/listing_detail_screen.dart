@@ -9,13 +9,17 @@ import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_report_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/marketplace_escrow_prefill.dart';
 import 'package:satonero_mobile/features/marketplace/services/marketplace_rating_store.dart';
+import 'package:satonero_mobile/features/marketplace/services/seller_reputation_service.dart';
 import 'package:satonero_mobile/features/marketplace/widgets/pay_with_lightning_sheet.dart';
 import 'package:satonero_mobile/features/marketplace/widgets/rate_seller_dialog.dart';
 import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/data/models/enums/status.dart';
 import 'package:satonero_mobile/shared/providers/session_notifier_provider.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import '../widgets/listing_gallery.dart';
 
@@ -167,9 +171,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     if (mode == null || !context.mounted) return;
 
     if (mode == MarketplacePayMode.escrow) {
-      // Existing Satonero Lightning escrow flow — the standard Add Order screen
-      // (Mostro), unchanged.
-      await context.push('/add_order', extra: listing);
+      await _startEscrowPurchase(context);
     } else {
       // Direct: no escrow. The seller sends the Lightning invoice in chat and
       // the buyer pays it; the app starts that conversation pre-filled.
@@ -181,6 +183,119 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         ),
       );
     }
+  }
+
+  /// "With Escrow": verify the listing data against the relays, show the buyer
+  /// exactly what will be handed to the existing escrow Add-Order form, and
+  /// only navigate when the user confirms. Nothing is submitted here.
+  Future<void> _startEscrowPurchase(BuildContext context) async {
+    final l10n = S.of(context)!;
+    final buyer = ref.read(currentUserPublicKeyProvider);
+    final fallbackCode = ref.read(marketplaceFiatCodeProvider);
+    final rate = ref.read(exchangeRateProvider(fallbackCode)).asData?.value;
+
+    // Never trust the navigation extra alone: re-fetch the listing event from
+    // the relays and verify the author/price before prefilling anything.
+    Listing? fresh;
+    try {
+      fresh = await ref
+          .read(listingServiceProvider)
+          .fetchListing(listing.id)
+          .timeout(const Duration(seconds: 20));
+    } catch (e) {
+      logger.w('Marketplace: escrow listing verification failed: $e');
+    }
+    if (!context.mounted) return;
+
+    EscrowPrefillResult result;
+    if (fresh == null) {
+      result = const EscrowPrefillResult.failed(EscrowPrefillError.invalidListing);
+    } else {
+      result = buildEscrowPrefill(
+        listing: fresh,
+        expectedListingId: listing.id,
+        expectedSellerPubkey: listing.sellerPubkey,
+        buyerPubkey: buyer,
+        fallbackFiatCode: fallbackCode,
+        exchangeRate: rate,
+      );
+    }
+    if (!result.isOk) {
+      final err = result.error;
+      final message = err == EscrowPrefillError.noFiatPrice
+          ? l10n.marketEscrowPrefillNoFiat
+          : err == EscrowPrefillError.ownListing
+              ? l10n.marketOwnListingNotice
+              : l10n.marketEscrowPrefillFailed;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+    final prefill = result.prefill!;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.colors(ctx).cardBackground,
+        title: Text(
+          l10n.marketEscrowReviewTitle,
+          style: TextStyle(color: AppTheme.colors(ctx).textPrimary),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _escrowReviewRow(ctx, l10n.marketEscrowReviewProduct, prefill.title),
+            _escrowReviewRow(
+                ctx, l10n.marketEscrowReviewSeller, _displayName()),
+            _escrowReviewRow(ctx, l10n.marketEscrowReviewSats,
+                '${prefill.priceSats} sats'),
+            _escrowReviewRow(ctx, l10n.marketEscrowReviewFiat,
+                '${prefill.fiatAmount} ${prefill.fiatCode}'),
+            const SizedBox(height: 10),
+            Text(
+              l10n.marketEscrowReviewNote,
+              style: TextStyle(color: AppTheme.colors(ctx).textSubtle, fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.marketEscrowReviewCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.marketEscrowReviewContinue),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    await context.push('/add_order', extra: prefill.toAddOrderExtra());
+  }
+
+  Widget _escrowReviewRow(BuildContext context, String label, String value) {
+    final colors = AppTheme.colors(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(label,
+                style: TextStyle(color: colors.textSecondary, fontSize: 12)),
+          ),
+          Expanded(
+            child: Text(value,
+                style: TextStyle(color: colors.textPrimary, fontSize: 13)),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Most recent completed trade with [sellerPubkey], if any. The only real
@@ -265,33 +380,77 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     final result = await showRateSellerDialog(context, sellerName: _displayName());
     if (result == null || !context.mounted) return;
 
-    try {
-      // Existing Mostro rating on the real completed order (1..5).
-      await ref
-          .read(orderNotifierProvider(orderId).notifier)
-          .submitRating(result.mostroRating);
-      await ref.read(marketplaceRatingStoreProvider).add(
-            MarketplaceRating(
-              sellerPubkey: seller,
-              listingId: listing.id,
-              serviceScore: result.service,
-              productScore: result.product,
-              comment: result.comment,
-              createdAt: DateTime.now(),
-              orderId: orderId,
-            ),
-          );
-      ref.invalidate(sellerRatingsProvider(seller));
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context)!.marketRateSubmitted)),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context)!.marketRateFailed)),
-      );
+    final privateKey = ref.read(currentUserPrivateKeyProvider);
+    if (privateKey == null || privateKey.isEmpty) {
+      _showRateNotice(context, S.of(context)!.marketRateNeedKeys);
+      return;
     }
+
+    // Backend-authoritative rating: the backend verifies the order is a
+    // completed Satonero Order and that this user is one of its participants,
+    // and it anchors one rating per order per participant. The client never
+    // sends a ratee pubkey — the backend derives the counterparty.
+    final outcome = await ref.read(sellerRatingServiceProvider).submit(
+          privateKey: privateKey,
+          orderId: orderId,
+          rating: result.mostroRating,
+        );
+    if (!context.mounted) return;
+    switch (outcome) {
+      case SellerRatingOutcome.recorded:
+        // Existing Mostro rating on the real completed order (1..5): this is
+        // the protocol-level rating (protected flow), kept unchanged.
+        try {
+          await ref
+              .read(orderNotifierProvider(orderId).notifier)
+              .submitRating(result.mostroRating);
+        } catch (_) {
+          // The marketplace reputation was already recorded by the backend;
+          // the protocol rating is a separate, best-effort step.
+        }
+        // The buyer's own private note stays local (never a public profile).
+        await ref.read(marketplaceRatingStoreProvider).add(
+              MarketplaceRating(
+                sellerPubkey: seller,
+                listingId: listing.id,
+                serviceScore: result.service,
+                productScore: result.product,
+                comment: result.comment,
+                createdAt: DateTime.now(),
+                orderId: orderId,
+              ),
+            );
+        ref.invalidate(sellerRatingsProvider(seller));
+        ref.invalidate(sellerReputationProvider(seller));
+        if (!context.mounted) return;
+        _showRateNotice(context, S.of(context)!.marketRateSubmitted);
+        break;
+      case SellerRatingOutcome.alreadyRated:
+        _showRateNotice(context, S.of(context)!.marketRateAlreadyRated);
+        break;
+      case SellerRatingOutcome.notParticipant:
+        _showRateNotice(context, S.of(context)!.marketRateNotParticipant);
+        break;
+      case SellerRatingOutcome.orderNotEligible:
+        _showRateNotice(context, S.of(context)!.marketRateOrderNotEligible);
+        break;
+      case SellerRatingOutcome.rateLimited:
+        _showRateNotice(context, S.of(context)!.marketRateRateLimited);
+        break;
+      case SellerRatingOutcome.noKeys:
+        _showRateNotice(context, S.of(context)!.marketRateNeedKeys);
+        break;
+      case SellerRatingOutcome.invalidRating:
+      case SellerRatingOutcome.unavailable:
+        _showRateNotice(context, S.of(context)!.marketRateFailed);
+        break;
+    }
+  }
+
+  void _showRateNotice(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _displayName() {
@@ -373,7 +532,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
           ),
           PopupMenuButton<String>(
             onSelected: (value) {
-              if (value == 'report') reportListing(context, listing);
+              if (value == 'report') reportListing(context, ref, listing);
               if (value == 'edit' && isMine) {
                 context.push('/listing/edit', extra: listing);
               }
@@ -625,25 +784,23 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                           ),
                         ),
                         const Spacer(),
+                        // Global, backend-verified reputation (not the
+                        // device-local ratings). Shows the average and the
+                        // count the Marketplace backend confirms for this
+                        // seller pubkey; "0 reviews" when none exist yet.
                         Builder(builder: (_) {
                           final seller = listing.sellerPubkey;
-                          final ratings = seller == null
-                              ? const <MarketplaceRating>[]
-                              : (ref
-                                      .watch(sellerRatingsProvider(seller))
-                                      .asData
-                                      ?.value ??
-                                  const <MarketplaceRating>[]);
-                          final count = ratings.length;
-                          final avg = count == 0
+                          final rep = seller == null
                               ? null
-                              : ratings.fold<double>(
-                                      0, (a, r) => a + r.average) /
-                                  count;
+                              : ref
+                                  .watch(sellerReputationProvider(seller))
+                                  .asData
+                                  ?.value;
+                          final count = rep?.count ?? 0;
                           return Text(
                             count == 0
                                 ? S.of(context)!.marketNoReviews
-                                : '${avg!.toStringAsFixed(1)} / 5 · ${S.of(context)!.marketReviewsCount(count)}',
+                                : '${rep!.averageLabel} / 5 · ${S.of(context)!.marketReviewsCount(count)}',
                             style: TextStyle(
                               color: colors.textSubtle,
                               fontSize: 12,
@@ -653,58 +810,85 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Builder(builder: (_) {
+                    Builder(builder: (ctx) {
                       final seller = listing.sellerPubkey;
-                      final ratings = seller == null
-                          ? const <MarketplaceRating>[]
-                          : (ref
-                                  .watch(sellerRatingsProvider(seller))
-                                  .asData
-                                  ?.value ??
-                              const <MarketplaceRating>[]);
-                      if (ratings.isEmpty) {
+                      final rep = seller == null
+                          ? null
+                          : ref
+                              .watch(sellerReputationProvider(seller))
+                              .asData
+                              ?.value;
+                      if (rep == null || !rep.hasRatings) {
                         return Text(
-                          S.of(context)!.marketNoReviewsYet,
+                          S.of(ctx)!.marketNoReviewsYet,
                           style: TextStyle(
                             color: colors.textSecondary,
                             fontSize: 12,
                           ),
                         );
                       }
+                      // Rating distribution: five bars, 5 stars down to 1.
+                      final maxCount = rep.distribution.isEmpty
+                          ? 1
+                          : rep.distribution.fold<int>(
+                                  1, (a, b) => b > a ? b : a);
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final r in ratings.reversed.take(5))
+                          for (var star = 5; star >= 1; star--)
                             Padding(
-                              padding: const EdgeInsets.only(top: 6),
+                              padding: const EdgeInsets.only(top: 4),
                               child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(
-                                    r.average >= 2.5
-                                        ? Icons.thumb_up
-                                        : r.average >= 1.5
-                                            ? Icons.thumbs_up_down
-                                            : Icons.thumb_down,
-                                    size: 14,
-                                    color: colors.textSecondary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
+                                  SizedBox(
+                                    width: 12,
                                     child: Text(
-                                      r.comment.isEmpty
-                                          ? S.of(context)!
-                                              .marketVerifiedPurchase
-                                          : r.comment,
+                                      '$star',
                                       style: TextStyle(
                                         color: colors.textSecondary,
-                                        fontSize: 12,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(Icons.star,
+                                      size: 11, color: colors.accent),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(3),
+                                      child: LinearProgressIndicator(
+                                        value:
+                                            (rep.distribution[star - 1] / maxCount)
+                                                .clamp(0.0, 1.0),
+                                        minHeight: 6,
+                                        backgroundColor: colors.divider,
+                                        color: colors.accent,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  SizedBox(
+                                    width: 22,
+                                    child: Text(
+                                      '${rep.distribution[star - 1]}',
+                                      textAlign: TextAlign.right,
+                                      style: TextStyle(
+                                        color: colors.textSubtle,
+                                        fontSize: 11,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
+                          const SizedBox(height: 4),
+                          Text(
+                            S.of(ctx)!.marketVerifiedReminder,
+                            style: TextStyle(
+                              color: colors.textSubtle,
+                              fontSize: 11,
+                            ),
+                          ),
                         ],
                       );
                     }),
@@ -876,7 +1060,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   ),
                   const SizedBox(width: 16),
                   TextButton.icon(
-                    onPressed: () => reportListing(context, listing),
+                    onPressed: () => reportListing(context, ref, listing),
                     icon: Icon(Icons.flag_outlined,
                         size: 18, color: colors.danger),
                     label: Text(

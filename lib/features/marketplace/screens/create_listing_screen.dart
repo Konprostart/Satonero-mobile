@@ -16,7 +16,6 @@ import 'package:satonero_mobile/features/marketplace/services/promotion_api_clie
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
-import 'package:uuid/uuid.dart';
 
 /// Free listing creation: category → price → title → description → photos →
 /// category details → review → publish.
@@ -260,7 +259,36 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       }
     }
 
-    final id = widget.existing?.id ?? const Uuid().v4();
+    // Listing identity: the Marketplace server ISSUES the listing id for a
+    // new listing (claimed to the signed-in pubkey) before the event is
+    // signed and published. A listing id the server never issued can never
+    // be registered, and a copy of someone else's id can never be registered
+    // by the copier. An edit keeps the existing listing id (no new claim).
+    final String existingId = widget.existing?.id ?? '';
+    String id = existingId;
+    if (id.isEmpty) {
+      final api = ref.read(promotionApiClientProvider);
+      if (!api.isConfigured) {
+        if (!mounted) return;
+        setState(() => _publishing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context)!.marketListingClaimFailed)),
+        );
+        return;
+      }
+      try {
+        id = await api.claimListingId(privateKey: privateKey);
+      } catch (e) {
+        logger.w('Marketplace: listing id claim failed: $e');
+        if (!mounted) return;
+        setState(() => _publishing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context)!.marketListingClaimFailed)),
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
     final listing = Listing(
       id: id,
       title: _titleController.text.trim(),

@@ -10,6 +10,7 @@ import 'package:satonero_mobile/features/order/notifiers/abstract_mostro_notifie
 import 'package:satonero_mobile/features/order/providers/order_notifier_provider.dart';
 import 'package:satonero_mobile/features/order/models/order_state.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/marketplace_escrow_prefill.dart';
 import 'package:satonero_mobile/services/mostro_service.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
 
@@ -24,6 +25,14 @@ class AddOrderNotifier extends AbstractMostroNotifier {
   /// [CreateOrderAttempt]). A retry replaces it, and with it the `request_id`.
   @visibleForTesting
   CreateOrderAttempt attempt = CreateOrderAttempt();
+
+  /// Marketplace listing this create came from, when opened "With Escrow" from
+  /// a listing. Null for an ordinary Add-Order (behaviour unchanged).
+  ///
+  /// It is deliberately NOT part of the protected Order payload: the link is
+  /// recorded in the app's own preferences once the node confirms the order
+  /// and assigns its real id.
+  String? marketplaceListingId;
 
   AddOrderNotifier(super.orderId, super.ref) {
     mostroService = ref.read(mostroServiceProvider);
@@ -115,6 +124,17 @@ class AddOrderNotifier extends AbstractMostroNotifier {
     // Order confirmed (bond locked and published, or no bond): persist for real.
     session.bondPending = false;
     ref.read(sessionNotifierProvider.notifier).saveSession(session);
+    // Marketplace escrow purchase: remember which listing this order belongs
+    // to. Only a really created order (real id from the node) is linked; an
+    // ordinary Add-Order has no listing id and skips this entirely.
+    final listingId = marketplaceListingId;
+    if (listingId != null && listingId.isNotEmpty && message.id != null) {
+      await linkMarketplaceOrderFromRef(
+        ref,
+        listingId: listingId,
+        orderId: message.id!,
+      );
+    }
     ref.read(orderNotifierProvider(message.id!).notifier).subscribe();
     ref.read(navigationProvider.notifier).go(
           '/order_confirmed/${message.id!}',

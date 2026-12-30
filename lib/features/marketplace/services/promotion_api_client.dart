@@ -114,6 +114,44 @@ class PromotionApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  /// Claims a fresh, server-issued listing id bound to the signed-in pubkey.
+  ///
+  /// The Marketplace server owns the listing identity: a listing id is
+  /// registrable only by the pubkey it was issued to. The app calls this
+  /// FIRST (NIP-98 authenticated), receives the listing id, signs the
+  /// kind-30019 listing event with it, publishes it, and then calls
+  /// [registerListing] with the signed event. A listing id the server never
+  /// issued can never be registered, and a copy of someone else's id can
+  /// never be registered by the copier.
+  Future<String> claimListingId({required String privateKey}) async {
+    final url = _uri('/marketplace/listings/claim');
+    final response = await _http
+        .post(
+          url,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': _authHeader(
+              method: 'POST',
+              url: url,
+              privateKey: privateKey,
+            ),
+          },
+          body: '{}',
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      logger.w('PromotionApi: listing claim failed ${response.statusCode}: ${response.body}');
+      throw PromotionApiException(
+          response.statusCode, 'listing claim failed');
+    }
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final listingId = (json['listing_id'] ?? '').toString();
+    if (listingId.isEmpty) {
+      throw PromotionApiException(500, 'listing claim returned no listing id');
+    }
+    return listingId;
+  }
+
   /// Registers the ownership of a listing on the backend registry by
   /// presenting the SIGNED kind-30019 listing event.
   ///
@@ -121,10 +159,10 @@ class PromotionApiClient {
   /// kind, tags, content, sig) - the ownership proof. The backend (NIP-98
   /// authenticated as the owner) verifies the event cryptographically
   /// (signature + id, kind 30019, d-tag, listingId, author == the NIP-98
-  /// pubkey) and records `listing_ownership` once. Ownership is create-once:
-  /// a repeat by the same owner is idempotent; another owner is refused with
-  /// 403; a contested listing id is refused with 409 (controlled
-  /// verification).
+  /// pubkey), checks the listing id was claimed by this pubkey
+  /// (`claimListingId`) and records `listing_ownership` once. Ownership is
+  /// create-once: a repeat by the same owner is idempotent; another owner is
+  /// refused with 403. The relay is never consulted.
   Future<Map<String, dynamic>> registerListing({
     required String privateKey,
     required Map<String, dynamic> event,
@@ -149,6 +187,115 @@ class PromotionApiClient {
           '${response.statusCode}: ${response.body}');
       throw PromotionApiException(
           response.statusCode, 'listing registration failed');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// Reports a Marketplace listing to the operator's moderation queue.
+  ///
+  /// NIP-98 authenticated: the backend identifies the reporter by the signed
+  /// event's pubkey, so the client cannot claim to be someone else and the
+  /// reporter's key never appears in the request body. The backend answers
+  /// 200 `{ "report_id": "...", "status": "recorded" }` when the report was
+  /// stored, 409 when this pubkey already reported this listing, and 429 when
+  /// rate limited.
+  ///
+  /// The body carries only the listing id, the reason category and the
+  /// optional explanation — never the reporter's identity.
+  Future<Map<String, dynamic>> submitReport({
+    required String privateKey,
+    required String listingId,
+    required String reason,
+    String explanation = '',
+  }) async {
+    final url = _uri('/marketplace/listings/report');
+    final response = await _http
+        .post(
+          url,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': _authHeader(
+              method: 'POST',
+              url: url,
+              privateKey: privateKey,
+            ),
+          },
+          body: jsonEncode({
+            'listing_id': listingId,
+            'reason': reason,
+            if (explanation.isNotEmpty) 'explanation': explanation,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      logger.w('PromotionApi: listing report failed '
+          '${response.statusCode}: ${response.body}');
+      throw PromotionApiException(
+          response.statusCode, 'listing report failed');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// Public read of a seller's global, backend-verified reputation.
+  ///
+  /// No authentication: the aggregate is public (average, count, distribution)
+  /// and never includes a rater's identity or an order id. Returns null when
+  /// the backend is unreachable or the payload cannot be read — the caller
+  /// shows "no verified ratings" rather than inventing a score.
+  Future<Map<String, dynamic>?> fetchSellerReputation(String pubkey) async {
+    if (!isConfigured || pubkey.trim().isEmpty) return null;
+    try {
+      final response = await _http
+          .get(_uri('/marketplace/reputation/${Uri.encodeComponent(pubkey.trim())}'))
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final json = jsonDecode(response.body);
+      return json is Map<String, dynamic> ? json : null;
+    } catch (e) {
+      logger.w('PromotionApi: reputation fetch failed: $e');
+      return null;
+    }
+  }
+
+  /// Submits a rating anchored to a completed Satonero Order.
+  ///
+  /// NIP-98 authenticated: the backend identifies the rater by the signed
+  /// event's pubkey and independently verifies the order exists, is completed
+  /// and that the rater is a participant — the body carries only the order id
+  /// and the 1..5 rating, never a pubkey.
+  ///
+  /// The backend answers 200 `{rating_id, order_id, status: "recorded"}`,
+  /// 409 when this rater already rated this order, 422 when the order is not
+  /// completed yet, 403 when the caller is not a participant, and 404 when
+  /// the order does not exist.
+  Future<Map<String, dynamic>> submitSellerRating({
+    required String privateKey,
+    required String orderId,
+    required int rating,
+  }) async {
+    final url = _uri('/marketplace/listings/rate');
+    final response = await _http
+        .post(
+          url,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': _authHeader(
+              method: 'POST',
+              url: url,
+              privateKey: privateKey,
+            ),
+          },
+          body: jsonEncode({
+            'order_id': orderId,
+            'rating': rating,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      logger.w('PromotionApi: seller rating failed '
+          '${response.statusCode}: ${response.body}');
+      throw PromotionApiException(
+          response.statusCode, 'seller rating failed');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }

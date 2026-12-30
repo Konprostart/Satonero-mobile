@@ -20,6 +20,7 @@ import 'package:satonero_mobile/features/order/widgets/payment_methods_section.d
 import 'package:satonero_mobile/features/order/widgets/premium_section.dart';
 import 'package:satonero_mobile/features/order/widgets/price_type_section.dart';
 import 'package:satonero_mobile/features/order/widgets/form_section.dart';
+import 'package:satonero_mobile/features/marketplace/services/marketplace_escrow_prefill.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/order_repository_provider.dart';
 // Provides the MostroInstanceExtensions on NostrEvent (minOrderAmount /
@@ -69,6 +70,16 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
 
   List<String> _selectedPaymentMethods = [];
 
+  /// Optional prefill coming from a Marketplace listing ("With Escrow"): the
+  /// whole fiat amount shown in the amount field and the fixed sats amount.
+  /// Null for an ordinary AddOrder (behaviour unchanged).
+  int? _prefillFiatAmount;
+
+  /// Listing id of the Marketplace listing this escrow order was opened from.
+  /// Null for an ordinary Add-Order. Handed to the notifier so the created
+  /// order is linked to the listing; never sent to the protocol.
+  String? _marketplaceListingId;
+
   /// Custom payment methods committed via the "Add" button (unlimited).
   List<String> _customPaymentMethods = [];
 
@@ -116,6 +127,23 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
       if (settings.defaultLightningAddress != null &&
           settings.defaultLightningAddress!.isNotEmpty) {
         _lightningAddressController.text = settings.defaultLightningAddress!;
+      }
+
+      // Marketplace "With Escrow" prefill (validated by the caller). Only the
+      // strict shape is accepted; anything else leaves the ordinary AddOrder
+      // form untouched. The user still confirms the order manually.
+      final mpPrefill = parseMarketplaceAddOrderPrefill(extras);
+      if (mpPrefill != null) {
+        setState(() {
+          _orderType = OrderType.buy;
+          _marketRate = false;
+          _satsAmountController.text = '${mpPrefill.priceSats}';
+          _prefillFiatAmount = mpPrefill.fiatAmount;
+          _marketplaceListingId = mpPrefill.listingId;
+        });
+        ref.read(selectedFiatCodeProvider.notifier).state = mpPrefill.fiatCode;
+      } else if (extras is Map && extras['marketplaceListing'] != null) {
+        logger.w('AddOrder: ignoring malformed marketplace prefill');
       }
     });
   }
@@ -408,6 +436,7 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
                           validationError: _validationError,
                           onRangeModeChanged: _onRangeModeChanged,
                           fiatCode: selectedFiatCode,
+                          initialAmount: _prefillFiatAmount?.toString(),
                         ),
                         const SizedBox(height: 16),
                         PaymentMethodsSection(
@@ -654,6 +683,11 @@ class _AddOrderScreenState extends ConsumerState<AddOrderScreen> {
         final notifier = ref.read(
           addOrderNotifierProvider(tempOrderId).notifier,
         );
+
+        // Marketplace escrow purchase: hand the listing id to the notifier so
+        // the order is linked to the listing once the node confirms it. No
+        // protocol field is added — the link stays in app preferences.
+        notifier.marketplaceListingId = _marketplaceListingId;
 
         final requestId = notifier.requestId;
 

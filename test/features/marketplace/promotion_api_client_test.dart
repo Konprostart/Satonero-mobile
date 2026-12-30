@@ -161,21 +161,47 @@ void main() {
     );
   });
 
-  test('registerListing surfaces a 409 as a non-forbidden PromotionApiException',
+  test('claimListingId gets a server-issued listing id with NIP-98 auth',
       () async {
+    late http.Request captured;
     final client = PromotionApiClient('https://api.example',
         httpClient: MockClient((req) async {
-      return http.Response('controlled verification required', 409);
+      captured = req;
+      return http.Response(
+        jsonEncode({
+          'listing_id': '9a7e1d3c-1111-4a2b-8c3d-000000000001',
+          'owner_pubkey': 'ab' * 32,
+          'claimed_at': 1700000000,
+        }),
+        200,
+      );
     }));
-    try {
-      await client.registerListing(
-          privateKey: priv, event: {'id': 'cd' * 32, 'kind': 30019});
-      fail('expected PromotionApiException');
-    } catch (e) {
-      expect(e, isA<PromotionApiException>());
-      expect((e as PromotionApiException).statusCode, 409);
-      expect(e.isForbidden, isFalse);
-    }
+    final listingId = await client.claimListingId(privateKey: priv);
+    expect(listingId, '9a7e1d3c-1111-4a2b-8c3d-000000000001');
+    expect(captured.url.path, '/marketplace/listings/claim');
+    expect(captured.method, 'POST');
+    expect(captured.headers['Authorization'], startsWith('Nostr '));
+    final decoded = jsonDecode(utf8.decode(base64Decode(
+        captured.headers['Authorization']!.substring('Nostr '.length)))) as Map<String, dynamic>;
+    expect(decoded['kind'], 27235);
+    final tags = (decoded['tags'] as List).cast<List>();
+    expect(
+        tags.any((t) =>
+            t[0] == 'u' && t[1] == 'https://api.example/marketplace/listings/claim'),
+        isTrue);
+    expect(tags.any((t) => t[0] == 'method' && t[1] == 'POST'), isTrue);
+  });
+
+  test('claimListingId throws when the backend refuses or returns no id',
+      () async {
+    final refused = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async => http.Response('nope', 429)));
+    await expectLater(refused.claimListingId(privateKey: priv),
+        throwsA(isA<PromotionApiException>()));
+    final empty = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async => http.Response('{}', 200)));
+    await expectLater(
+        empty.claimListingId(privateKey: priv), throwsA(isA<Exception>()));
   });
 
   test('trailing slash in the base URL is normalised for signing', () async {
@@ -238,6 +264,195 @@ void main() {
     } catch (e) {
       expect(e, isA<PromotionApiException>());
       expect((e as PromotionApiException).isForbidden, isFalse);
+    }
+  });
+
+  // ── Phase 4A: Report Listing ────────────────────────────────────────────
+
+  test('submitReport sends a NIP-98 header and only the listing data', () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(
+          jsonEncode({'report_id': 'r-1', 'status': 'recorded'}), 200);
+    }));
+
+    final json = await client.submitReport(
+      privateKey: priv,
+      listingId: 'l-1',
+      reason: 'scam_fraud',
+      explanation: 'asks to pay outside the app',
+    );
+
+    expect(json['report_id'], 'r-1');
+    expect(json['status'], 'recorded');
+    expect(captured.url.path, '/marketplace/listings/report');
+    expect(captured.method, 'POST');
+    expect(captured.headers['Authorization'], startsWith('Nostr '));
+
+    final decoded = jsonDecode(utf8.decode(base64Decode(
+        captured.headers['Authorization']!.substring('Nostr '.length))))
+        as Map<String, dynamic>;
+    expect(decoded['kind'], 27235);
+    final tags = (decoded['tags'] as List).cast<List>();
+    expect(
+        tags.any((t) =>
+            t[0] == 'u' &&
+            t[1] == 'https://api.example/marketplace/listings/report'),
+        isTrue);
+    expect(tags.any((t) => t[0] == 'method' && t[1] == 'POST'), isTrue);
+
+    // Body carries only the listing id, reason and explanation — the reporter's
+    // pubkey is identified by the NIP-98 signature, never a body field.
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['listing_id'], 'l-1');
+    expect(body['reason'], 'scam_fraud');
+    expect(body['explanation'], 'asks to pay outside the app');
+    expect(body.containsKey('pubkey'), isFalse);
+    expect(body.containsKey('reporter'), isFalse);
+    expect(body.containsKey('reporter_pubkey'), isFalse);
+  });
+
+  test('submitReport omits an empty explanation', () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(
+          jsonEncode({'report_id': 'r-2', 'status': 'recorded'}), 200);
+    }));
+
+    await client.submitReport(
+        privateKey: priv, listingId: 'l-1', reason: 'spam');
+
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body.containsKey('explanation'), isFalse);
+  });
+
+  test('submitReport surfaces 409 duplicate and 429 rate limit as typed errors',
+      () async {
+    final dup = PromotionApiClient('https://api.example',
+        httpClient: MockClient((_) async => http.Response('duplicate', 409)));
+    try {
+      await dup.submitReport(
+          privateKey: priv, listingId: 'l-1', reason: 'spam');
+      fail('expected PromotionApiException');
+    } catch (e) {
+      expect(e, isA<PromotionApiException>());
+      expect((e as PromotionApiException).statusCode, 409);
+    }
+
+    final limited = PromotionApiClient('https://api.example',
+        httpClient: MockClient((_) async => http.Response('slow down', 429)));
+    try {
+      await limited.submitReport(
+          privateKey: priv, listingId: 'l-1', reason: 'spam');
+      fail('expected PromotionApiException');
+    } catch (e) {
+      expect(e, isA<PromotionApiException>());
+      expect((e as PromotionApiException).statusCode, 429);
+    }
+  });
+
+  test('submitReport never reports success on a backend failure', () async {
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((_) async => http.Response('boom', 500)));
+    expect(
+      () => client.submitReport(
+          privateKey: priv, listingId: 'l-1', reason: 'other'),
+      throwsException,
+    );
+  });
+
+  // ── Phase 4B: global seller reputation ─────────────────────────────────
+
+  test('fetchSellerReputation reads the public aggregate without auth',
+      () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(
+          jsonEncode({
+            'pubkey': 'a' * 64,
+            'count': 3,
+            'average': 4.666,
+            'distribution': [0, 0, 0, 1, 2],
+          }),
+          200);
+    }));
+
+    final json = await client.fetchSellerReputation('a' * 64);
+    expect(json, isNotNull);
+    expect(json!['count'], 3);
+    expect(json['distribution'], [0, 0, 0, 1, 2]);
+    expect(captured.url.path, '/marketplace/reputation/${'a' * 64}');
+    // Public read: no Authorization header, no reporter identity.
+    expect(captured.headers.containsKey('Authorization'), isFalse);
+  });
+
+  test('fetchSellerReputation returns null on backend failure/unconfigured',
+      () async {
+    final failing = PromotionApiClient('https://api.example',
+        httpClient: MockClient((_) async => http.Response('nope', 500)));
+    expect(await failing.fetchSellerReputation('a' * 64), isNull);
+
+    final unconfigured = PromotionApiClient('');
+    expect(await unconfigured.fetchSellerReputation('a' * 64), isNull);
+  });
+
+  test('submitSellerRating sends NIP-98 auth and only order id + rating',
+      () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(
+          jsonEncode({
+            'rating_id': 'r-1',
+            'order_id': 'ord-1',
+            'status': 'recorded',
+          }),
+          200);
+    }));
+
+    final json = await client.submitSellerRating(
+        privateKey: priv, orderId: 'ord-1', rating: 5);
+    expect(json['status'], 'recorded');
+    expect(captured.url.path, '/marketplace/listings/rate');
+    expect(captured.headers['Authorization'], startsWith('Nostr '));
+
+    final decoded = jsonDecode(utf8.decode(base64Decode(
+        captured.headers['Authorization']!.substring('Nostr '.length))))
+        as Map<String, dynamic>;
+    final tags = (decoded['tags'] as List).cast<List>();
+    expect(
+        tags.any((t) =>
+            t[0] == 'u' &&
+            t[1] == 'https://api.example/marketplace/listings/rate'),
+        isTrue);
+
+    // Never sends a ratee pubkey: the backend derives the counterparty.
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['order_id'], 'ord-1');
+    expect(body['rating'], 5);
+    expect(body.containsKey('pubkey'), isFalse);
+    expect(body.containsKey('ratee'), isFalse);
+  });
+
+  test('submitSellerRating surfaces 403/404/409/422/429 as typed errors', () async {
+    for (final code in [403, 404, 409, 422, 429]) {
+      final client = PromotionApiClient('https://api.example',
+          httpClient: MockClient((_) async => http.Response('no', code)));
+      try {
+        await client.submitSellerRating(
+            privateKey: priv, orderId: 'ord-1', rating: 5);
+        fail('expected PromotionApiException for $code');
+      } catch (e) {
+        expect(e, isA<PromotionApiException>());
+        expect((e as PromotionApiException).statusCode, code);
+      }
     }
   });
 }

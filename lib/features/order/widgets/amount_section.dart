@@ -23,6 +23,12 @@ class AmountSection extends StatefulWidget {
   /// back to the generic word "fiat".
   final String? fiatCode;
 
+  /// Optional prefill of the single fiat amount (e.g. a Marketplace listing
+  /// opened "With Escrow"). When the value arrives after the first build (the
+  /// prefill is read from the route in a post-frame callback) it is applied
+  /// once, only if the user has not typed anything yet.
+  final String? initialAmount;
+
   const AmountSection({
     super.key,
     required this.orderType,
@@ -31,6 +37,7 @@ class AmountSection extends StatefulWidget {
     this.validationError,
     this.onRangeModeChanged,
     this.fiatCode,
+    this.initialAmount,
   });
 
   @override
@@ -48,6 +55,29 @@ class _AmountSectionState extends State<AmountSection> {
     super.initState();
     _minAmountController.addListener(_onAmountFieldChanged);
     _maxAmountController.addListener(_onAmountFieldChanged);
+    _applyInitialAmount(widget.initialAmount);
+  }
+
+  @override
+  void didUpdateWidget(covariant AmountSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialAmount != widget.initialAmount) {
+      _applyInitialAmount(widget.initialAmount);
+    }
+  }
+
+  /// Prefills the single amount field once (only when it is still empty).
+  /// Applied after the frame so it can safely notify the parent (setState)
+  /// both from initState and from didUpdateWidget.
+  void _applyInitialAmount(String? value) {
+    if (value == null || value.isEmpty) return;
+    if (int.tryParse(value) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_minAmountController.text.isNotEmpty) return;
+      _minAmountController.text = value;
+      _notifyAmountChanged();
+    });
   }
 
   @override
