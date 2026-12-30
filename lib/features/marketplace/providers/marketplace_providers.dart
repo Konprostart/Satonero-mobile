@@ -240,19 +240,76 @@ final marketplaceFiatCodeProvider = Provider<String>((ref) {
   return (code == null || code.isEmpty) ? 'USD' : code;
 });
 
+/// Attribute filters applied on top of the category filter. Keys are canonical
+/// attribute keys from `marketplace_categories.dart` (e.g. `make`,
+/// `fuel_type`, `platform`); values are the canonical option values or the
+/// typed text. Only meaningful when the listing carries that attribute.
+final listingAttributeFiltersProvider =
+    StateProvider<Map<String, String>>((ref) => const {});
+
+/// Numeric range filter on the listing price, in sats. Null = no bound.
+final listingPriceMinProvider = StateProvider<int?>((ref) => null);
+final listingPriceMaxProvider = StateProvider<int?>((ref) => null);
+
+/// Numeric range filters on a numeric attribute (e.g. `year`, `mileage`).
+final listingAttrMinProvider =
+    StateProvider<Map<String, int>>((ref) => const {});
+final listingAttrMaxProvider =
+    StateProvider<Map<String, int>>((ref) => const {});
+
+/// Clears every listing filter (category, query, attributes, ranges).
+final clearListingFiltersProvider = Provider<void Function()>((ref) {
+  return () {
+    ref.read(listingQueryProvider.notifier).state = '';
+    ref.read(listingCategoryFilterProvider.notifier).state = null;
+    ref.read(listingAttributeFiltersProvider.notifier).state = const {};
+    ref.read(listingPriceMinProvider.notifier).state = null;
+    ref.read(listingPriceMaxProvider.notifier).state = null;
+    ref.read(listingAttrMinProvider.notifier).state = const {};
+    ref.read(listingAttrMaxProvider.notifier).state = const {};
+  };
+});
+
+int? _parseInt(String? raw) => int.tryParse((raw ?? '').replaceAll(' ', ''));
+
 final filteredListingsProvider = Provider<List<Listing>>((ref) {
   final listings = ref.watch(listingsStateProvider).listings;
   final query = ref.watch(listingQueryProvider).trim().toLowerCase();
   final category = ref.watch(listingCategoryFilterProvider);
+  final attrFilters = ref.watch(listingAttributeFiltersProvider);
+  final priceMin = ref.watch(listingPriceMinProvider);
+  final priceMax = ref.watch(listingPriceMaxProvider);
+  final attrMin = ref.watch(listingAttrMinProvider);
+  final attrMax = ref.watch(listingAttrMaxProvider);
 
   return listings.where((l) {
     if (category != null && normalizeMainCategory(l.category) != category) {
       return false;
     }
+    if (priceMin != null && l.priceSats < priceMin) return false;
+    if (priceMax != null && l.priceSats > priceMax) return false;
+    for (final entry in attrFilters.entries) {
+      final want = entry.value.trim().toLowerCase();
+      if (want.isEmpty) continue;
+      final have = (l.attributes[entry.key] ?? '').toLowerCase();
+      if (have != want) return false;
+    }
+    for (final entry in attrMin.entries) {
+      final min = entry.value;
+      final have = _parseInt(l.attributes[entry.key]);
+      if (have == null || have < min) return false;
+    }
+    for (final entry in attrMax.entries) {
+      final max = entry.value;
+      final have = _parseInt(l.attributes[entry.key]);
+      if (have == null || have > max) return false;
+    }
     if (query.isEmpty) return true;
+    // Search also covers the attribute values (make, model, platform, code…).
     return l.title.toLowerCase().contains(query) ||
         l.description.toLowerCase().contains(query) ||
         l.category.toLowerCase().contains(query) ||
-        (l.subcategory?.toLowerCase().contains(query) ?? false);
+        (l.subcategory?.toLowerCase().contains(query) ?? false) ||
+        l.attributes.values.any((v) => v.toLowerCase().contains(query));
   }).toList();
 });

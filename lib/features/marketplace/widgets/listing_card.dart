@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
+import '../marketplace_localization.dart';
 import '../models/listing.dart';
 
 class ListingCard extends ConsumerWidget {
@@ -34,6 +35,10 @@ class ListingCard extends ConsumerWidget {
       case 'vehicles':
       case 'vehicles & parts':
         return Colors.redAccent.shade400;
+      case 'referral codes':
+        return Colors.orangeAccent.shade700;
+      case 'p2p sms otp':
+        return Colors.indigoAccent.shade400;
       case 'real estate':
         return Colors.tealAccent.shade400;
       case 'crypto & bitcoin':
@@ -114,7 +119,9 @@ class ListingCard extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      listing.subcategory ?? listing.category,
+                      listing.subcategory == null
+                          ? marketplaceCategoryLabel(context, listing.category)
+                          : marketplaceSubcategoryLabel(context, listing.subcategory!),
                       style: TextStyle(
                         color: catColor,
                         fontSize: 10,

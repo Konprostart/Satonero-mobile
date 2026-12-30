@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
+import 'package:satonero_mobile/features/marketplace/marketplace_localization.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_chat_providers.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
@@ -11,6 +12,7 @@ import 'package:satonero_mobile/shared/widgets/satonero_app_bar.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import '../widgets/density_selector.dart';
 import '../widgets/listing_card.dart';
+import '../widgets/marketplace_filters.dart';
 
 class MarketplaceScreen extends ConsumerWidget {
   const MarketplaceScreen({super.key});
@@ -155,7 +157,8 @@ class MarketplaceScreen extends ConsumerWidget {
                       for (final c in kMarketplaceCategories)
                         DropdownMenuItem<String?>(
                           value: c,
-                          child: Text(c, overflow: TextOverflow.ellipsis),
+                          child: Text(marketplaceCategoryLabel(context, c),
+                              overflow: TextOverflow.ellipsis),
                         ),
                     ],
                     onChanged: (v) => ref
@@ -165,6 +168,9 @@ class MarketplaceScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            // Category-specific filters (shown only for categories that have
+            // filterable attributes).
+            MarketplaceFilters(category: category),
             Expanded(
               child: state.loading && state.listings.isEmpty
                   ? const Center(child: CircularProgressIndicator())

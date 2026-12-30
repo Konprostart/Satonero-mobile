@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
+import 'package:satonero_mobile/features/marketplace/marketplace_localization.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
@@ -302,10 +303,19 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   }
 
   String _attrLabel(BuildContext context, String key) {
-    for (final f in marketplaceFields(listing.category)) {
-      if (f.key == key) return f.label;
+    final f = findMarketplaceField(listing.category, key);
+    if (f != null) return marketplaceFieldLabel(context, f);
+    return marketplaceAttributeLabel(listing.category, key);
+  }
+
+  String _attrValue(BuildContext context, String key, String value) {
+    final f = findMarketplaceField(listing.category, key);
+    if (f != null &&
+        f.kind == MarketplaceFieldKind.choice &&
+        f.options.contains(value)) {
+      return marketplaceOptionLabel(context, value);
     }
-    return key;
+    return value;
   }
 
   @override
@@ -408,8 +418,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   ),
                   child: Text(
                     listing.subcategory == null
-                        ? listing.category
-                        : '${listing.category} · ${listing.subcategory}',
+                        ? marketplaceCategoryLabel(context, listing.category)
+                        : '${marketplaceCategoryLabel(context, listing.category)} · ${marketplaceSubcategoryLabel(context, listing.subcategory!)}',
                     style: TextStyle(
                       color: colors.accent,
                       fontWeight: FontWeight.w700,
@@ -510,7 +520,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       ),
                       Expanded(
                         child: Text(
-                          e.value,
+                          _attrValue(context, e.key, e.value),
                           style: TextStyle(
                             color: colors.textPrimary,
                             fontSize: 13,

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
+import 'package:satonero_mobile/features/marketplace/marketplace_localization.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
@@ -69,11 +70,15 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   }
 
   void _ensureAttrControllers() {
-    final fields = marketplaceFields(_category ?? '');
+    final fields = marketplaceFields(_category ?? '', subcategory: _subcategory);
     for (final f in fields) {
       _attrControllers.putIfAbsent(f.key, TextEditingController.new);
     }
   }
+
+  /// The fields to show for the current category/subcategory choice.
+  List<MarketplaceField> get _currentFields =>
+      marketplaceFields(_category ?? '', subcategory: _subcategory);
 
   @override
   void dispose() {
@@ -116,7 +121,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   Map<String, String> _collectedAttrs() {
     final out = <String, String>{};
-    for (final f in marketplaceFields(_category ?? '')) {
+    for (final f in _currentFields) {
       final value = _attrControllers[f.key]?.text.trim() ?? '';
       if (value.isNotEmpty) out[f.key] = value;
     }
@@ -159,7 +164,9 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   ),
                   const SizedBox(height: 12),
                   _reviewRow(ctx, S.of(ctx)!.marketFieldCategory,
-                      _subcategory == null ? _category! : '$_category · $_subcategory'),
+                      _subcategory == null
+                          ? marketplaceCategoryLabel(ctx, _category!)
+                          : '${marketplaceCategoryLabel(ctx, _category!)} · ${marketplaceSubcategoryLabel(ctx, _subcategory!)}'),
                   _reviewRow(ctx, S.of(ctx)!.marketFieldTitle,
                       _titleController.text.trim()),
                   _reviewRow(ctx, S.of(ctx)!.marketFieldPriceSats,
@@ -167,9 +174,9 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   if (fiat != null)
                     _reviewRow(ctx, S.of(ctx)!.marketFieldFiatOptional,
                         '≈ $fiatCode ${fiat.toStringAsFixed(2)}'),
-                  for (final f in marketplaceFields(_category!))
+                  for (final f in _currentFields)
                     if ((attrs[f.key] ?? '').isNotEmpty)
-                      _reviewRow(ctx, f.label, attrs[f.key]!),
+                      _reviewRow(ctx, marketplaceFieldLabel(context, f), attrs[f.key]!),
                   _reviewRow(
                     ctx,
                     S.of(ctx)!.marketFieldPhotos,
@@ -311,7 +318,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final subcategories = marketplaceSubcategories(_category ?? '');
-    final fields = marketplaceFields(_category ?? '');
+    final fields = _currentFields;
 
     final fiatCode = ref.watch(marketplaceFiatCodeProvider);
     final rate = ref.watch(exchangeRateProvider(fiatCode)).asData?.value;
@@ -341,7 +348,8 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 for (final c in kMarketplaceCategories)
                   DropdownMenuItem(
                     value: c,
-                    child: Text(c, overflow: TextOverflow.ellipsis),
+                    child: Text(marketplaceCategoryLabel(context, c),
+                        overflow: TextOverflow.ellipsis),
                   ),
               ],
               onChanged: (v) {
@@ -364,12 +372,16 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 for (final s in subcategories)
                   DropdownMenuItem(
                     value: s,
-                    child: Text(s, overflow: TextOverflow.ellipsis),
+                    child: Text(marketplaceSubcategoryLabel(context, s),
+                        overflow: TextOverflow.ellipsis),
                   ),
               ],
               onChanged: subcategories.isEmpty
                   ? null
-                  : (v) => setState(() => _subcategory = v),
+                  : (v) {
+                      setState(() => _subcategory = v);
+                      _ensureAttrControllers();
+                    },
             ),
             const SizedBox(height: 12),
 
@@ -528,10 +540,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               for (final f in fields)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: TextFormField(
-                    controller: _attrControllers[f.key],
-                    decoration: InputDecoration(labelText: f.label),
-                  ),
+                  child: _buildAttrField(context, f),
                 ),
               const SizedBox(height: 8),
             ],
@@ -577,6 +586,45 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildAttrField(BuildContext context, MarketplaceField f) {
+    final controller = _attrControllers.putIfAbsent(f.key, TextEditingController.new);
+    final label = marketplaceFieldLabel(context, f);
+    switch (f.kind) {
+      case MarketplaceFieldKind.choice:
+        return DropdownButtonFormField<String>(
+          value: f.options.contains(controller.text) ? controller.text : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: label),
+          items: [
+            for (final o in f.options)
+              DropdownMenuItem(
+                value: o,
+                child: Text(marketplaceOptionLabel(context, o),
+                    overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (v) => setState(() => controller.text = v ?? ''),
+        );
+      case MarketplaceFieldKind.number:
+        return TextFormField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: label),
+        );
+      case MarketplaceFieldKind.multiline:
+        return TextFormField(
+          controller: controller,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: label),
+        );
+      case MarketplaceFieldKind.text:
+        return TextFormField(
+          controller: controller,
+          decoration: InputDecoration(labelText: label),
+        );
+    }
   }
 
   Widget _photoPickerTile({
