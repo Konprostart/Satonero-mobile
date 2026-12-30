@@ -90,7 +90,7 @@ class PromotionService {
   /// mark a listing as featured.
   bool isValidPromotionEvent(NostrEvent event) {
     if (event.kind != kindPromotion) return false;
-    if ((event.pubkey ?? '').toLowerCase() != _operatorPubkey.toLowerCase()) {
+    if ((event.pubkey).toLowerCase() != _operatorPubkey.toLowerCase()) {
       return false;
     }
     final tags = event.tags ?? [];

@@ -15,10 +15,11 @@ import 'package:satonero_mobile/services/logger_service.dart';
 /// Lightning invoice and confirms payment is provided through
 /// [promotionInvoiceProvider]; while it is not configured the screen explains
 /// that promotion purchase is not available on this node yet.
+typedef PromotionInvoiceFactory = Future<PromotionInvoice> Function(
+    Listing listing, int days);
+
 final promotionInvoiceProvider =
-    Provider<Future<PromotionInvoice>? Function(Listing, int)>((ref) {
-  return null;
-});
+    Provider<PromotionInvoiceFactory?>((ref) => null);
 
 /// An invoice issued by the backend for one listing promotion purchase.
 class PromotionInvoice {
