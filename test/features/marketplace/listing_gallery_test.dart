@@ -47,17 +47,19 @@ void main() {
     }
   });
 
-  testWidgets('gallery shows a page per photo and opens the full-screen viewer',
+  testWidgets('gallery page count follows the photos and opens the viewer',
       (tester) async {
     final listing = listingWith(10);
+    // Image.network fails in tests (HTTP 400) but the errorBuilder keeps the
+    // tree intact; the gallery/viewer logic is what is under test.
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: ListingGallery(photoUrls: listing.photoUrls)),
     ));
-    // The in-page slider renders one page for 10 photos.
+    await tester.pump();
+
     final pageView = tester.widget<PageView>(find.byType(PageView).first);
     expect(pageView.childrenDelegate.estimatedChildCount, 10);
 
-    // Tapping the visible photo pushes the full-screen viewer.
     await tester.tap(find.byType(PageView).first);
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsWidgets);
