@@ -5,6 +5,45 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.18.0] - 2026-12-30
+
+### Added
+- feat(marketplace): register listing ownership at publish time (ebd318e)
+- feat(marketplace): wire promotion invoice provider to backend API (NIP-98 signed), backend package prices, API client + tests (7f0794c)
+- feat(marketplace): paid featured-listing promotion model, operator-signed promotions reader (kind 30078 d=satonero-promotions), slider wired to active promotions, promote-listing UI with NWC payment and status polling (3e84062)
+- feat(marketplace): reserve featured-listing slider area below Create listing, compact header row (search + All category box + density); featured slider widget hidden until promotions exist (bf6ce54)
+- feat(marketplace): Vehicles (10 subcategories, detailed per-type forms), Referral Codes and P2P SMS OTP categories, structured attribute filters, localized taxonomy; +110 l10n keys (en/sr_Latn/sr/de) (cab878e)
+- feat(marketplace): allow up to 10 photos per listing with count/limit message; full-screen photo viewer with pinch-zoom and swipe (6bf3d0c)
+
+### Fixed
+- fix(l10n): Serbian ARB parity + translate report reason 'Spam' (l10n_arb_test) (9629152)
+- fix(tests): drop const from string-repetition initializers (const_eval_type_num) (acfa53c)
+- fix(marketplace): N3/N4 pubkey-scoped pending registration, original vs latest event id (bdd0af0)
+- fix(marketplace): F4-F7 ownership registration retry, 403 UX, translations (fb73127)
+- fix(marketplace): prices fetched from backend only (no local fallback), canonical base URL for NIP-98 u-tag; tests for packages and URL normalisation (cca99be)
+- fix(marketplace): drop unused imports/cast (analyze warnings) (374e8e6)
+- fix(promote): nullable invoice factory typing + operator author check; add promotion trust/expiry/slider tests (81b2236)
+- fix(marketplace): remove unused filter helper (analyze warning) (562f3ac)
+- fix(test): remove unnecessary painting import (material already exports it) (43fe6f2)
+- fix(i18n): load Serbian Latin localizations through the generated delegate in background notifications; Serbian completeness test with justified technical whitelist (3ffb51c)
+
+### Changed
+- chore: bump version to 1.18.0+1217 (marketplace F1-F5: ownership, slider, escrow link, reports, reputation, i18n) (dbc0a1a)
+- test(marketplace): escrow prefill link, report listing, verified seller reputation, es/fr/it/nl i18n (f550999)
+- refactor(marketplace): register ownership with the signed kind-30019 event (d0a62c0)
+- test(promotions): assert empty promoted ids without touching listings state (shared prefs) (58fd283)
+- test(promotions): override promotions provider with empty notifier (no Nostr in widget tests) (c424583)
+- test(promotions): drop unused listing import (analyze warning) (476e06f)
+- i18n(sr): translate the five new Serbian values that matched English (SMS, model, LPG, sedan, SUV) (77c877e)
+- test(marketplace): swallow expected network-image exceptions in gallery widget test (a99b74d)
+- test(marketplace): avoid real network image in gallery widget test (errorBuilder keeps tree intact) (7e0f0f2)
+- test(i18n): compare Serbian placeholder sets by content, not Set identity (2952dc8)
+- test(walkthrough): include Serbian Latin in the first-launch language list expectation (ee373a8)
+- i18n: add sr base fallback ARB required by gen-l10n for sr_Latn script locale (8c54b4e)
+- i18n: complete Serbian Latin (sr_Latn) localization — 1271 keys, language lists, background notifications, timeago, parity test (bba9416)
+- i18n: complete German ARB (marketplace, private mode, notification categories); locale fallback to English and sr_Latn script handling; ARB placeholder test (13f908f)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
