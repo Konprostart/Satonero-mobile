@@ -120,7 +120,11 @@ void main() {
       }
       final enValue = en[k];
       if (enValue is! String) continue;
-      if (placeholdersOf(v) != placeholdersOf(enValue)) {
+      // Dart Sets compare by identity with `==`, so compare their contents.
+      final srPlaceholders = placeholdersOf(v);
+      final enPlaceholders = placeholdersOf(enValue);
+      if (srPlaceholders.length != enPlaceholders.length ||
+          !enPlaceholders.containsAll(srPlaceholders)) {
         placeholderMismatch.add(k);
       }
       if (icuBlocks(v).length != icuBlocks(enValue).length ||
