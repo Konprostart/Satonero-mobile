@@ -270,6 +270,24 @@ final clearListingFiltersProvider = Provider<void Function()>((ref) {
   };
 });
 
+/// Featured (paid) listings shown in the horizontal slider above the grid.
+///
+/// There is no paid promotion backend yet, so this starts as an empty list:
+/// the slider is hidden until a promotion source is added. The source will be
+/// a single provider returning only active, non-expired promoted listings.
+final featuredListingsProvider = Provider<List<Listing>>((ref) {
+  final listings = ref.watch(listingsStateProvider).listings;
+  final promotedIds = ref.watch(promotedListingIdsProvider);
+  if (promotedIds.isEmpty) return const [];
+  return listings
+      .where((l) => promotedIds.contains(l.id))
+      .toList(growable: false);
+});
+
+/// IDs of listings with a currently active paid promotion (expiry checked
+/// upstream). Empty until the promotion system is implemented.
+final promotedListingIdsProvider = Provider<Set<String>>((ref) => const {});
+
 int? _parseInt(String? raw) => int.tryParse((raw ?? '').replaceAll(' ', ''));
 
 final filteredListingsProvider = Provider<List<Listing>>((ref) {

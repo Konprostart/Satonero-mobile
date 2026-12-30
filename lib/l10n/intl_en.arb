@@ -2325,5 +2325,7 @@
   "marketClearFilters": "Clear filters",
   "marketPriceFrom": "Price from (sats)",
   "marketPriceTo": "Price to (sats)",
-  "marketAnyOption": "Any"
+  "marketAnyOption": "Any",
+  "marketFeaturedListings": "Featured listings",
+  "marketFeaturedBadge": "Featured"
 }

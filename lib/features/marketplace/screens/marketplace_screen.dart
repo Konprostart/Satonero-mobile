@@ -11,6 +11,7 @@ import 'package:satonero_mobile/shared/widgets/custom_drawer_overlay.dart';
 import 'package:satonero_mobile/shared/widgets/satonero_app_bar.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import '../widgets/density_selector.dart';
+import '../widgets/featured_listings_slider.dart';
 import '../widgets/listing_card.dart';
 import '../widgets/marketplace_filters.dart';
 
@@ -105,22 +106,31 @@ class MarketplaceScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 4),
+                  // Search + All-category box + card layout, in one compact row
+                  // so a slide window can sit above the listings below.
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: S.of(context)!.marketSearchHint,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 10),
+                        child: SizedBox(
+                          height: 44,
+                          child: TextField(
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: S.of(context)!.marketSearchHint,
+                              prefixIcon: const Icon(Icons.search, size: 18),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            onChanged: (v) => ref
+                                .read(listingQueryProvider.notifier)
+                                .state = v,
                           ),
-                          onChanged: (v) => ref
-                              .read(listingQueryProvider.notifier)
-                              .state = v,
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      // Compact category box: shows "All" (or the selected
+                      // category) and opens the taxonomy dropdown.
+                      _AllCategoryBox(category: category),
                       const SizedBox(width: 8),
                       const DensitySelector(),
                     ],
@@ -138,36 +148,12 @@ class MarketplaceScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  // Category filter — one dropdown, same taxonomy as publish.
-                  DropdownButtonFormField<String?>(
-                    value: category,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.category_outlined, size: 20),
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                    ),
-                    items: [
-                      DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text(S.of(context)!.marketAllCategories),
-                      ),
-                      for (final c in kMarketplaceCategories)
-                        DropdownMenuItem<String?>(
-                          value: c,
-                          child: Text(marketplaceCategoryLabel(context, c),
-                              overflow: TextOverflow.ellipsis),
-                        ),
-                    ],
-                    onChanged: (v) => ref
-                        .read(listingCategoryFilterProvider.notifier)
-                        .state = v,
-                  ),
                 ],
               ),
             ),
+            // Featured (paid) listings slider: sits under the Create listing
+            // button and above the free listings grid. Hidden when empty.
+            const _FeaturedSliderSection(),
             // Category-specific filters (shown only for categories that have
             // filterable attributes).
             MarketplaceFilters(category: category),
@@ -257,5 +243,86 @@ class MarketplaceScreen extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+/// Compact "All" category box next to the search field. Shows "All" (or the
+/// selected category) and opens the full taxonomy dropdown.
+class _AllCategoryBox extends ConsumerWidget {
+  final String? category;
+
+  const _AllCategoryBox({required this.category});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppTheme.colors(context);
+    final selected = category;
+    final label = selected == null
+        ? S.of(context)!.marketAllCategories
+        : marketplaceCategoryLabel(context, selected);
+
+    return PopupMenuButton<String?>(
+      tooltip: S.of(context)!.marketFieldCategory,
+      initialValue: selected,
+      onSelected: (v) =>
+          ref.read(listingCategoryFilterProvider.notifier).state = v,
+      itemBuilder: (_) => [
+        PopupMenuItem<String?>(
+          value: null,
+          child: Text(S.of(context)!.marketAllCategories),
+        ),
+        for (final c in kMarketplaceCategories)
+          PopupMenuItem<String?>(
+            value: c,
+            child: Text(marketplaceCategoryLabel(context, c),
+                overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      child: Container(
+        height: 44,
+        constraints: const BoxConstraints(maxWidth: 132),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: colors.cardBackground,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: colors.divider),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.category_outlined,
+                size: 16, color: colors.textSecondary),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(Icons.arrow_drop_down,
+                size: 18, color: colors.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The featured-listing slider section. Renders nothing while there are no
+/// active paid promotions.
+class _FeaturedSliderSection extends ConsumerWidget {
+  const _FeaturedSliderSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final featured = ref.watch(featuredListingsProvider);
+    if (featured.isEmpty) return const SizedBox.shrink();
+    return FeaturedListingsSlider(listings: featured);
   }
 }

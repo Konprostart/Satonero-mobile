@@ -2239,5 +2239,7 @@
   "marketClearFilters": "Filter zurücksetzen",
   "marketPriceFrom": "Preis ab (sats)",
   "marketPriceTo": "Preis bis (sats)",
-  "marketAnyOption": "Alle"
+  "marketAnyOption": "Alle",
+  "marketFeaturedListings": "Hervorgehobene Anzeigen",
+  "marketFeaturedBadge": "Hervorgehoben"
 }

@@ -2317,5 +2317,7 @@
   "marketClearFilters": "Obriši filtere",
   "marketPriceFrom": "Cena od (sats)",
   "marketPriceTo": "Cena do (sats)",
-  "marketAnyOption": "Sve"
+  "marketAnyOption": "Sve",
+  "marketFeaturedListings": "Istaknuti oglasi",
+  "marketFeaturedBadge": "Istaknuto"
 }
