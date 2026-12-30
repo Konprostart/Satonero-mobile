@@ -104,9 +104,19 @@ void main() {
   });
 
   test('featured listings are empty when there are no active promotions', () {
-    final container = ProviderContainer();
+    // Override the promotion source with an empty list so the test does not
+    // touch Nostr/relays.
+    final container = ProviderContainer(overrides: [
+      promotionsProvider.overrideWith((ref) => _EmptyPromotions()),
+    ]);
     addTearDown(container.dispose);
     expect(container.read(promotedListingIdsProvider), isEmpty);
     expect(container.read(featuredListingsProvider), isEmpty);
   });
+}
+
+
+/// Minimal notifier that returns no promotions (does not touch Nostr).
+class _EmptyPromotions extends PromotionsNotifier {
+  _EmptyPromotions() : super(PromotionService(NostrServiceStub(), ''));
 }
