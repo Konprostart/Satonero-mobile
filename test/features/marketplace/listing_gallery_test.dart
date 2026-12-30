@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show NetworkImageLoadException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/widgets/listing_gallery.dart';
@@ -50,8 +51,16 @@ void main() {
   testWidgets('gallery page count follows the photos and opens the viewer',
       (tester) async {
     final listing = listingWith(10);
-    // Image.network fails in tests (HTTP 400) but the errorBuilder keeps the
-    // tree intact; the gallery/viewer logic is what is under test.
+    // Network images cannot load in tests (HTTP 400); swallow those image
+    // exceptions — errorBuilder keeps the widget tree intact.
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exception is! NetworkImageLoadException) {
+        previous?.call(details);
+      }
+    };
+    addTearDown(() => FlutterError.onError = previous);
+
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: ListingGallery(photoUrls: listing.photoUrls)),
     ));
