@@ -2241,5 +2241,20 @@
   "marketPriceTo": "Preis bis (sats)",
   "marketAnyOption": "Alle",
   "marketFeaturedListings": "Hervorgehobene Anzeigen",
-  "marketFeaturedBadge": "Hervorgehoben"
+  "marketFeaturedBadge": "Hervorgehoben",
+  "marketPromoteListing": "Anzeige hervorheben",
+  "marketPromoteTitle": "Anzeige hervorheben",
+  "marketPromoteChooseDuration": "Promotionsdauer wählen",
+  "marketPromoteDays": "{days, plural, =1{1 Tag} other{{days} Tage}}",
+  "marketPromotePriceLabel": "Preis",
+  "marketPromoteOneTimeNote": "Einmalige Lightning-Zahlung. Kein Abonnement und keine automatische Verlängerung.",
+  "marketPromoteBuy": "Weiter zur Zahlung",
+  "marketPromotePayInvoice": "Zahle diese Lightning-Rechnung, um die Promotion zu aktivieren:",
+  "marketPromotePayWithNwc": "Mit Wallet zahlen",
+  "marketPromoteWaitingPayment": "Warte auf Zahlungsbestätigung durch den Knoten…",
+  "marketPromoteActive": "Promotion ist aktiv – deine Anzeige ist jetzt hervorgehoben.",
+  "marketPromotePaymentFailed": "Zahlung fehlgeschlagen oder nicht bestätigt.",
+  "marketPromoteInvoiceError": "Die Promotionsrechnung konnte nicht erstellt werden.",
+  "marketPromoteNotAvailable": "Der Kauf einer Promotion ist auf diesem Knoten noch nicht verfügbar.",
+  "marketPromoteNwcNotConnected": "Verbinde dein NWC-Wallet im Wallet, um zu zahlen."
 }

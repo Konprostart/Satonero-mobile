@@ -2319,5 +2319,20 @@
   "marketPriceTo": "Cena do (sats)",
   "marketAnyOption": "Sve",
   "marketFeaturedListings": "Istaknuti oglasi",
-  "marketFeaturedBadge": "Istaknuto"
+  "marketFeaturedBadge": "Istaknuto",
+  "marketPromoteListing": "Istakni oglas",
+  "marketPromoteTitle": "Istakni oglas",
+  "marketPromoteChooseDuration": "Izaberi trajanje promocije",
+  "marketPromoteDays": "{days, plural, =1{1 dan} other{{days} dana}}",
+  "marketPromotePriceLabel": "Cena",
+  "marketPromoteOneTimeNote": "Jednokratna Lightning uplata. Bez pretplate i bez automatskog obnavljanja.",
+  "marketPromoteBuy": "Nastavi na plaćanje",
+  "marketPromotePayInvoice": "Plati ovaj Lightning invoice da aktiviraš promociju:",
+  "marketPromotePayWithNwc": "Plati novčanikom",
+  "marketPromoteWaitingPayment": "Čeka se potvrda uplate od čvora…",
+  "marketPromoteActive": "Promocija je aktivna — tvoj oglas je sada istaknut.",
+  "marketPromotePaymentFailed": "Uplata nije uspela ili nije potvrđena.",
+  "marketPromoteInvoiceError": "Invoice za promociju nije mogao da se napravi.",
+  "marketPromoteNotAvailable": "Kupovina promocije još nije dostupna na ovom čvoru.",
+  "marketPromoteNwcNotConnected": "Poveži NWC novčanik u Novčaniku da bi platio."
 }

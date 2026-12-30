@@ -2327,5 +2327,28 @@
   "marketPriceTo": "Price to (sats)",
   "marketAnyOption": "Any",
   "marketFeaturedListings": "Featured listings",
-  "marketFeaturedBadge": "Featured"
+  "marketFeaturedBadge": "Featured",
+  "marketPromoteListing": "Promote listing",
+  "marketPromoteTitle": "Promote listing",
+  "marketPromoteChooseDuration": "Choose promotion duration",
+  "marketPromoteDays": "{days, plural, =1{1 day} other{{days} days}}",
+  "marketPromotePriceLabel": "Price",
+  "marketPromoteOneTimeNote": "One-time Lightning payment. No subscription and no automatic renewal.",
+  "marketPromoteBuy": "Continue to payment",
+  "marketPromotePayInvoice": "Pay this Lightning invoice to activate the promotion:",
+  "marketPromotePayWithNwc": "Pay with wallet",
+  "marketPromoteWaitingPayment": "Waiting for payment confirmation from the node…",
+  "marketPromoteActive": "Promotion is active — your listing is now featured.",
+  "marketPromotePaymentFailed": "Payment failed or was not confirmed.",
+  "marketPromoteInvoiceError": "Could not create the promotion invoice.",
+  "marketPromoteNotAvailable": "Promotion purchase is not available on this node yet.",
+  "marketPromoteNwcNotConnected": "Connect your NWC wallet in Wallet to pay.",
+  "@marketPromoteDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "description": "Promotion duration in days"
+      }
+    }
+  }
 }

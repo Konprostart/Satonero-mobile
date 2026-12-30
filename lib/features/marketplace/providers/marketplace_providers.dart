@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
+import 'package:satonero_mobile/features/marketplace/models/listing_promotion.dart';
+import 'package:satonero_mobile/features/marketplace/services/promotion_service.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
@@ -270,11 +272,71 @@ final clearListingFiltersProvider = Provider<void Function()>((ref) {
   };
 });
 
+/// Promotions published by the operator node (signed Nostr event, kind 30078
+/// d-tag `satonero-promotions`). Only events authored by the configured
+/// operator pubkey are trusted (see [PromotionService.isValidPromotionEvent]).
+class PromotionsNotifier extends StateNotifier<List<ListingPromotion>> {
+  final PromotionService _service;
+  StreamSubscription<List<ListingPromotion>>? _sub;
+
+  PromotionsNotifier(this._service) : super(const []) {
+    _start();
+  }
+
+  Future<void> _start() async {
+    await refresh();
+    try {
+      _sub = _service.watchPromotions().listen((list) {
+        if (!mounted) return;
+        state = _merge(list);
+      }, onError: (Object e) {
+        logger.w('Promotions subscription error: $e');
+      });
+    } catch (e) {
+      logger.w('Promotions subscription not started: $e');
+    }
+  }
+
+  Future<void> refresh() async {
+    final list = await _service.fetchPromotions();
+    if (!mounted) return;
+    state = _merge(list);
+  }
+
+  List<ListingPromotion> _merge(List<ListingPromotion> incoming) {
+    final byId = <String, ListingPromotion>{for (final p in state) p.promotionId: p};
+    for (final p in incoming) {
+      byId[p.promotionId] = p;
+    }
+    return byId.values.toList(growable: false);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+}
+
+final promotionsProvider =
+    StateNotifierProvider<PromotionsNotifier, List<ListingPromotion>>((ref) {
+  return PromotionsNotifier(ref.watch(promotionServiceProvider));
+});
+
+/// IDs of listings with a currently active paid promotion (status active and
+/// not expired). Pending, cancelled, expired and unknown promotions never
+/// appear here.
+final promotedListingIdsProvider = Provider<Set<String>>((ref) {
+  final promotions = ref.watch(promotionsProvider);
+  final now = DateTime.now();
+  return {
+    for (final p in promotions)
+      if (p.isActiveAt(now)) p.listingId,
+  };
+});
+
 /// Featured (paid) listings shown in the horizontal slider above the grid.
-///
-/// There is no paid promotion backend yet, so this starts as an empty list:
-/// the slider is hidden until a promotion source is added. The source will be
-/// a single provider returning only active, non-expired promoted listings.
+/// Empty when there is no active paid promotion, so the slider hides itself.
 final featuredListingsProvider = Provider<List<Listing>>((ref) {
   final listings = ref.watch(listingsStateProvider).listings;
   final promotedIds = ref.watch(promotedListingIdsProvider);
@@ -283,10 +345,6 @@ final featuredListingsProvider = Provider<List<Listing>>((ref) {
       .where((l) => promotedIds.contains(l.id))
       .toList(growable: false);
 });
-
-/// IDs of listings with a currently active paid promotion (expiry checked
-/// upstream). Empty until the promotion system is implemented.
-final promotedListingIdsProvider = Provider<Set<String>>((ref) => const {});
 
 int? _parseInt(String? raw) => int.tryParse((raw ?? '').replaceAll(' ', ''));
 

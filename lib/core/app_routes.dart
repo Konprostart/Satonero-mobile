@@ -27,6 +27,7 @@ import 'package:satonero_mobile/features/marketplace/screens/marketplace_screen.
 import 'package:satonero_mobile/features/marketplace/screens/listing_detail_screen.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
+import 'package:satonero_mobile/features/marketplace/screens/promote_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_chat_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_inbox_screen.dart';
 
@@ -259,6 +260,27 @@ GoRouter createRouter(WidgetRef ref) {
           // NOTE: the literal routes above MUST stay before `/listing/:id` —
           // go_router matches top-down, so a `:id` route first would capture
           // "create"/"edit" and show "Listing not found".
+          GoRoute(
+            path: '/listing/promote',
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              if (extra is Listing) {
+                return buildPageWithDefaultTransition<void>(
+                  context: context,
+                  state: state,
+                  child: PromoteListingScreen(listing: extra),
+                );
+              }
+              return buildPageWithDefaultTransition<void>(
+                context: context,
+                state: state,
+                child: Scaffold(
+                  appBar: AppBar(title: const Text('Promote listing')),
+                  body: const Center(child: Text('Listing not found')),
+                ),
+              );
+            },
+          ),
           GoRoute(
             path: '/listing/:id',
             pageBuilder: (context, state) => buildPageWithDefaultTransition<void>(

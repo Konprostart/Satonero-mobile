@@ -378,12 +378,20 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 context.push('/listing/edit', extra: listing);
               }
               if (value == 'delete' && isMine) _delete(context, ref);
+              if (value == 'promote' && isMine) {
+                context.push('/listing/promote', extra: listing);
+              }
             },
             itemBuilder: (_) => [
               if (isMine)
                 PopupMenuItem(
                   value: 'edit',
                   child: Text(S.of(context)!.marketEditListing),
+                ),
+              if (isMine)
+                PopupMenuItem(
+                  value: 'promote',
+                  child: Text(S.of(context)!.marketPromoteListing),
                 ),
               if (isMine)
                 PopupMenuItem(
