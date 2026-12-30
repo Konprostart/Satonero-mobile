@@ -2342,6 +2342,7 @@
   "marketPromoteActive": "Promotion is active — your listing is now featured.",
   "marketPromotePaymentFailed": "Payment failed or was not confirmed.",
   "marketPromoteInvoiceError": "Could not create the promotion invoice.",
+  "marketPromoteOwnershipRequired": "This listing can't be promoted yet: ownership isn't confirmed for your key. Republish it with the current app version to register it.",
   "marketPromoteNotAvailable": "Promotion purchase is not available on this node yet.",
   "marketPromoteNwcNotConnected": "Connect your NWC wallet in Wallet to pay.",
   "@marketPromoteDays": {

@@ -6,6 +6,25 @@ import 'package:satonero_mobile/core/config.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
+/// Error thrown by [PromotionApiClient] when the backend rejects a request.
+///
+/// [statusCode] lets the UI tell apart an ownership/policy refusal (403) from
+/// a transport or server failure, without exposing the backend's internal
+/// message to the user.
+class PromotionApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  const PromotionApiException(this.statusCode, this.message);
+
+  /// The backend refused the request because the caller is not the registered
+  /// owner of the listing (or the listing is not registered at all).
+  bool get isForbidden => statusCode == 403;
+
+  @override
+  String toString() => 'PromotionApiException($statusCode): $message';
+}
+
 /// HTTP client for the operator's Marketplace promotion endpoints
 /// (the isolated backend started by `[marketplace_promotions].enabled = true`).
 ///
@@ -89,7 +108,8 @@ class PromotionApiClient {
         .timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
       logger.w('PromotionApi: invoice failed ${response.statusCode}: ${response.body}');
-      throw Exception('promotion invoice failed: ${response.statusCode}');
+      throw PromotionApiException(
+          response.statusCode, 'promotion invoice failed');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
@@ -128,7 +148,8 @@ class PromotionApiClient {
     if (response.statusCode != 200) {
       logger.w('PromotionApi: listing registration failed '
           '${response.statusCode}: ${response.body}');
-      throw Exception('listing registration failed: ${response.statusCode}');
+      throw PromotionApiException(
+          response.statusCode, 'listing registration failed');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }

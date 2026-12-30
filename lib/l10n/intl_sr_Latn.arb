@@ -2139,6 +2139,7 @@
   "marketRateNeedsTrade": "Prodavca možeš oceniti nakon završene razmene sa njim. Za ovaj oglas još nema završene razmene.",
   "marketListingPublishedLocalOnly": "Oglas je sačuvan na ovom uređaju. Dostava preko relay-a još nije potvrđena — biće sinhronizovana kad neki relay bude dostupan.",
   "marketListingPublishedNoPhoto": "Oglas je objavljen, ali fotografija nije mogla da se pošalje.",
+  "marketListingOwnershipNotRegistered": "Oglas je objavljen, ali registracija vlasništva za promociju još nije završena. Promovisanje će biti dostupno kada server potvrdi registraciju.",
   "marketPayProduct": "Proizvod",
   "marketPaySeller": "Prodavac",
   "marketPayAmount": "Iznos",
@@ -2333,6 +2334,7 @@
   "marketPromoteActive": "Promocija je aktivna — tvoj oglas je sada istaknut.",
   "marketPromotePaymentFailed": "Uplata nije uspela ili nije potvrđena.",
   "marketPromoteInvoiceError": "Invoice za promociju nije mogao da se napravi.",
+  "marketPromoteOwnershipRequired": "Ovaj oglas još ne može da se promoviše: vlasništvo nije potvrđeno za tvoj ključ. Ponovo ga objavi u trenutnoj verziji aplikacije da bi se registrovao.",
   "marketPromoteNotAvailable": "Kupovina promocije još nije dostupna na ovom čvoru.",
   "marketPromoteNwcNotConnected": "Poveži NWC novčanik u Novčaniku da bi platio."
 }

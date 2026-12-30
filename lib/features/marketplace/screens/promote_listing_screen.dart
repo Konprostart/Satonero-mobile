@@ -6,6 +6,7 @@ import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing_promotion.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_registration_store.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/features/wallet/providers/nwc_provider.dart';
@@ -100,6 +101,32 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
   int _pollCount = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // If this listing's ownership registration did not complete at publish
+    // time, retry it now with the exact same listing id + original event id.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _retryRegistration());
+  }
+
+  Future<void> _retryRegistration() async {
+    final listingId = widget.listing.id;
+    try {
+      final store = ref.read(listingRegistrationStoreProvider);
+      final pending = await store.originalEventIdFor(listingId);
+      if (!mounted || pending == null || pending.isEmpty) return;
+      final privateKey = ref.read(currentUserPrivateKeyProvider);
+      if (privateKey == null) return;
+      await ref.read(listingRegistrationServiceProvider).register(
+            privateKey: privateKey,
+            listingId: listingId,
+            originalEventId: pending,
+          );
+    } catch (e) {
+      logger.w('Promotion: pending registration retry failed: $e');
+    }
+  }
+
+  @override
   void dispose() {
     _poll?.cancel();
     super.dispose();
@@ -135,7 +162,13 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
       if (!mounted) return;
       setState(() {
         _stage = _PromoteStage.failed;
-        _error = S.of(context)!.marketPromoteInvoiceError;
+        // A 403 means the backend refuses the promotion for an ownership
+        // reason (listing not registered for promotion, or the authenticated
+        // key is not the registered owner). Show a clear, non-technical
+        // message instead of the generic invoice error.
+        _error = e is PromotionApiException && e.isForbidden
+            ? S.of(context)!.marketPromoteOwnershipRequired
+            : S.of(context)!.marketPromoteInvoiceError;
       });
     }
   }

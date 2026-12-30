@@ -7,6 +7,9 @@ import 'package:satonero_mobile/features/marketplace/marketplace_localization.da
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_chat_providers.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_registration_store.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/widgets/custom_drawer_overlay.dart';
 import 'package:satonero_mobile/shared/widgets/satonero_app_bar.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
@@ -15,11 +18,38 @@ import '../widgets/featured_listings_slider.dart';
 import '../widgets/listing_card.dart';
 import '../widgets/marketplace_filters.dart';
 
-class MarketplaceScreen extends ConsumerWidget {
+class MarketplaceScreen extends ConsumerStatefulWidget {
   const MarketplaceScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MarketplaceScreen> createState() => _MarketplaceScreenState();
+}
+
+class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Listing ownership registrations that failed at publish time (backend or
+    // relay unavailable) are retried here with the exact same listing id and
+    // original event id. Nothing new is published; no duplicate listing is
+    // created.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _retryPending());
+  }
+
+  Future<void> _retryPending() async {
+    try {
+      final privateKey = ref.read(currentUserPrivateKeyProvider);
+      if (privateKey == null) return;
+      await ref
+          .read(listingRegistrationServiceProvider)
+          .retryPending(privateKey);
+    } catch (e) {
+      logger.w('Marketplace: pending registration retry failed: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final state = ref.watch(listingsStateProvider);
     final listings = ref.watch(filteredListingsProvider);

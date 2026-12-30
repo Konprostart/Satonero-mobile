@@ -10,6 +10,7 @@ import 'package:satonero_mobile/features/marketplace/marketplace_localization.da
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_registration_store.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
@@ -305,20 +306,21 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     // original event id, authenticated as the owner (NIP-98). Without a
     // confirmed registration the listing exists on the relay but cannot be
     // promoted — that is enforced by the backend, not just shown here.
+    //
+    // A failed registration is stored (listing id + original event id) for a
+    // later retry with the SAME identifiers; the listing is never duplicated.
     var ownershipRegistered = false;
-    if (!relayFailed && publishedEventId != null && publishedEventId.isNotEmpty) {
-      final api = ref.read(promotionApiClientProvider);
-      if (api.isConfigured) {
-        try {
-          await api.registerListing(
-            privateKey: privateKey,
-            listingId: listing.id,
-            originalEventId: publishedEventId,
-          );
-          ownershipRegistered = true;
-        } catch (e) {
-          logger.w('Marketplace: ownership registration failed: $e');
-        }
+    if (mounted &&
+        !relayFailed &&
+        publishedEventId != null &&
+        publishedEventId.isNotEmpty) {
+      final registration = ref.read(listingRegistrationServiceProvider);
+      if (ref.read(promotionApiClientProvider).isConfigured) {
+        ownershipRegistered = await registration.register(
+          privateKey: privateKey,
+          listingId: listing.id,
+          originalEventId: publishedEventId,
+        );
       }
     }
 

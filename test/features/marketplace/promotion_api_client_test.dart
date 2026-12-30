@@ -175,4 +175,38 @@ void main() {
             t[1] == 'https://api.example/marketplace/promotions/invoice'),
         isTrue);
   });
+
+  test('createInvoice surfaces a 403 as a typed PromotionApiException', () async {
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      return http.Response(
+          'authenticated user is not the registered owner of this listing', 403);
+    }));
+    try {
+      await client.createInvoice(privateKey: priv, listingId: 'l-1', days: 1);
+      fail('expected PromotionApiException');
+    } catch (e) {
+      expect(e, isA<PromotionApiException>());
+      final ex = e as PromotionApiException;
+      expect(ex.statusCode, 403);
+      expect(ex.isForbidden, isTrue);
+      // The backend's internal message is not leaked into the exception text
+      // the UI would show.
+      expect(ex.toString().contains('authenticated user'), isFalse);
+    }
+  });
+
+  test('createInvoice keeps non-403 failures distinguishable', () async {
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      return http.Response('bad request', 400);
+    }));
+    try {
+      await client.createInvoice(privateKey: priv, listingId: 'l-1', days: 1);
+      fail('expected PromotionApiException');
+    } catch (e) {
+      expect(e, isA<PromotionApiException>());
+      expect((e as PromotionApiException).isForbidden, isFalse);
+    }
+  });
 }
