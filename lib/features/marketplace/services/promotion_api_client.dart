@@ -1,0 +1,120 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:satonero_mobile/core/config.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/services/logger_service.dart';
+import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
+
+/// HTTP client for the operator's Marketplace promotion endpoints
+/// (the isolated backend started by `[marketplace_promotions].enabled = true`).
+///
+/// Every mutating request is authenticated with NIP-98: a signed kind-27235
+/// event carrying `u` (request URL), `method` and `expiration` tags, sent as
+/// `Authorization: Nostr <base64(event json)>`. The backend verifies the
+/// signature and uses the event's pubkey as the seller — the client cannot
+/// claim someone else's listing or another price.
+class PromotionApiClient {
+  final String baseUrl;
+  final http.Client _http;
+
+  PromotionApiClient(this.baseUrl, {http.Client? httpClient})
+      : _http = httpClient ?? http.Client();
+
+  bool get isConfigured => baseUrl.isNotEmpty;
+
+  Uri _uri(String path) => Uri.parse('$baseUrl$path');
+
+  /// Signs a NIP-98 header for a request.
+  String _authHeader({
+    required String method,
+    required Uri url,
+    required String privateKey,
+  }) {
+    final expiration = DateTime.now()
+            .add(const Duration(minutes: 2))
+            .millisecondsSinceEpoch ~/
+        1000;
+    final event = NostrUtils.createEvent(
+      kind: 27235,
+      content: '',
+      privateKey: privateKey,
+      tags: [
+        ['u', url.toString()],
+        ['method', method],
+        ['expiration', expiration.toString()],
+      ],
+    );
+    final encoded = base64Encode(utf8.encode(jsonEncode(event.toMap())));
+    return 'Nostr $encoded';
+  }
+
+  /// Creates (or reuses) a promotion invoice for [listingId] and [days].
+  /// Returns the JSON body with `promotion_id`, `invoice`, `payment_hash`,
+  /// `amount_sats`, `duration_days`, `expires_at`.
+  Future<Map<String, dynamic>> createInvoice({
+    required String privateKey,
+    required String listingId,
+    required int days,
+  }) async {
+    final url = _uri('/marketplace/promotions/invoice');
+    final response = await _http
+        .post(
+          url,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': _authHeader(
+              method: 'POST',
+              url: url,
+              privateKey: privateKey,
+            ),
+          },
+          body: jsonEncode({
+            'listing_id': listingId,
+            'duration_days': days,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      logger.w('PromotionApi: invoice failed ${response.statusCode}: ${response.body}');
+      throw Exception('promotion invoice failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// Fetches status of a promotion (pending / active / expired / cancelled).
+  Future<Map<String, dynamic>?> fetchStatus(String promotionId) async {
+    try {
+      final response = await _http
+          .get(_uri('/marketplace/promotions/status/$promotionId'))
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (e) {
+      logger.w('PromotionApi: status failed: $e');
+      return null;
+    }
+  }
+
+  /// Package prices as configured by the backend (`days`, `price_sats`).
+  Future<List<Map<String, dynamic>>> fetchPackages() async {
+    try {
+      final response = await _http
+          .get(_uri('/marketplace/promotions/packages'))
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return const [];
+      final list = jsonDecode(response.body);
+      if (list is List) {
+        return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+      return const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+}
+
+final promotionApiClientProvider = Provider<PromotionApiClient>((ref) {
+  return PromotionApiClient(Config.promotionsApiUrl);
+});

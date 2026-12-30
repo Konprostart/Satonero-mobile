@@ -6,6 +6,8 @@ import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing_promotion.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/features/marketplace/services/promotion_service.dart';
 import 'package:satonero_mobile/features/wallet/providers/nwc_provider.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
@@ -19,7 +21,44 @@ typedef PromotionInvoiceFactory = Future<PromotionInvoice> Function(
     Listing listing, int days);
 
 final promotionInvoiceProvider =
-    Provider<PromotionInvoiceFactory?>((ref) => null);
+    Provider<PromotionInvoiceFactory?>((ref) {
+  final api = ref.watch(promotionApiClientProvider);
+  if (!api.isConfigured) return null;
+  return (Listing listing, int days) async {
+    final privateKey = ref.read(currentUserPrivateKeyProvider);
+    if (privateKey == null) {
+      throw StateError('keys not ready');
+    }
+    final json = await api.createInvoice(
+      privateKey: privateKey,
+      listingId: listing.id,
+      days: days,
+    );
+    return PromotionInvoice(
+      promotionId: (json['promotion_id'] ?? '').toString(),
+      invoice: (json['invoice'] ?? '').toString(),
+      paymentHash: (json['payment_hash'] ?? '').toString(),
+      amountSats: (json['amount_sats'] as num?)?.toInt() ?? 0,
+      durationDays: (json['duration_days'] as num?)?.toInt() ?? days,
+    );
+  };
+});
+
+/// Package prices as configured by the backend (authoritative). While the
+/// backend is not configured the screen uses the display hints.
+final promotionPackagesProvider =
+    FutureProvider<List<PromotionPackage>>((ref) async {
+  final api = ref.watch(promotionApiClientProvider);
+  if (!api.isConfigured) return PromotionService.defaultPackages;
+  final list = await api.fetchPackages();
+  final out = <PromotionPackage>[];
+  for (final m in list) {
+    final days = (m['days'] as num?)?.toInt() ?? 0;
+    final sats = (m['price_sats'] as num?)?.toInt() ?? 0;
+    if (days > 0 && sats > 0) out.add(PromotionPackage(days: days, priceSats: sats));
+  }
+  return out.isEmpty ? PromotionService.defaultPackages : out;
+});
 
 /// An invoice issued by the backend for one listing promotion purchase.
 class PromotionInvoice {
@@ -58,19 +97,17 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
   Timer? _poll;
   int _pollCount = 0;
 
-  static const _packages = PromotionService.defaultPackages;
-
   @override
   void dispose() {
     _poll?.cancel();
     super.dispose();
   }
 
-  int _priceFor(int days) {
-    for (final p in _packages) {
+  int _priceFor(List<PromotionPackage> packages, int days) {
+    for (final p in packages) {
       if (p.days == days) return p.priceSats;
     }
-    return _packages.last.priceSats;
+    return packages.isEmpty ? 0 : packages.last.priceSats;
   }
 
   Future<void> _startPurchase() async {
@@ -158,6 +195,10 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final nwc = ref.watch(nwcProvider);
+    final packages = ref.watch(promotionPackagesProvider).maybeWhen(
+          data: (v) => v,
+          orElse: () => PromotionService.defaultPackages,
+        );
 
     return Scaffold(
       backgroundColor: colors.scaffoldBackground,
@@ -187,7 +228,7 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
             Wrap(
               spacing: 10,
               children: [
-                for (final p in _packages)
+                for (final p in packages)
                   ChoiceChip(
                     label: Text(S.of(context)!.marketPromoteDays(p.days)),
                     selected: _days == p.days,
@@ -214,7 +255,7 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
                       ),
                       const Spacer(),
                       Text(
-                        '${_priceFor(_days)} sats',
+                        '${_priceFor(packages, _days)} sats',
                         style: TextStyle(
                           color: colors.accent,
                           fontSize: 18,

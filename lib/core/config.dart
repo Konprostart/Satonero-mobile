@@ -155,6 +155,17 @@ class Config {
 
   static bool get telegramConfigured => telegramBotUsername.isNotEmpty;
 
+  // Marketplace listing promotions backend (isolated from trading). Empty by
+  // default: the promotion purchase UI says it is not available on this node
+  // until a build pins the operator's promotion API URL with
+  // --dart-define=PROMOTIONS_API_URL=https://...
+  static const String promotionsApiUrl = String.fromEnvironment(
+    'PROMOTIONS_API_URL',
+    defaultValue: '',
+  );
+
+  static bool get promotionsConfigured => promotionsApiUrl.isNotEmpty;
+
   /// First-contact PoW the Telegram control DM mines while the node has not
   /// advertised its `pow_first_contact`.
   ///
