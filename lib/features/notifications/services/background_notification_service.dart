@@ -1,6 +1,7 @@
 import 'package:satonero_mobile/features/notifications/services/background_session_cache.dart';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show Locale;
 
 import 'package:dart_nostr/dart_nostr.dart';
 import 'package:satonero_mobile/data/repositories/event_storage.dart';
@@ -261,7 +262,7 @@ Future<void> showLocalNotification(NostrEvent event) async {
     }
 
     final notificationText = await _getLocalizedNotificationText(notificationData.action, notificationData.values);
-    final expandedText = _getExpandedText(notificationData.values);
+    final expandedText = await _getExpandedText(notificationData.values);
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -815,20 +816,40 @@ class NotificationText {
   NotificationText({required this.title, required this.body});
 }
 
+/// Resolves the generated localizations for a stored language code.
+///
+/// Serbian (Latin) has no directly referenceable generated class here, so it
+/// goes through the generated delegate with its script locale — the same
+/// lookup the running app uses. Everything else keeps the direct classes.
+Future<S> _localizationsFor(String languageCode) async {
+  switch (languageCode) {
+    case 'es':
+      return SEs();
+    case 'it':
+      return SIt();
+    case 'de':
+      return SDe();
+    case 'fr':
+      return SFr();
+    case 'pt':
+      return SPt();
+    case 'nl':
+      return SNl();
+    case 'sr_Latn':
+    case 'sr':
+      return S.delegate.load(
+        const Locale.fromSubtags(languageCode: 'sr', scriptCode: 'Latn'),
+      );
+    default:
+      return SEn();
+  }
+}
+
 Future<NotificationText> _getLocalizedNotificationText(mostro_action.Action action, Map<String, dynamic> values) async {
   try {
     final languageCode = bg.currentLanguage;
-    
-    final S localizations = switch (languageCode) {
-      'es' => SEs(),
-      'it' => SIt(),
-      'de' => SDe(),
-      'fr' => SFr(),
-      'pt' => SPt(),
-      'nl' => SNl(),
-      'sr_Latn' || 'sr' => SSrLatn(),
-      _ => SEn(),
-    };
+
+    final S localizations = await _localizationsFor(languageCode);
 
     final title = NotificationMessageMapper.getLocalizedTitleWithInstance(localizations, action);
     final body = NotificationMessageMapper.getLocalizedMessageWithInstance(localizations, action, values: values);
@@ -846,22 +867,13 @@ Future<NotificationText> _getLocalizedNotificationText(mostro_action.Action acti
 
 
 // Get expanded text showing additional values
-String? _getExpandedText(Map<String, dynamic> values) {
+Future<String?> _getExpandedText(Map<String, dynamic> values) async {
   if (values.isEmpty) return null;
-  
+
   final List<String> details = [];
   final languageCode = bg.currentLanguage;
-  
-  final S localizations = switch (languageCode) {
-    'es' => SEs(),
-    'it' => SIt(),
-    'de' => SDe(),
-    'fr' => SFr(),
-    'pt' => SPt(),
-    'nl' => SNl(),
-    'sr_Latn' || 'sr' => SSrLatn(),
-    _ => SEn(),
-  };
+
+  final S localizations = await _localizationsFor(languageCode);
 
   // Contact buyer/seller information
   if (values.containsKey('buyer_npub') && values['buyer_npub'] != null) {

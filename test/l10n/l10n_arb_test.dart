@@ -51,24 +51,106 @@ void main() {
   });
 
 
+  // Keys that are deliberately kept identical to English: protocol names,
+  // product names, unit names, placeholders/identifiers and the MIT license.
+  const sameInEnglish = <String>{
+    'pin',
+    'filter',
+    'statusFilter',
+    'filterWithCount',
+    'mostro',
+    'proofOfWork',
+    'enterAmountBetween',
+    'sats',
+    'relayUrl',
+    'addRelayDialogPlaceholder',
+    'min',
+    'notificationToken',
+    'info',
+    'debug',
+    'serverNode',
+    'nwcPreimageLabel',
+    'communityFormatSats',
+    'addBondInvoiceInputLabel',
+    'bondStatusLabel',
+    'themeBitcoin',
+    'cashuMint',
+    'escrowLightning',
+    'escrowCashu',
+    'cashuWalletP2pkTitle',
+    'cashuWalletInvoiceFieldLabel',
+    'cashuWalletInvoiceFieldHint',
+    'cashuWalletTokenLabel',
+    'cashuWalletTokenHint',
+    'marketplace',
+    'mitLicenseText',
+  };
+
   test('Serbian Latin ARB translates every English key', () {
     final sr = jsonDecode(File('lib/l10n/intl_sr_Latn.arb').readAsStringSync())
         as Map<String, dynamic>;
     expect(sr['@@locale'], 'sr_Latn');
+
     final missing = <String>[];
+    final empty = <String>[];
     final englishLeftovers = <String>[];
+    final placeholderMismatch = <String>[];
+    final icuMismatch = <String>[];
+
+    // ICU block keywords (plural/select) present in the English value.
+    Set<String> icuBlocks(String value) {
+      final out = <String>{};
+      for (final m in RegExp(r',\s*(plural|select|selectordinal)\s*,')
+          .allMatches(value)) {
+        out.add(m.group(1)!);
+      }
+      return out;
+    }
+
     for (final k in en.keys) {
       if (k.startsWith('@')) continue;
       final v = sr[k];
-      if (v is! String || v.trim().isEmpty) {
+      if (v is! String) {
         missing.add(k);
-      } else if (v == en[k] && k != 'mitLicenseText') {
+        continue;
+      }
+      if (v.trim().isEmpty) {
+        empty.add(k);
+        continue;
+      }
+      final enValue = en[k];
+      if (enValue is! String) continue;
+      if (placeholdersOf(v) != placeholdersOf(enValue)) {
+        placeholderMismatch.add(k);
+      }
+      if (icuBlocks(v).length != icuBlocks(enValue).length ||
+          !icuBlocks(enValue).containsAll(icuBlocks(v))) {
+        icuMismatch.add(k);
+      }
+      if (v == enValue && !sameInEnglish.contains(k)) {
         englishLeftovers.add(k);
       }
     }
+
     expect(missing, isEmpty, reason: 'Serbian ARB is missing keys');
+    expect(empty, isEmpty, reason: 'Serbian ARB has empty values');
+    expect(placeholderMismatch, isEmpty,
+        reason: 'Serbian ARB placeholder mismatch');
+    expect(icuMismatch, isEmpty, reason: 'Serbian ARB ICU plural mismatch');
     expect(englishLeftovers, isEmpty,
         reason: 'Serbian ARB still has untranslated English values');
+  });
+
+  test('Serbian base ARB is a complete fallback for sr_Latn', () {
+    final sr = jsonDecode(File('lib/l10n/intl_sr_Latn.arb').readAsStringSync())
+        as Map<String, dynamic>;
+    final srBase = jsonDecode(File('lib/l10n/intl_sr.arb').readAsStringSync())
+        as Map<String, dynamic>;
+    expect(srBase['@@locale'], 'sr');
+    for (final k in en.keys) {
+      if (k.startsWith('@')) continue;
+      expect(srBase[k], sr[k], reason: 'sr fallback differs on $k');
+    }
   });
 
   test('localeFromCode handles plain and script-tagged codes', () {
