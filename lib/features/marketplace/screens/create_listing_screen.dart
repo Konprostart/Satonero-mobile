@@ -316,10 +316,19 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
         publishedEventId.isNotEmpty) {
       final registration = ref.read(listingRegistrationServiceProvider);
       if (ref.read(promotionApiClientProvider).isConfigured) {
+        // An edit publishes a new event id for the same listing. If this
+        // listing already has a pending registration, the ORIGINAL event id
+        // stays the ownership proof and the new event id is only the latest
+        // version. A new listing uses its own event id as the proof.
+        final store = ref.read(listingRegistrationStoreProvider);
+        final pending = await store.entryFor(pubkey, listing.id);
+        if (!mounted) return;
         ownershipRegistered = await registration.register(
           privateKey: privateKey,
+          ownerPubkey: pubkey,
           listingId: listing.id,
-          originalEventId: publishedEventId,
+          originalEventId: pending?.originalEventId ?? publishedEventId,
+          latestEventId: publishedEventId,
         );
       }
     }

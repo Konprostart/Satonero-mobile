@@ -116,16 +116,20 @@ class PromotionApiClient {
 
   /// Registers the ownership of [listingId] on the backend registry.
   ///
-  /// Call this once, right after the listing's kind-30019 event is published,
-  /// with the **event id** of that claimed original event. The backend
-  /// (NIP-98 authenticated as the owner) fetches that exact event, verifies
-  /// its signature/kind/d-tag/listingId/author and stores the ownership
-  /// permanently. Ownership is create-once: a repeat by the same owner is
-  /// idempotent; another owner is refused with 403.
+  /// [originalEventId] is the immutable ownership PROOF: the event id of the
+  /// listing event published when the listing was created (or, for a legacy
+  /// listing, its original event). [latestEventId] is optional and carries
+  /// the event id of the most recent legitimate version (after an edit); it
+  /// is recorded as the listing's latest verified version and never replaces
+  /// the proof. The backend (NIP-98 authenticated as the owner) fetches those
+  /// exact events, verifies signature/kind/d-tag/listingId/author and stores
+  /// the ownership permanently. Ownership is create-once: a repeat by the same
+  /// owner is idempotent; another owner is refused with 403.
   Future<Map<String, dynamic>> registerListing({
     required String privateKey,
     required String listingId,
     required String originalEventId,
+    String? latestEventId,
   }) async {
     final url = _uri('/marketplace/listings/register');
     final response = await _http
@@ -142,6 +146,8 @@ class PromotionApiClient {
           body: jsonEncode({
             'listing_id': listingId,
             'original_event_id': originalEventId,
+            if (latestEventId != null && latestEventId.isNotEmpty)
+              'latest_event_id': latestEventId,
           }),
         )
         .timeout(const Duration(seconds: 20));

@@ -135,6 +135,26 @@ void main() {
     expect(tags.any((t) => t[0] == 'method' && t[1] == 'POST'), isTrue);
   });
 
+  test('registerListing sends latest_event_id separately from the proof',
+      () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(jsonEncode({'created': false}), 200);
+    }));
+    await client.registerListing(
+      privateKey: priv,
+      listingId: 'l-1',
+      originalEventId: 'cd' * 32,
+      latestEventId: 'ef' * 32,
+    );
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['original_event_id'], 'cd' * 32);
+    expect(body['latest_event_id'], 'ef' * 32);
+    expect(body['listing_id'], 'l-1');
+  });
+
   test('registerListing throws when the backend refuses registration', () async {
     final client = PromotionApiClient('https://api.example',
         httpClient: MockClient((req) async {

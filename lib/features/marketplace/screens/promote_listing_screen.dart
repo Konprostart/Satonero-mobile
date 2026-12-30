@@ -111,15 +111,20 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
   Future<void> _retryRegistration() async {
     final listingId = widget.listing.id;
     try {
-      final store = ref.read(listingRegistrationStoreProvider);
-      final pending = await store.originalEventIdFor(listingId);
-      if (!mounted || pending == null || pending.isEmpty) return;
       final privateKey = ref.read(currentUserPrivateKeyProvider);
-      if (privateKey == null) return;
+      final ownerPubkey = ref.read(currentUserPublicKeyProvider);
+      if (privateKey == null || ownerPubkey == null) return;
+      final store = ref.read(listingRegistrationStoreProvider);
+      // Only the signed-in owner's own pending entry: another user's entry
+      // is scoped by pubkey and is never read, sent or cleared here.
+      final entry = await store.entryFor(ownerPubkey, listingId);
+      if (!mounted || entry == null) return;
       await ref.read(listingRegistrationServiceProvider).register(
             privateKey: privateKey,
+            ownerPubkey: ownerPubkey,
             listingId: listingId,
-            originalEventId: pending,
+            originalEventId: entry.originalEventId,
+            latestEventId: entry.latestEventId,
           );
     } catch (e) {
       logger.w('Promotion: pending registration retry failed: $e');
