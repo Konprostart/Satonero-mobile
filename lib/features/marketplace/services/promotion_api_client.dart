@@ -94,6 +94,45 @@ class PromotionApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  /// Registers the ownership of [listingId] on the backend registry.
+  ///
+  /// Call this once, right after the listing's kind-30019 event is published,
+  /// with the **event id** of that claimed original event. The backend
+  /// (NIP-98 authenticated as the owner) fetches that exact event, verifies
+  /// its signature/kind/d-tag/listingId/author and stores the ownership
+  /// permanently. Ownership is create-once: a repeat by the same owner is
+  /// idempotent; another owner is refused with 403.
+  Future<Map<String, dynamic>> registerListing({
+    required String privateKey,
+    required String listingId,
+    required String originalEventId,
+  }) async {
+    final url = _uri('/marketplace/listings/register');
+    final response = await _http
+        .post(
+          url,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': _authHeader(
+              method: 'POST',
+              url: url,
+              privateKey: privateKey,
+            ),
+          },
+          body: jsonEncode({
+            'listing_id': listingId,
+            'original_event_id': originalEventId,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      logger.w('PromotionApi: listing registration failed '
+          '${response.statusCode}: ${response.body}');
+      throw Exception('listing registration failed: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   /// Fetches status of a promotion (pending / active / expired / cancelled).
   Future<Map<String, dynamic>?> fetchStatus(String promotionId) async {
     try {

@@ -2139,6 +2139,7 @@
   "marketRateNeedsTrade": "You can rate a seller after completing a trade with them. This listing has no completed trade yet.",
   "marketListingPublishedLocalOnly": "Listing saved on this device. Relay delivery could not be confirmed yet — it will sync when a relay is reachable.",
   "marketListingPublishedNoPhoto": "Listing published, but the photo could not be uploaded.",
+  "marketListingOwnershipNotRegistered": "Listing published, but ownership registration for promotion did not complete yet. Promote will be available once the server confirms the registration.",
   "marketPayProduct": "Product",
   "marketPaySeller": "Seller",
   "marketPayAmount": "Amount",

@@ -2078,6 +2078,7 @@
   "marketRateNeedsTrade": "Du kannst einen Verkäufer bewerten, nachdem du mit ihm einen Handel abgeschlossen hast. Für diese Anzeige gibt es noch keinen abgeschlossenen Handel.",
   "marketListingPublishedLocalOnly": "Die Anzeige wurde auf diesem Gerät gespeichert. Die Zustellung über Relays konnte noch nicht bestätigt werden – sie wird nachgeholt, sobald ein Relay erreichbar ist.",
   "marketListingPublishedNoPhoto": "Die Anzeige ist veröffentlicht, aber das Foto konnte nicht hochgeladen werden.",
+  "marketListingOwnershipNotRegistered": "Die Anzeige ist veröffentlicht, aber die Eigentümerregistrierung für die Promotion wurde noch nicht bestätigt. Die Beförderung wird verfügbar, sobald der Server die Registrierung bestätigt.",
   "marketPayProduct": "Produkt",
   "marketPaySeller": "Verkäufer",
   "marketPayAmount": "Betrag",

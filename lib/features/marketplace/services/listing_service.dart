@@ -11,6 +11,19 @@ import 'package:satonero_mobile/services/image_upload_service.dart';
 import 'package:satonero_mobile/shared/providers.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
+/// Result of publishing a Marketplace listing: the stable listing id (`d` tag
+/// and `content.listingId`) and the Nostr event id of the published kind-30019
+/// event. The event id is the ownership proof sent to the backend registry.
+class PublishListingResult {
+  final String listingId;
+
+  /// Hex event id of the published kind-30019 event (null only if the local
+  /// event had no id, which cannot happen for a signed event).
+  final String? eventId;
+
+  const PublishListingResult({required this.listingId, required this.eventId});
+}
+
 /// Nostr classifieds (NIP-15 style) for the Satonero Marketplace.
 ///
 /// Uses the existing [NostrService] for publish/subscribe and the existing
@@ -27,8 +40,33 @@ class ListingService {
   ListingService(this._nostr, {ImageUploadService? imageUpload})
       : _imageUpload = imageUpload ?? ImageUploadService();
 
-  /// Publish (or republish, for an edit) a listing. Returns the listing id.
+  /// Publish (or republish, for an edit) a listing.
+  ///
+  /// Returns the published listing id (the `d`-tag `listingId`), unchanged.
+  /// The Nostr event id of the published event is exposed separately by
+  /// [publishListingEvent] — it is what `/marketplace/listings/register`
+  /// needs to pin ownership to the exact original event.
   Future<String> publishListing({
+    required String privateKey,
+    required Listing listing,
+    required String sellerPubkey,
+    String? sellerName,
+  }) async {
+    final result = await publishListingEvent(
+      privateKey: privateKey,
+      listing: listing,
+      sellerPubkey: sellerPubkey,
+      sellerName: sellerName,
+    );
+    return result.listingId;
+  }
+
+  /// Publish (or republish, for an edit) a listing and return both the
+  /// listing id and the **event id** of the published kind-30019 event.
+  ///
+  /// The event id is the cryptographic proof of ownership the backend pins
+  /// when the listing is registered (`listing_ownership.original_event_id`).
+  Future<PublishListingResult> publishListingEvent({
     required String privateKey,
     required Listing listing,
     required String sellerPubkey,
@@ -61,7 +99,8 @@ class ListingService {
     );
 
     await _nostr.publishEvent(event);
-    return listing.id.isNotEmpty ? listing.id : event.id!;
+    final listingId = listing.id.isNotEmpty ? listing.id : (event.id ?? '');
+    return PublishListingResult(listingId: listingId, eventId: event.id);
   }
 
   /// Replace an existing listing (NIP-33: same `d` tag supersedes the old

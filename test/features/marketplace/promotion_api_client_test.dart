@@ -91,6 +91,62 @@ void main() {
     expect(list.map((e) => e['price_sats']).toList(), [2000, 10000, 30000]);
   });
 
+  test('registerListing sends listing_id + original_event_id with NIP-98 auth',
+      () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(
+        jsonEncode({
+          'listing_id': 'l-1',
+          'owner_pubkey': 'ab' * 32,
+          'original_event_id': 'cd' * 32,
+          'registered_at': 1700000000,
+          'created': true,
+        }),
+        200,
+      );
+    }));
+
+    final json = await client.registerListing(
+      privateKey: priv,
+      listingId: 'l-1',
+      originalEventId: 'cd' * 32,
+    );
+
+    expect(json['created'], isTrue);
+    expect(captured.url.path, '/marketplace/listings/register');
+    expect(captured.method, 'POST');
+    expect(captured.headers['Authorization'], startsWith('Nostr '));
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['listing_id'], 'l-1');
+    expect(body['original_event_id'], 'cd' * 32);
+    // The client never claims an owner pubkey: NIP-98 auth is the identity.
+    expect(body.containsKey('owner_pubkey'), isFalse);
+    final decoded = jsonDecode(utf8.decode(base64Decode(
+        captured.headers['Authorization']!.substring('Nostr '.length)))) as Map<String, dynamic>;
+    expect(decoded['kind'], 27235);
+    final tags = (decoded['tags'] as List).cast<List>();
+    expect(
+        tags.any((t) =>
+            t[0] == 'u' && t[1] == 'https://api.example/marketplace/listings/register'),
+        isTrue);
+    expect(tags.any((t) => t[0] == 'method' && t[1] == 'POST'), isTrue);
+  });
+
+  test('registerListing throws when the backend refuses registration', () async {
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      return http.Response('listing is already owned by another pubkey', 403);
+    }));
+    await expectLater(
+      client.registerListing(
+          privateKey: priv, listingId: 'l-1', originalEventId: 'cd' * 32),
+      throwsA(isA<Exception>()),
+    );
+  });
+
   test('trailing slash in the base URL is normalised for signing', () async {
     late http.Request captured;
     final client = PromotionApiClient('https://api.example///',

@@ -11,6 +11,7 @@ import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
@@ -287,23 +288,48 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     // Relay publish is best-effort: a node/relay problem must not lose the
     // listing the user just created on this device.
     var relayFailed = false;
+    String? publishedEventId;
     try {
-      await service.publishListing(
+      final result = await service.publishListingEvent(
         privateKey: privateKey,
         listing: listing,
         sellerPubkey: pubkey,
       );
+      publishedEventId = result.eventId;
     } catch (e) {
       relayFailed = true;
       logger.w('Marketplace: relay publish failed: $e');
     }
 
+    // Ownership registration: the backend pins this listing to the exact
+    // original event id, authenticated as the owner (NIP-98). Without a
+    // confirmed registration the listing exists on the relay but cannot be
+    // promoted — that is enforced by the backend, not just shown here.
+    var ownershipRegistered = false;
+    if (!relayFailed && publishedEventId != null && publishedEventId.isNotEmpty) {
+      final api = ref.read(promotionApiClientProvider);
+      if (api.isConfigured) {
+        try {
+          await api.registerListing(
+            privateKey: privateKey,
+            listingId: listing.id,
+            originalEventId: publishedEventId,
+          );
+          ownershipRegistered = true;
+        } catch (e) {
+          logger.w('Marketplace: ownership registration failed: $e');
+        }
+      }
+    }
+
     if (!mounted) return;
     final message = relayFailed
         ? S.of(context)!.marketListingPublishedLocalOnly
-        : photoFailed
-            ? S.of(context)!.marketListingPublishedNoPhoto
-            : S.of(context)!.marketListingPublished;
+        : !ownershipRegistered && ref.read(promotionApiClientProvider).isConfigured
+            ? S.of(context)!.marketListingOwnershipNotRegistered
+            : photoFailed
+                ? S.of(context)!.marketListingPublishedNoPhoto
+                : S.of(context)!.marketListingPublished;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
