@@ -8,7 +8,6 @@ import 'package:satonero_mobile/features/marketplace/models/listing_promotion.da
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
-import 'package:satonero_mobile/features/marketplace/services/promotion_service.dart';
 import 'package:satonero_mobile/features/wallet/providers/nwc_provider.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
@@ -46,10 +45,13 @@ final promotionInvoiceProvider =
 
 /// Package prices as configured by the backend (authoritative). While the
 /// backend is not configured the screen uses the display hints.
+/// Promotion packages with prices fetched from the backend. The backend is the
+/// single source of truth for prices: there is deliberately NO local price
+/// fallback, so an unavailable backend never shows (or charges) stale amounts.
 final promotionPackagesProvider =
     FutureProvider<List<PromotionPackage>>((ref) async {
   final api = ref.watch(promotionApiClientProvider);
-  if (!api.isConfigured) return PromotionService.defaultPackages;
+  if (!api.isConfigured) return const <PromotionPackage>[];
   final list = await api.fetchPackages();
   final out = <PromotionPackage>[];
   for (final m in list) {
@@ -57,7 +59,7 @@ final promotionPackagesProvider =
     final sats = (m['price_sats'] as num?)?.toInt() ?? 0;
     if (days > 0 && sats > 0) out.add(PromotionPackage(days: days, priceSats: sats));
   }
-  return out.isEmpty ? PromotionService.defaultPackages : out;
+  return out;
 });
 
 /// An invoice issued by the backend for one listing promotion purchase.
@@ -195,10 +197,13 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final nwc = ref.watch(nwcProvider);
-    final packages = ref.watch(promotionPackagesProvider).maybeWhen(
+    final packagesAsync = ref.watch(promotionPackagesProvider);
+    final packages = packagesAsync.maybeWhen(
           data: (v) => v,
-          orElse: () => PromotionService.defaultPackages,
+          orElse: () => const <PromotionPackage>[],
         );
+    final pricesUnavailable = packagesAsync.hasError ||
+        (packagesAsync.hasValue && packages.isEmpty);
 
     return Scaffold(
       backgroundColor: colors.scaffoldBackground,
@@ -236,8 +241,16 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
                   ),
               ],
             ),
+            if (pricesUnavailable) ...[
+              const SizedBox(height: 12),
+              Text(
+                S.of(context)!.marketPromoteNotAvailable,
+                style: TextStyle(color: colors.danger),
+              ),
+            ],
             const SizedBox(height: 16),
-            Container(
+            if (packages.isNotEmpty)
+              Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: colors.cardBackground,
@@ -274,7 +287,7 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _startPurchase,
+              onPressed: packages.isEmpty ? null : _startPurchase,
               child: Text(S.of(context)!.marketPromoteBuy),
             ),
           ],

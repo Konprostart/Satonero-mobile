@@ -71,4 +71,52 @@ void main() {
     expect(PromotionApiClient('').isConfigured, isFalse);
     expect(PromotionApiClient('https://api.example').isConfigured, isTrue);
   });
+
+  test('fetchPackages returns the backend-provided prices', () async {
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((req) async {
+      expect(req.url.path, '/marketplace/promotions/packages');
+      return http.Response(
+        jsonEncode([
+          {'days': 1, 'price_sats': 2000},
+          {'days': 7, 'price_sats': 10000},
+          {'days': 30, 'price_sats': 30000},
+        ]),
+        200,
+      );
+    }));
+    final list = await client.fetchPackages();
+    expect(list.length, 3);
+    expect(list.map((e) => e['days']).toList(), [1, 7, 30]);
+    expect(list.map((e) => e['price_sats']).toList(), [2000, 10000, 30000]);
+  });
+
+  test('trailing slash in the base URL is normalised for signing', () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example///',
+        httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(
+        jsonEncode({
+          'promotion_id': 'p-2',
+          'invoice': 'lnbc...',
+          'payment_hash': 'h',
+          'amount_sats': 2000,
+          'duration_days': 1,
+        }),
+        200,
+      );
+    }));
+    await client.createInvoice(privateKey: priv, listingId: 'l-1', days: 1);
+    expect(captured.url.toString(),
+        'https://api.example/marketplace/promotions/invoice');
+    final decoded = jsonDecode(utf8.decode(base64Decode(
+        captured.headers['Authorization']!.substring('Nostr '.length)))) as Map<String, dynamic>;
+    final tags = (decoded['tags'] as List).cast<List>();
+    expect(
+        tags.any((t) =>
+            t[0] == 'u' &&
+            t[1] == 'https://api.example/marketplace/promotions/invoice'),
+        isTrue);
+  });
 }

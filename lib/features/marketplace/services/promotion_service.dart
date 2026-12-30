@@ -29,12 +29,6 @@ class PromotionService {
   /// Promotion packages as currently configured by the operator. These are
   /// display hints only — the backend returns the authoritative price with the
   /// invoice.
-  static const List<PromotionPackage> defaultPackages = [
-    PromotionPackage(days: 1, priceSats: 1000),
-    PromotionPackage(days: 7, priceSats: 5000),
-    PromotionPackage(days: 30, priceSats: 15000),
-  ];
-
   final NostrService _nostr;
   final String _operatorPubkey;
 

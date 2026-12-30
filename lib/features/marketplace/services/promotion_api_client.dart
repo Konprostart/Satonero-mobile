@@ -18,8 +18,20 @@ class PromotionApiClient {
   final String baseUrl;
   final http.Client _http;
 
-  PromotionApiClient(this.baseUrl, {http.Client? httpClient})
-      : _http = httpClient ?? http.Client();
+  PromotionApiClient(String baseUrl, {http.Client? httpClient})
+      : baseUrl = _canonicalBaseUrl(baseUrl),
+        _http = httpClient ?? http.Client();
+
+  /// Normalises the configured base URL the same way the backend's canonical
+  /// public URL is built (no trailing slash), so the signed NIP-98 `u` tag
+  /// always equals `public_base_url + request path` byte for byte.
+  static String _canonicalBaseUrl(String raw) {
+    var value = raw.trim();
+    while (value.endsWith('/')) {
+      value = value.substring(0, value.length - 1);
+    }
+    return value;
+  }
 
   bool get isConfigured => baseUrl.isNotEmpty;
 
