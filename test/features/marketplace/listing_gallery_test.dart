@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/painting.dart' show NetworkImageLoadException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/widgets/listing_gallery.dart';
