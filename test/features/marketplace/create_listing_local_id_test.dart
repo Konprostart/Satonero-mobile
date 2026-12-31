@@ -18,6 +18,7 @@ import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/exchange_service.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
+import 'package:satonero_mobile/shared/providers/storage_providers.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -78,6 +79,12 @@ void main() {
         currentUserPrivateKeyProvider.overrideWithValue(_meKey),
         currentUserPublicKeyProvider.overrideWithValue(_meKey),
         promotionApiClientProvider.overrideWithValue(api),
+        // The create flow caches the published listing through
+        // listingsStateProvider, which reads this provider. Without the
+        // override it throws UnimplementedError (it is normally supplied by
+        // `main`), so every publish test would fail on the storage layer
+        // rather than on what it is checking.
+        sharedPreferencesProvider.overrideWithValue(SharedPreferencesAsync()),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -250,10 +257,18 @@ void main() {
       expect((event.sig ?? '').isNotEmpty, isTrue);
 
       // The signature is genuine: verify it against the derived author with
-      // the project's own verifier (same check the app applies to received
-      // events). A tampered or unsigned event would fail here.
+      // the same static check the app applies to received events
+      // (`NostrKeyPairs.verify(pubkey, message, signature)`, see
+      // `NostrUtils._isValidEventSignature` and `community_repository`).
+      //
+      // NOTE: `NostrUtils.verifySignature(signature, message, publicKey)` is
+      // NOT the right call for an event id: it routes through the dart_nostr
+      // service, which sha256-hashes the message first
+      // (`keys.dart`: `sha256Hash(message)`), and a Nostr event id is already
+      // the hash of the serialized event. Double hashing makes verification
+      // fail even for a perfectly valid signature.
       expect(
-        NostrUtils.verifySignature(event.sig!, event.id!, event.pubkey),
+        NostrKeyPairs.verify(event.pubkey, event.id!, event.sig!),
         isTrue,
         reason: 'the event signature must verify for the derived author key',
       );
@@ -263,7 +278,7 @@ void main() {
       // satisfied by an unsigned or no-op event.
       final otherKey = NostrUtils.derivePublicKey(_otherPrivateKey).toLowerCase();
       expect(
-        NostrUtils.verifySignature(event.sig!, event.id!, otherKey),
+        NostrKeyPairs.verify(otherKey, event.id!, event.sig!),
         isFalse,
         reason: 'a different key must not verify this event',
       );
