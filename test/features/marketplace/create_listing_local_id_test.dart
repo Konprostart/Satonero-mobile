@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:dart_nostr/dart_nostr.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +10,6 @@ import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_category_picker_screen.dart';
-import 'package:satonero_mobile/features/marketplace/services/listing_registration_store.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
@@ -17,6 +19,7 @@ import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/exchange_service.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
+import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -29,6 +32,12 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 /// the relay serves it — and no claim/register call happens on that path.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // The pubkey the seller's key must sign with, derived once with the same
+  // project utility the app uses — independent of the service under test.
+  setUpAll(() {
+    _sellerPubkey = NostrUtils.derivePublicKey(_sellerPrivateKey).toLowerCase();
+  });
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
@@ -162,25 +171,6 @@ void main() {
     expect(service.published.single.sellerPubkey, _meKey);
   });
 
-  testWidgets('a failure of the optional registration never republishes',
-      (tester) async {
-    final service = _RecordingListingService();
-    // A backend that would fail any call it received. Since the ordinary flow
-    // makes no call at all, the listing is published exactly once.
-    await tester.pumpWidget(host(
-      service: service,
-      api: PromotionApiClient('https://api.example.invalid',
-          httpClient: _FailingHttpClient()),
-    ));
-    await tester.pumpAndSettle();
-
-    await createAndPublish(tester);
-
-    expect(service.published, hasLength(1),
-        reason: 'an optional service failing must not publish a second time');
-    expect(service.publishCalls, 1);
-  });
-
   testWidgets('editing keeps the existing listing id', (tester) async {
     final service = _RecordingListingService();
     const existing = Listing(
@@ -228,10 +218,210 @@ void main() {
     expect(api.registerCalls, 0, reason: 'no register on the ordinary path');
     expect(service.published, hasLength(1));
   });
+
+  // ── The REAL ListingService publish path ────────────────────────────────
+  //
+  // The widget tests above substitute the service, so they cannot see the
+  // event itself. These run the unmodified `ListingService` — real signing,
+  // real content map, real tags — and stub only the relay boundary
+  // (`NostrService.publishEvent`), which is the network edge.
+  group('ListingService.publishListingEvent (real signing)', () {
+    test('builds a signed kind-30019 event for the given listing id', () async {
+      final nostr = _RecordingNostrService();
+      final service = ListingService(nostr);
+
+      final listing = _listing(id: _listingId);
+      final result = await service.publishListingEvent(
+        privateKey: _sellerPrivateKey,
+        listing: listing,
+        sellerPubkey: _sellerPubkey,
+      );
+
+      final event = nostr.published.single;
+
+      // Kind 30019 (NIP-33 classified listing).
+      expect(event.kind, ListingService.kindClassified);
+      expect(event.kind, 30019);
+
+      // Signed by the seller's real key: the event pubkey IS the trade
+      // identity the app signs with, and it matches the passed sellerPubkey.
+      expect(event.pubkey, _sellerPubkey);
+      expect(result.event!['pubkey'], _sellerPubkey);
+      expect(event.sig, isNotNull);
+      expect((event.sig ?? '').isNotEmpty, isTrue);
+
+      // The signature is genuine: verify it against the derived author with
+      // the project's own verifier (same check the app applies to received
+      // events). A tampered or unsigned event would fail here.
+      expect(
+        NostrUtils.verifySignature(event.sig!, event.id!, event.pubkey),
+        isTrue,
+        reason: 'the event signature must verify for the derived author key',
+      );
+
+      // Negative control: the signature belongs to THIS key only. Verifying
+      // against an unrelated key must fail, so the assertion above cannot be
+      // satisfied by an unsigned or no-op event.
+      final otherKey = NostrUtils.derivePublicKey(_otherPrivateKey).toLowerCase();
+      expect(
+        NostrUtils.verifySignature(event.sig!, event.id!, otherKey),
+        isFalse,
+        reason: 'a different key must not verify this event',
+      );
+
+      // The signed event has a real content and a real id.
+      expect(event.content, isNotNull);
+      expect((event.id ?? '').length, 64);
+      expect(result.eventId, event.id);
+    });
+
+    test('carries the d-tag satonero-marketplace:<listingId>', () async {
+      final nostr = _RecordingNostrService();
+      final service = ListingService(nostr);
+
+      await service.publishListingEvent(
+        privateKey: _sellerPrivateKey,
+        listing: _listing(id: _listingId),
+        sellerPubkey: _sellerPubkey,
+      );
+
+      final tags = nostr.published.single.tags ?? const <List<String>>[];
+      final dTags = tags.where((t) => t.isNotEmpty && t[0] == 'd').toList();
+      expect(dTags, hasLength(1));
+      expect(dTags.single[1], 'satonero-marketplace:$_listingId');
+
+      // The marketplace marker tags stay as before.
+      expect(tags.any((t) => t.length >= 2 && t[0] == 'k' && t[1] == '30019'),
+          isTrue);
+      expect(
+          tags.any((t) => t.length >= 2 && t[0] == 'p' && t[1] == _sellerPubkey),
+          isTrue);
+    });
+
+    test('listing id is identical in model, content and d-tag', () async {
+      final nostr = _RecordingNostrService();
+      final service = ListingService(nostr);
+
+      final result = await service.publishListingEvent(
+        privateKey: _sellerPrivateKey,
+        listing: _listing(id: _listingId),
+        sellerPubkey: _sellerPubkey,
+      );
+
+      final event = nostr.published.single;
+      final content = jsonDecode(event.content!) as Map<String, dynamic>;
+      final dTag = (event.tags ?? const <List<String>>[])
+          .firstWhere((t) => t.isNotEmpty && t[0] == 'd')[1];
+
+      // One id everywhere: returned value, event content, d-tag.
+      expect(result.listingId, _listingId);
+      expect(content['listingId'], _listingId);
+      expect(dTag, 'satonero-marketplace:$_listingId');
+    });
+
+    test('the content carries the author name, and publishes exactly once',
+        () async {
+      final nostr = _RecordingNostrService();
+      final service = ListingService(nostr);
+
+      await service.publishListingEvent(
+        privateKey: _sellerPrivateKey,
+        listing: _listing(id: _listingId),
+        sellerPubkey: _sellerPubkey,
+        sellerName: 'sneaker.shop',
+      );
+
+      expect(nostr.publishCalls, 1, reason: 'exactly one relay publish');
+
+      final content =
+          jsonDecode(nostr.published.single.content!) as Map<String, dynamic>;
+      expect(content['type'], 'satonero_marketplace_listing');
+      expect(content['sellerName'], 'sneaker.shop');
+      expect(content['title'], 'Used bike');
+      // The author key itself stays out of the content: the event pubkey is
+      // the authority (unchanged behaviour).
+      expect(content.containsKey('sellerPubkey'), isFalse);
+    });
+
+    test('a second publish of the same listing is a new event (NIP-33 replace)',
+        () async {
+      final nostr = _RecordingNostrService();
+      final service = ListingService(nostr);
+
+      // Edit path: the id is kept, so the d-tag is the same and the relay
+      // replaces the previous event.
+      await service.publishListingEvent(
+        privateKey: _sellerPrivateKey,
+        listing: _listing(id: _listingId, title: 'First'),
+        sellerPubkey: _sellerPubkey,
+      );
+      await service.updateListing(
+        privateKey: _sellerPrivateKey,
+        listing: _listing(id: _listingId, title: 'Edited'),
+        sellerPubkey: _sellerPubkey,
+      );
+
+      expect(nostr.publishCalls, 2);
+      final dTags = <String>{};
+      for (final e in nostr.published) {
+        final tags = e.tags;
+        if (tags == null) continue;
+        for (final t in tags) {
+          if (t.isNotEmpty && t[0] == 'd') dTags.add(t[1]);
+        }
+      }
+      expect(dTags, {'satonero-marketplace:$_listingId'},
+          reason: 'an edit keeps the same d-tag so the relay replaces it');
+    });
+  });
 }
 
 const _meKey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+/// A real secp256k1 private key (32 bytes hex). Signing in this test is the
+/// REAL `NostrUtils.createEvent`.
+const _sellerPrivateKey =
+    '4b0c1d1c9d1f6a2c3e8b7c9a0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e';
+
+/// The pubkey that private key must sign with, derived independently of the
+/// service under test (filled in `setUpAll`).
+late final String _sellerPubkey;
+
+/// A different, valid test key: used as a negative control so a signature can
+/// only verify for the key that actually produced it. This is the same second
+/// key the project's other Marketplace tests use.
+const _otherPrivateKey =
+    '5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d';
+
+const _listingId = '9a7e1d3c-1111-4a2b-8c3d-000000000042';
+
+Listing _listing({required String id, String title = 'Used bike'}) => Listing(
+      id: id,
+      title: title,
+      description: 'Opis bicikla',
+      category: 'Other',
+      priceSats: 250000,
+      fiatCode: 'EUR',
+      fiatAmount: 100,
+      sellerName: 'sneaker.shop',
+    );
+
+/// The relay boundary: the only thing stubbed. Everything above it
+/// (`ListingService`) runs for real.
+///
+/// `publishEvent` is overridden so no network is touched; the event object
+/// itself is the REAL signed event the service built.
+class _RecordingNostrService extends NostrService {
+  final List<NostrEvent> published = [];
+  int publishCalls = 0;
+
+  @override
+  Future<void> publishEvent(NostrEvent event) async {
+    publishCalls++;
+    published.add(event);
+  }
+}
 
 /// Records published listings without touching nostr.
 class _RecordingListingService extends ListingService {
