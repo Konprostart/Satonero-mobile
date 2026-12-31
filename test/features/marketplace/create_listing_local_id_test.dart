@@ -90,7 +90,7 @@ void main() {
         // listingsStateProvider, whose notifier subscribes to the relay on
         // construction. Without a silent service the test would fail on
         // "Nostr is not initialized" rather than on what it is checking.
-        nostrServiceProvider.overrideWithValue(_SilentNostrService()),
+        nostrServiceProvider.overrideWithValue(_NostrStub()),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -513,12 +513,14 @@ class SocketExceptionStub implements Exception {
   String toString() => 'SocketException: $message';
 }
 
-class _NostrStub extends NostrService {}
-
-/// Nostr that is "up" but delivers nothing and accepts nothing: lets the
-/// Marketplace listing notifier construct and subscribe without a network.
-/// Same pattern the project's other widget tests use.
-class _SilentNostrService extends NostrService {
+/// Nostr that is "up" but delivers nothing and accepts nothing.
+///
+/// `ListingsNotifier` is constructed with a `ListingService` and immediately
+/// calls the inherited `watchListings()`/`fetchListings()`, which need an
+/// initialised `NostrService`. A plain `extends NostrService` subclass is
+/// still the real, uninitialised service (that is what produced "Nostr is not
+/// initialized" in CI), so the relay boundary must be stubbed here.
+class _NostrStub extends NostrService {
   @override
   bool get isInitialized => true;
 
