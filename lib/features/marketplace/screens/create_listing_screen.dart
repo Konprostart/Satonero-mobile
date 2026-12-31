@@ -18,6 +18,7 @@ import 'package:satonero_mobile/features/marketplace/services/promotion_api_clie
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
+import 'package:uuid/uuid.dart';
 
 /// Free listing creation: category → price → title → description → photos →
 /// category details → review → publish.
@@ -325,36 +326,13 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       }
     }
 
-    // Listing identity: the Marketplace server ISSUES the listing id for a
-    // new listing (claimed to the signed-in pubkey) before the event is
-    // signed and published. A listing id the server never issued can never
-    // be registered, and a copy of someone else's id can never be registered
-    // by the copier. An edit keeps the existing listing id (no new claim).
-    final String existingId = widget.existing?.id ?? '';
-    String id = existingId;
-    if (id.isEmpty) {
-      final api = ref.read(promotionApiClientProvider);
-      if (!api.isConfigured) {
-        if (!mounted) return;
-        setState(() => _publishing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context)!.marketListingClaimFailed)),
-        );
-        return;
-      }
-      try {
-        id = await api.claimListingId(privateKey: privateKey);
-      } catch (e) {
-        logger.w('Marketplace: listing id claim failed: $e');
-        if (!mounted) return;
-        setState(() => _publishing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context)!.marketListingClaimFailed)),
-        );
-        return;
-      }
-      if (!mounted) return;
-    }
+    // Listing identity: a new listing gets a locally generated id (the
+    // pre-F1 behaviour). Publishing a listing is a pure nostr action — the
+    // kind-30019 event is signed by this device and the relay serves it — so
+    // creating an ad must never depend on a Marketplace server being
+    // reachable. An edit keeps the listing's existing id, which is also the
+    // NIP-33 `d` tag the relay replaces.
+    final id = widget.existing?.id ?? const Uuid().v4();
     final listing = Listing(
       id: id,
       title: _titleController.text.trim(),
