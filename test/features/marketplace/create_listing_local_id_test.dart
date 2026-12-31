@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
-import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_category_picker_screen.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
