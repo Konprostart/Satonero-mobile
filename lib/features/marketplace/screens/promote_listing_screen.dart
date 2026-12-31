@@ -46,6 +46,60 @@ final promotionInvoiceProvider =
   };
 });
 
+/// Proves ownership of an ALREADY PUBLISHED listing to the backend, before a
+/// promotion invoice may be created.
+///
+/// The ordinary listing was published Nostr-native (local UUIDv4 id, signed
+/// kind-30019 event, relay) with no Marketplace API involved. The proof is a
+/// SIGNED kind-30019 event for the same listing id, signed by the same key
+/// that signs the NIP-98 request (`POST /marketplace/listings/claim-existing`).
+/// The backend verifies the event cryptographically and records ownership
+/// once; no server-issued claim is needed.
+///
+/// Returns false when the backend refuses (a different owner) or when the
+/// Marketplace API is not configured - in either case no invoice is created.
+typedef PromotionOwnershipRegistrar = Future<bool> Function(Listing listing);
+
+final promotionOwnershipProvider =
+    Provider<PromotionOwnershipRegistrar?>((ref) {
+  final api = ref.watch(promotionApiClientProvider);
+  if (!api.isConfigured) return null;
+  return (Listing listing) async {
+    final privateKey = ref.read(currentUserPrivateKeyProvider);
+    final ownerPubkey = ref.read(currentUserPublicKeyProvider);
+    if (privateKey == null || ownerPubkey == null) return false;
+    try {
+      final event = NostrUtils.createEvent(
+        kind: 30019,
+        content: jsonEncode(listing.toContentMap()),
+        privateKey: privateKey,
+        tags: [
+          ['d', 'satonero-marketplace:${listing.id}'],
+          ['t', 'satonero-marketplace'],
+          ['t', 'marketplace'],
+          ['t', 'classifieds'],
+          ['t', listing.category.toLowerCase()],
+          ['p', ownerPubkey],
+          ['k', '30019'],
+          if (listing.location != null && listing.location!.trim().isNotEmpty)
+            ['location', listing.location!.trim()],
+        ],
+      );
+      await api.claimExistingListing(
+        privateKey: privateKey,
+        event: event.toMap(),
+      );
+      return true;
+    } on PromotionApiException catch (e) {
+      logger.w('Promotion: claim-existing refused (${e.statusCode})');
+      return false;
+    } catch (e) {
+      logger.w('Promotion: claim-existing failed: $e');
+      return false;
+    }
+  };
+});
+
 /// Package prices as configured by the backend (authoritative). While the
 /// backend is not configured the screen uses the display hints.
 /// Promotion packages with prices fetched from the backend. The backend is the
@@ -147,65 +201,17 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
     return packages.isEmpty ? 0 : packages.last.priceSats;
   }
 
-  /// Proves ownership of an ALREADY PUBLISHED listing before any invoice is
-  /// created.
-  ///
-  /// The ordinary listing was published Nostr-native (local UUIDv4 id, signed
-  /// kind-30019 event, relay) with no Marketplace API involved. To buy a
-  /// promotion the owner must show the backend that this listing is theirs:
-  /// the proof is a SIGNED kind-30019 event for the same listing id, signed by
-  /// the same key that signs the NIP-98 request. The backend verifies the
-  /// event cryptographically and records ownership once; no server-issued
-  /// claim is needed.
-  ///
-  /// Returns true when ownership is registered (or was already registered for
-  /// this owner). A second owner gets 403 and cannot promote the listing.
+  /// Proves ownership of the already-published listing through the injected
+  /// registrar (`promotionOwnershipProvider`). Returns false when the
+  /// Marketplace API is not configured or the backend refuses, so no invoice
+  /// is ever created for a listing the backend does not know the owner of.
   Future<bool> _ensureOwnershipRegistered() async {
-    final api = ref.read(promotionApiClientProvider);
-    if (!api.isConfigured) return false;
-    final privateKey = ref.read(currentUserPrivateKeyProvider);
-    final ownerPubkey = ref.read(currentUserPublicKeyProvider);
-    if (privateKey == null || ownerPubkey == null) return false;
-
-    final listing = widget.listing;
-    // Build the canonical signed event for THIS listing id. Re-signing is
-    // safe: the backend accepts any valid signed event for the same listing
-    // id by the same author, and ownership never depends on a mutable event
-    // id (the original proof is kept once, an edit only advances the pointer).
+    final registrar = ref.read(promotionOwnershipProvider);
+    if (registrar == null) return false;
     try {
-      final dTag = 'satonero-marketplace:${listing.id}';
-      // The content map is the same one the original publish sent: it does
-      // NOT carry the author (the event `pubkey` does). The daemon checks
-      // content.type, content.listingId == the d-tag suffix and the author
-      // against the NIP-98 identity.
-      final content = listing.toContentMap();
-      final event = NostrUtils.createEvent(
-        kind: 30019,
-        content: jsonEncode(content),
-        privateKey: privateKey,
-        tags: [
-          ['d', dTag],
-          ['t', 'satonero-marketplace'],
-          ['t', 'marketplace'],
-          ['t', 'classifieds'],
-          ['t', listing.category.toLowerCase()],
-          ['p', ownerPubkey],
-          ['k', '30019'],
-          if (listing.location != null && listing.location!.trim().isNotEmpty)
-            ['location', listing.location!.trim()],
-        ],
-      );
-      // The signed event map is the proof sent to the backend.
-      await api.claimExistingListing(
-        privateKey: privateKey,
-        event: event.toMap(),
-      );
-      return true;
-    } on PromotionApiException catch (e) {
-      logger.w('Promotion: claim-existing refused (${e.statusCode})');
-      return false;
+      return await registrar(widget.listing);
     } catch (e) {
-      logger.w('Promotion: claim-existing failed: $e');
+      logger.w('Promotion: ownership registration failed: $e');
       return false;
     }
   }
