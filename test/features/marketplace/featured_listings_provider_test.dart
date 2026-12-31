@@ -162,5 +162,7 @@ class _FakeListings extends ListingsNotifier {
   Future<void> refresh() async {}
 
   @override
-  void dispose() {}
+  void dispose() {
+    super.dispose();
+  }
 }

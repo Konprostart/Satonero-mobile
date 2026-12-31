@@ -18,7 +18,7 @@ import 'package:satonero_mobile/services/nostr_service.dart';
 /// NWC wallet pays the invoice, and the promotion becomes active only after
 /// the backend confirms the payment (never the moment the app pays).
 void main() {
-  const listing = Listing(
+  final listing = Listing(
     id: 'l-1',
     title: 'Used bike',
     description: 'opis',
@@ -53,7 +53,7 @@ void main() {
       child: MaterialApp(
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
-        home: const PromoteListingScreen(listing: listing),
+        home: PromoteListingScreen(listing: listing),
       ),
     );
   }
@@ -103,7 +103,7 @@ void main() {
       child: MaterialApp(
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
-        home: const PromoteListingScreen(listing: listing),
+        home: PromoteListingScreen(listing: listing),
       ),
     ));
     await tester.pumpAndSettle();
@@ -160,7 +160,7 @@ void main() {
       child: MaterialApp(
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
-        home: const PromoteListingScreen(listing: listing),
+        home: PromoteListingScreen(listing: listing),
       ),
     ));
     await tester.pumpAndSettle();
