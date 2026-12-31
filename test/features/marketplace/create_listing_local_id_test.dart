@@ -18,6 +18,7 @@ import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/exchange_service.dart';
 import 'package:satonero_mobile/services/nostr_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
+import 'package:satonero_mobile/shared/providers/nostr_service_provider.dart';
 import 'package:satonero_mobile/shared/providers/storage_providers.dart';
 import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,6 +86,11 @@ void main() {
         // `main`), so every publish test would fail on the storage layer
         // rather than on what it is checking.
         sharedPreferencesProvider.overrideWithValue(SharedPreferencesAsync()),
+        // The create flow caches the published listing through
+        // listingsStateProvider, whose notifier subscribes to the relay on
+        // construction. Without a silent service the test would fail on
+        // "Nostr is not initialized" rather than on what it is checking.
+        nostrServiceProvider.overrideWithValue(_SilentNostrService()),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -508,6 +514,28 @@ class SocketExceptionStub implements Exception {
 }
 
 class _NostrStub extends NostrService {}
+
+/// Nostr that is "up" but delivers nothing and accepts nothing: lets the
+/// Marketplace listing notifier construct and subscribe without a network.
+/// Same pattern the project's other widget tests use.
+class _SilentNostrService extends NostrService {
+  @override
+  bool get isInitialized => true;
+
+  @override
+  Future<List<NostrEvent>> fetchEvents(
+    NostrFilter filter, {
+    List<String>? specificRelays,
+  }) async =>
+      const <NostrEvent>[];
+
+  @override
+  Stream<NostrEvent> subscribeToEvents(
+    NostrRequest request, {
+    void Function(String)? onEose,
+  }) =>
+      const Stream.empty();
+}
 
 class _FixedExchangeRateNotifier extends ExchangeRateNotifier {
   _FixedExchangeRateNotifier(double rate) : super(_NoopExchangeService()) {
