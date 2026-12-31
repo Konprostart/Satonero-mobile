@@ -109,13 +109,18 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Continue to payment'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('lnbc1testinvoice'), findsOneWidget);
 
     await tester.tap(find.text('Pay with wallet'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(fake.paidInvoices, ['lnbc1testinvoice']);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('a failed NWC payment shows the failed state', (tester) async {
@@ -130,11 +135,16 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Continue to payment'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('Pay with wallet'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Payment failed or was not confirmed.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('not connected NWC blocks the payment', (tester) async {
@@ -165,11 +175,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue to payment'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('Pay with wallet'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(fake.paidInvoices, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('the promotion is active only after the backend confirms it',
@@ -186,9 +201,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Continue to payment'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('Pay with wallet'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     // Paid locally, but the backend has not confirmed: still waiting.
     expect(find.text('Promotion is active — your listing is now featured.'),
@@ -196,6 +213,9 @@ void main() {
     expect(
         find.text('Waiting for payment confirmation from the node…'),
         findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }
 
