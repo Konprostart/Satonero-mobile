@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.18.1] - 2026-12-31
+
+### Added
+- feat(marketplace): visible optional promoted-listing flow (create section + owner button); promotion tests (fd87a43)
+
+### Fixed
+- fix(marketplace): title row keeps the app name from overflowing on narrow screens (3f39aba)
+- fix(marketplace): price card wraps instead of overflowing on narrow phones (e92a276)
+- fix(marketplace): real category picker route (back arrow + system Back), full-width search with clear button (a9e372f)
+
+### Changed
+- chore: bump version to 1.18.1+1218 (marketplace UX fixes: category picker, search, promote flow) (8f4c8af)
+- test(marketplace): use bounded pumps while the promotion poll timer runs (d4fc5c7)
+- test(marketplace): drop redundant dispose override (unnecessary_overrides) (0795a0a)
+- test(marketplace): fix const string-repetition in promote test and super.dispose() in fake listings (de43de3)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
