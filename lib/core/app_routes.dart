@@ -27,6 +27,7 @@ import 'package:satonero_mobile/features/marketplace/screens/marketplace_screen.
 import 'package:satonero_mobile/features/marketplace/screens/listing_detail_screen.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
 import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
+import 'package:satonero_mobile/features/marketplace/screens/marketplace_category_picker_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/promote_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_chat_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_inbox_screen.dart';
@@ -206,6 +207,36 @@ GoRouter createRouter(WidgetRef ref) {
               state: state,
               child: const CreateListingScreen(),
             ),
+          ),
+          GoRoute(
+            // Full-screen category picker opened from the create form. A real
+            // route (not an in-place dropdown overlay) so the AppBar back
+            // arrow, the system Back button and the back gesture always work.
+            path: '/listing/category',
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              String? selected;
+              String? category;
+              var isSubcategory = false;
+              if (extra is Map) {
+                if (extra['selected'] is String) {
+                  selected = extra['selected'] as String;
+                }
+                if (extra['category'] is String) {
+                  category = extra['category'] as String;
+                }
+                isSubcategory = extra['subcategory'] == true;
+              }
+              return buildPageWithDefaultTransition<void>(
+                context: context,
+                state: state,
+                child: MarketplaceCategoryPickerScreen(
+                  selected: selected,
+                  isSubcategory: isSubcategory,
+                  category: category,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/listing/edit',

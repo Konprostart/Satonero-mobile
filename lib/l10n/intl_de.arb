@@ -2298,5 +2298,13 @@
   "marketRateNeedKeys": "Deine Schlüssel sind noch nicht bereit. Bitte versuche es erneut.",
   "marketRateNotParticipant": "Nur Käufer und Verkäufer dieses Auftrags können sich gegenseitig bewerten.",
   "marketRateOrderNotEligible": "Dieser Auftrag ist noch nicht abgeschlossen und kann daher nicht bewertet werden.",
-  "marketRateRateLimited": "Zu viele Bewertungsversuche. Bitte versuche es in einem Moment erneut."
+  "marketRateRateLimited": "Zu viele Bewertungsversuche. Bitte versuche es in einem Moment erneut.",
+  "marketSearchResultsCount": "{count, plural, =1{1 Ergebnis} other{{count} Ergebnisse}}",
+  "@marketSearchResultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

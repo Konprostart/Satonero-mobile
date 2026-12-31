@@ -41,6 +41,9 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   String? _category;
   String? _subcategory;
+  /// Inline validation message for the category field (shown when the user
+  /// tries to continue without choosing one).
+  String? _categoryError;
   final Map<String, TextEditingController> _attrControllers = {};
   final List<String> _photoPaths = [];
   bool _publishing = false;
@@ -129,9 +132,65 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     return out;
   }
 
-  Future<void> _reviewAndPublish() async {
-    if (!_formKey.currentState!.validate()) return;
+  /// Opens the full-screen category picker. The picked value is applied to
+  /// the form; leaving the picker without a choice (back arrow / system Back)
+  /// returns null and changes nothing. Every controller/field already filled
+  /// stays in this screen's state, because the picker is a pushed route on
+  /// top of it.
+  Future<void> _pickCategory() async {
+    // Close the keyboard first so it cannot sit over the picker screen.
+    FocusScope.of(context).unfocus();
+    final picked = await context.push<String>(
+      '/listing/category',
+      extra: {'selected': _category},
+    );
+    if (!mounted || picked == null) return;
+    if (picked == _category && _categoryError == null) return;
+    setState(() {
+      _category = picked;
+      _categoryError = null;
+      // A category change invalidates the subcategory and its extra fields.
+      _subcategory = null;
+    });
+    _ensureAttrControllers();
+  }
+
+  /// Opens the full-screen subcategory picker for the current category.
+  /// Like [_pickCategory], leaving without a choice changes nothing.
+  Future<void> _pickSubcategory() async {
     if (_category == null) return;
+    if (marketplaceSubcategories(_category!).isEmpty) return;
+    FocusScope.of(context).unfocus();
+    final picked = await context.push<String>(
+      '/listing/category',
+      extra: {
+        'selected': _subcategory,
+        'category': _category,
+        'subcategory': true,
+      },
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _subcategory = picked);
+    _ensureAttrControllers();
+  }
+
+  /// Leaves the listing creation without publishing anything.
+  void _cancelCreate(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/marketplace');
+    }
+  }
+
+  Future<void> _reviewAndPublish() async {
+    if (_category == null) {
+      // Show the category error right away (and scroll to it via the form
+      // validation pass below) instead of silently returning.
+      setState(() => _categoryError = S.of(context)!.marketFieldRequired);
+      return;
+    }
+    if (!_formKey.currentState!.validate()) return;
 
     final priceSats = int.parse(_priceController.text.trim());
     final fiatCode = ref.read(marketplaceFiatCodeProvider);
@@ -398,60 +457,45 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       appBar: AppBar(
         backgroundColor: colors.scaffoldBackground,
         foregroundColor: colors.textPrimary,
+        // Always-visible back arrow (pops to the Marketplace; the form state
+        // is kept if the user returns to the category picker in between).
+        leading: const BackButton(),
         title: Text(_isEdit
             ? S.of(context)!.marketEditListing
             : S.of(context)!.marketCreateListing),
+        actions: [
+          // Explicit way to abandon the listing creation entirely.
+          TextButton(
+            onPressed: _publishing ? null : () => _cancelCreate(context),
+            child: Text(S.of(context)!.cancel),
+          ),
+        ],
       ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            // 1. Category (main + subcategory dropdowns)
-            DropdownButtonFormField<String>(
-              value: _category,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: S.of(context)!.marketFieldCategory,
-              ),
-              items: [
-                for (final c in kMarketplaceCategories)
-                  DropdownMenuItem(
-                    value: c,
-                    child: Text(marketplaceCategoryLabel(context, c),
-                        overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (v) {
-                setState(() {
-                  _category = v;
-                  _subcategory = null;
-                });
-                _ensureAttrControllers();
-              },
-              validator: (v) => v == null ? S.of(context)!.marketFieldRequired : null,
+            // 1. Category: a tappable field that opens the full-screen picker
+            // (a real route with a back arrow, so Back/gesture always work).
+            _CategoryPickerField(
+              label: S.of(context)!.marketFieldCategory,
+              value: _category == null
+                  ? null
+                  : marketplaceCategoryLabel(context, _category!),
+              hint: S.of(context)!.marketFieldCategory,
+              errorText: _categoryError,
+              onTap: _pickCategory,
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: _subcategory,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: S.of(context)!.marketSubcategory,
-              ),
-              items: [
-                for (final s in subcategories)
-                  DropdownMenuItem(
-                    value: s,
-                    child: Text(marketplaceSubcategoryLabel(context, s),
-                        overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: subcategories.isEmpty
+            _CategoryPickerField(
+              label: S.of(context)!.marketSubcategory,
+              value: _subcategory == null
                   ? null
-                  : (v) {
-                      setState(() => _subcategory = v);
-                      _ensureAttrControllers();
-                    },
+                  : marketplaceSubcategoryLabel(context, _subcategory!),
+              hint: S.of(context)!.marketSubcategory,
+              enabled: subcategories.isNotEmpty,
+              onTap: _pickSubcategory,
             ),
             const SizedBox(height: 12),
 
@@ -727,6 +771,59 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 style: TextStyle(color: colors.textSecondary, fontSize: 11),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Read-only, tappable field that shows the chosen category (or a hint) and
+/// opens the full-screen category picker. It mirrors the look of an
+/// [InputDecorator] so the form keeps its visual language, but it is a plain
+/// [InkWell] — no overlay/dropdown route, so nothing can block Back.
+class _CategoryPickerField extends StatelessWidget {
+  final String label;
+  final String? value;
+  final String hint;
+  final String? errorText;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _CategoryPickerField({
+    required this.label,
+    required this.value,
+    required this.hint,
+    this.errorText,
+    this.enabled = true,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    final hasValue = value != null && value!.isNotEmpty;
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(8),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: errorText,
+          enabled: enabled,
+          suffixIcon: Icon(Icons.chevron_right,
+              color: enabled ? colors.textSecondary : colors.textInactive),
+        ),
+        isEmpty: !hasValue,
+        child: Text(
+          hasValue ? value! : hint,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: hasValue
+                ? colors.textPrimary
+                : (enabled ? colors.textSubtle : colors.textInactive),
+            fontSize: 15,
           ),
         ),
       ),

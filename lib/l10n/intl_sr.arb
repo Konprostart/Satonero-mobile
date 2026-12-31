@@ -2376,5 +2376,13 @@
   "marketRateNeedKeys": "Ključevi još nisu spremni. Pokušaj ponovo.",
   "marketRateNotParticipant": "Samo kupac i prodavac ovog naloga mogu da ocene jedan drugog.",
   "marketRateOrderNotEligible": "Ovaj nalog još nije završen, pa ne može da se oceni.",
-  "marketRateRateLimited": "Previše pokušaja ocenjivanja. Pokušaj ponovo za nekoliko trenutaka."
+  "marketRateRateLimited": "Previše pokušaja ocenjivanja. Pokušaj ponovo za nekoliko trenutaka.",
+  "marketSearchResultsCount": "{count, plural, =1{1 rezultat} other{{count} rezultata}}",
+  "@marketSearchResultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -2229,5 +2229,7 @@
     "marketRateNotParticipant": "Solo el comprador y el vendedor de este pedido pueden valorarse mutuamente.",
     "marketRateOrderNotEligible": "Este pedido aún no está completado, así que no se puede valorar.",
     "marketRateRateLimited": "Demasiados intentos de valoración. Inténtalo de nuevo en un momento.",
-    "delete": "Eliminar"
+    "delete": "Eliminar",
+    "marketSearchResultsCount": "{count, plural, =1{1 resultado} other{{count} resultados}}",
+    "@marketSearchResultsCount": {"placeholders": {"count": {"type": "int", "description": "Resultados de la búsqueda para el texto introducido"}}}
 }

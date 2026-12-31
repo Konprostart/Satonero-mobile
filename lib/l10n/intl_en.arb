@@ -2392,5 +2392,13 @@
   "marketRateNeedKeys": "Your keys are not ready yet. Please try again.",
   "marketRateNotParticipant": "Only the buyer and seller of this order can rate each other.",
   "marketRateOrderNotEligible": "This order is not completed yet, so it cannot be rated.",
-  "marketRateRateLimited": "Too many rating attempts. Please try again in a moment."
+  "marketRateRateLimited": "Too many rating attempts. Please try again in a moment.",
+  "marketSearchResultsCount": "{count, plural, =1{1 result} other{{count} results}}",
+  "@marketSearchResultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

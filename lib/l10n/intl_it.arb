@@ -2295,5 +2295,7 @@
     "marketRateNotParticipant": "Solo l'acquirente e il venditore di questo ordine possono valutarsi a vicenda.",
     "marketRateOrderNotEligible": "Questo ordine non è ancora completato, quindi non può essere valutato.",
     "marketRateRateLimited": "Troppi tentativi di valutazione. Riprova tra un momento.",
-    "delete": "Elimina"
+    "delete": "Elimina",
+    "marketSearchResultsCount": "{count, plural, =1{1 risultato} other{{count} risultati}}",
+    "@marketSearchResultsCount": {"placeholders": {"count": {"type": "int", "description": "Numero di risultati per la ricerca"}}}
 }

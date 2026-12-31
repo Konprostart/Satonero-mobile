@@ -17,6 +17,7 @@ import '../widgets/density_selector.dart';
 import '../widgets/featured_listings_slider.dart';
 import '../widgets/listing_card.dart';
 import '../widgets/marketplace_filters.dart';
+import '../widgets/marketplace_search_field.dart';
 
 class MarketplaceScreen extends ConsumerStatefulWidget {
   const MarketplaceScreen({super.key});
@@ -26,6 +27,8 @@ class MarketplaceScreen extends ConsumerStatefulWidget {
 }
 
 class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
+  final GlobalKey<MarketplaceSearchFieldState> _searchKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -136,35 +139,43 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  // Search + All-category box + card layout, in one compact row
-                  // so a slide window can sit above the listings below.
+                  // Search gets its own full-width row: on a narrow phone the
+                  // old "search + category + layout" single row left only a
+                  // few characters of room and clipped the typed text.
+                  MarketplaceSearchField(
+                    key: _searchKey,
+                    initialQuery: query,
+                    onChanged: (v) =>
+                        ref.read(listingQueryProvider.notifier).state = v,
+                  ),
+                  const SizedBox(height: 8),
+                  // Category filter + card layout sit on their own row so the
+                  // search field above can use the full width.
                   Row(
                     children: [
                       Expanded(
-                        child: SizedBox(
-                          height: 44,
-                          child: TextField(
-                            decoration: InputDecoration(
-                              isDense: true,
-                              hintText: S.of(context)!.marketSearchHint,
-                              prefixIcon: const Icon(Icons.search, size: 18),
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 10),
-                            ),
-                            onChanged: (v) => ref
-                                .read(listingQueryProvider.notifier)
-                                .state = v,
-                          ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _AllCategoryBox(category: category),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      // Compact category box: shows "All" (or the selected
-                      // category) and opens the taxonomy dropdown.
-                      _AllCategoryBox(category: category),
-                      const SizedBox(width: 8),
                       const DensitySelector(),
                     ],
                   ),
+                  if (query.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        S.of(context)!
+                            .marketSearchResultsCount(listings.length),
+                        style: TextStyle(
+                          color: colors.textSubtle,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   // Prominent, always-visible entry point to listing creation.
                   SizedBox(
@@ -206,6 +217,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
                                       ? S.of(context)!.marketNoListingsYet
                                       : S.of(context)!
                                           .marketNoMatchingListings,
+                                  showClear: query.isNotEmpty || category != null,
                                 )
                               : GridView.builder(
                                   padding: const EdgeInsets.fromLTRB(
@@ -246,6 +258,7 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
   Widget _buildEmptyState(
     BuildContext context, {
     required String message,
+    bool showClear = false,
   }) {
     final colors = AppTheme.colors(context);
     return ListView(
@@ -263,6 +276,21 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(color: colors.textSubtle),
         ),
+        if (showClear) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                // Clear the text field and every active filter in one go.
+                _searchKey.currentState?.clear();
+                ref.read(clearListingFiltersProvider)();
+                setState(() {});
+              },
+              icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+              label: Text(S.of(context)!.marketClearFilters),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Center(
           child: FilledButton.icon(

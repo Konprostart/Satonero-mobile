@@ -2299,5 +2299,7 @@
     "marketRateNotParticipant": "Alleen de koper en verkoper van deze order kunnen elkaar beoordelen.",
     "marketRateOrderNotEligible": "Deze order is nog niet afgerond, dus kan niet worden beoordeeld.",
     "marketRateRateLimited": "Te veel beoordelingspogingen. Probeer het over een moment opnieuw.",
-    "delete": "Verwijderen"
+    "delete": "Verwijderen",
+    "marketSearchResultsCount": "{count, plural, =1{1 resultaat} other{{count} resultaten}}",
+    "@marketSearchResultsCount": {"placeholders": {"count": {"type": "int", "description": "Aantal resultaten voor de zoekopdracht"}}}
 }
