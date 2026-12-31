@@ -623,28 +623,35 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 children: [
                   Icon(Icons.currency_bitcoin, color: colors.sell, size: 26),
                   const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (approxFiat != null)
+                  // Expanded so a long fiat figure (or a narrow phone) wraps
+                  // instead of overflowing the price card.
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (approxFiat != null)
+                          Text(
+                            '$approxCode ${approxFiat.toStringAsFixed(2)}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colors.sell,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         Text(
-                          '$approxCode ${approxFiat.toStringAsFixed(2)}',
+                          '≈ ${listing.priceSats} sats',
                           style: TextStyle(
-                            color: colors.sell,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
+                            color: colors.textSubtle,
+                            fontSize: approxFiat == null ? 18 : 12,
+                            fontWeight: approxFiat == null
+                                ? FontWeight.w800
+                                : FontWeight.w400,
                           ),
                         ),
-                      Text(
-                        '≈ ${listing.priceSats} sats',
-                        style: TextStyle(
-                          color: colors.textSubtle,
-                          fontSize: approxFiat == null ? 18 : 12,
-                          fontWeight:
-                              approxFiat == null ? FontWeight.w800 : FontWeight.w400,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
