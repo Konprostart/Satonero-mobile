@@ -13,6 +13,7 @@ import 'package:satonero_mobile/features/marketplace/models/marketplace_categori
 import 'package:satonero_mobile/features/marketplace/screens/promote_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
@@ -646,10 +647,14 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             const SizedBox(height: 24),
 
             // 6.5 Optional paid promotion ("Promote this listing").
-            // A clearly visible but optional section; an ordinary listing is
-            // still published for free when this stays unchecked.
-            _buildPromotionSection(context),
-            const SizedBox(height: 20),
+            // Shown only when this build has a promotions backend configured
+            // (PROMOTIONS_API_URL): without it the section could only offer a
+            // listing that cannot be paid for. Ordinary listing publishing is
+            // unaffected either way - it never touches the Marketplace API.
+            if (_promotionsEnabled) ...[
+              _buildPromotionSection(context),
+              const SizedBox(height: 20),
+            ],
 
             // 7. Review & publish
             FilledButton.icon(
@@ -668,6 +673,14 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       ),
     );
   }
+
+  /// Whether a promotions backend is configured for this build
+  /// (`PROMOTIONS_API_URL`). When it is not, the "want to feature your
+  /// listing?" section is not rendered at all: it could only show a
+  /// "not available on this node" error in the middle of the ordinary
+  /// listing form. Ordinary listing publishing is independent of this.
+  bool get _promotionsEnabled =>
+      ref.watch(promotionApiClientProvider).isConfigured;
 
   /// The optional "want to feature your listing?" section.
   ///
