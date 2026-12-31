@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:satonero_mobile/features/marketplace/models/listing.dart';
+import 'package:satonero_mobile/features/marketplace/models/listing_promotion.dart';
+import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
+import 'package:satonero_mobile/features/marketplace/screens/promote_listing_screen.dart';
+import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
+import 'package:satonero_mobile/features/marketplace/services/promotion_service.dart';
+import 'package:satonero_mobile/data/repositories/nwc_storage.dart';
+import 'package:satonero_mobile/features/wallet/providers/nwc_provider.dart';
+import 'package:satonero_mobile/services/nwc/nwc_models.dart';
+import 'package:satonero_mobile/generated/l10n.dart';
+import 'package:satonero_mobile/services/nostr_service.dart';
+
+/// Promote-listing screen: durations and prices come from the backend, the
+/// NWC wallet pays the invoice, and the promotion becomes active only after
+/// the backend confirms the payment (never the moment the app pays).
+void main() {
+  const listing = Listing(
+    id: 'l-1',
+    title: 'Used bike',
+    description: 'opis',
+    category: 'Other',
+    priceSats: 100000,
+    sellerPubkey: 'a' * 64,
+  );
+
+  Widget host({
+    List<PromotionPackage> packages = const [
+      PromotionPackage(days: 1, priceSats: 1000),
+      PromotionPackage(days: 7, priceSats: 5000),
+      PromotionPackage(days: 30, priceSats: 15000),
+    ],
+    PromotionInvoice? invoice,
+    List<ListingPromotion> promotions = const [],
+    bool nwcConnected = true,
+    bool payFails = false,
+  }) {
+    return ProviderScope(
+      overrides: [
+        currentUserPrivateKeyProvider.overrideWithValue('a' * 64),
+        currentUserPublicKeyProvider.overrideWithValue('a' * 64),
+        promotionPackagesProvider.overrideWith((ref) async => packages),
+        promotionInvoiceProvider.overrideWithValue(invoice == null
+            ? null
+            : (Listing l, int days) async => invoice),
+        promotionsProvider
+            .overrideWith((ref) => _FakePromotions(promotions)),
+        nwcProvider.overrideWith((ref) => _FakeNwc(ref, nwcConnected, payFails)),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: const PromoteListingScreen(listing: listing),
+      ),
+    );
+  }
+
+  testWidgets('shows the backend durations with their prices', (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 day'), findsOneWidget);
+    expect(find.text('7 days'), findsOneWidget);
+    expect(find.text('30 days'), findsOneWidget);
+    // Default chosen duration is 7 days -> its server price is shown.
+    expect(find.text('5000 sats'), findsOneWidget);
+  });
+
+  testWidgets('choosing a duration updates the price from the backend',
+      (tester) async {
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('30 days'));
+    await tester.pump();
+    expect(find.text('15000 sats'), findsOneWidget);
+  });
+
+  testWidgets('payment starts the NWC payInvoice with the backend invoice',
+      (tester) async {
+    final inv = const PromotionInvoice(
+      promotionId: 'p-1',
+      invoice: 'lnbc1testinvoice',
+      paymentHash: 'h-1',
+      amountSats: 5000,
+      durationDays: 7,
+    );
+    late _FakeNwc fake;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentUserPrivateKeyProvider.overrideWithValue('a' * 64),
+        currentUserPublicKeyProvider.overrideWithValue('a' * 64),
+        promotionPackagesProvider.overrideWith((ref) async => const [
+              PromotionPackage(days: 7, priceSats: 5000),
+            ]),
+        promotionInvoiceProvider.overrideWithValue((l, d) async => inv),
+        promotionsProvider.overrideWith((ref) => _FakePromotions(const [])),
+        nwcProvider.overrideWith((ref) => fake = _FakeNwc(ref, true, false)),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: const PromoteListingScreen(listing: listing),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('lnbc1testinvoice'), findsOneWidget);
+
+    await tester.tap(find.text('Pay with wallet'));
+    await tester.pumpAndSettle();
+
+    expect(fake.paidInvoices, ['lnbc1testinvoice']);
+  });
+
+  testWidgets('a failed NWC payment shows the failed state', (tester) async {
+    final inv = const PromotionInvoice(
+      promotionId: 'p-1',
+      invoice: 'lnbc1testinvoice',
+      paymentHash: 'h-1',
+      amountSats: 5000,
+      durationDays: 7,
+    );
+    await tester.pumpWidget(host(invoice: inv, payFails: true));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pay with wallet'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Payment failed or was not confirmed.'), findsOneWidget);
+  });
+
+  testWidgets('not connected NWC blocks the payment', (tester) async {
+    final inv = const PromotionInvoice(
+      promotionId: 'p-1',
+      invoice: 'lnbc1testinvoice',
+      paymentHash: 'h-1',
+      amountSats: 5000,
+      durationDays: 7,
+    );
+    late _FakeNwc fake;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentUserPrivateKeyProvider.overrideWithValue('a' * 64),
+        currentUserPublicKeyProvider.overrideWithValue('a' * 64),
+        promotionPackagesProvider.overrideWith((ref) async => const [
+              PromotionPackage(days: 7, priceSats: 5000),
+            ]),
+        promotionInvoiceProvider.overrideWithValue((l, d) async => inv),
+        promotionsProvider.overrideWith((ref) => _FakePromotions(const [])),
+        nwcProvider.overrideWith((ref) => fake = _FakeNwc(ref, false, false)),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: const PromoteListingScreen(listing: listing),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pay with wallet'));
+    await tester.pumpAndSettle();
+
+    expect(fake.paidInvoices, isEmpty);
+  });
+
+  testWidgets('the promotion is active only after the backend confirms it',
+      (tester) async {
+    final inv = const PromotionInvoice(
+      promotionId: 'p-1',
+      invoice: 'lnbc1testinvoice',
+      paymentHash: 'h-1',
+      amountSats: 5000,
+      durationDays: 7,
+    );
+    // Before payment: the promotions feed has nothing for this promotion.
+    await tester.pumpWidget(host(invoice: inv));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pay with wallet'));
+    await tester.pumpAndSettle();
+
+    // Paid locally, but the backend has not confirmed: still waiting.
+    expect(find.text('Promotion is active — your listing is now featured.'),
+        findsNothing);
+    expect(
+        find.text('Waiting for payment confirmation from the node…'),
+        findsOneWidget);
+  });
+}
+
+class _FakePromotions extends PromotionsNotifier {
+  _FakePromotions(List<ListingPromotion> initial)
+      : super(PromotionService(_NostrStub(), '')) {
+    state = initial;
+  }
+
+  @override
+  Future<void> refresh() async {}
+}
+
+class _NostrStub extends NostrService {}
+
+class _FakeNwc extends NwcNotifier {
+  _FakeNwc(Ref ref, bool connected, this.payFails)
+      : super(
+          ref,
+          NwcStorage(secureStorage: const FlutterSecureStorage()),
+        ) {
+    if (connected) {
+      state = state.copyWith(status: NwcStatus.connected);
+    }
+  }
+
+  final bool payFails;
+  final List<String> paidInvoices = [];
+
+  @override
+  Future<PayInvoiceResult> payInvoice(String invoice) async {
+    paidInvoices.add(invoice);
+    if (payFails) throw Exception('payment failed');
+    return const PayInvoiceResult(preimage: 'test-preimage');
+  }
+}

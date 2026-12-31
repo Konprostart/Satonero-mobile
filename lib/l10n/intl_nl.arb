@@ -2301,5 +2301,8 @@
     "marketRateRateLimited": "Te veel beoordelingspogingen. Probeer het over een moment opnieuw.",
     "delete": "Verwijderen",
     "marketSearchResultsCount": "{count, plural, =1{1 resultaat} other{{count} resultaten}}",
-    "@marketSearchResultsCount": {"placeholders": {"count": {"type": "int", "description": "Aantal resultaten voor de zoekopdracht"}}}
+    "@marketSearchResultsCount": {"placeholders": {"count": {"type": "int", "description": "Aantal resultaten voor de zoekopdracht"}}},
+    "marketPromoteQuestion": "Wil je je advertentie uitlichten?",
+    "marketPromoteSectionHint": "Promoot je advertentie en laat hem zien in de uitgelichte carrousel.",
+    "marketPromoteToggle": "Deze advertentie promoten"
 }

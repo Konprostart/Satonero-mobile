@@ -2231,5 +2231,8 @@
     "marketRateRateLimited": "Demasiados intentos de valoración. Inténtalo de nuevo en un momento.",
     "delete": "Eliminar",
     "marketSearchResultsCount": "{count, plural, =1{1 resultado} other{{count} resultados}}",
-    "@marketSearchResultsCount": {"placeholders": {"count": {"type": "int", "description": "Resultados de la búsqueda para el texto introducido"}}}
+    "@marketSearchResultsCount": {"placeholders": {"count": {"type": "int", "description": "Resultados de la búsqueda para el texto introducido"}}},
+    "marketPromoteQuestion": "¿Quieres destacar tu anuncio?",
+    "marketPromoteSectionHint": "Promociona tu anuncio y muéstralo en el Carrusel de destacados.",
+    "marketPromoteToggle": "Promocionar este anuncio"
 }

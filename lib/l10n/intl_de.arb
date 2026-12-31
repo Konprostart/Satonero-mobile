@@ -2306,5 +2306,8 @@
         "type": "int"
       }
     }
-  }
+  },
+    "marketPromoteQuestion": "Möchtest du deine Anzeige hervorheben?",
+    "marketPromoteSectionHint": "Promote deine Anzeige und zeige sie im Featured-Slider.",
+    "marketPromoteToggle": "Diese Anzeige promoten"
 }

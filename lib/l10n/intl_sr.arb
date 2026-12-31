@@ -2384,5 +2384,8 @@
         "type": "int"
       }
     }
-  }
+  },
+    "marketPromoteQuestion": "Želiš da tvoj oglas bude istaknut?",
+    "marketPromoteSectionHint": "Promoviši oglas i prikaži ga u Featured Slideru.",
+    "marketPromoteToggle": "Promoviši ovaj oglas"
 }

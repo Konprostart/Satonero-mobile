@@ -2400,5 +2400,8 @@
         "type": "int"
       }
     }
-  }
+  },
+    "marketPromoteQuestion": "Want to feature your listing?",
+    "marketPromoteSectionHint": "Promote your listing and show it in the Featured Slider.",
+    "marketPromoteToggle": "Promote this listing"
 }

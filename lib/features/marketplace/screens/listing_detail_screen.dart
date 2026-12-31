@@ -1025,6 +1025,25 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
+              // Visible owner action: promote this listing into the Featured
+              // Slider. Kept out of the overflow menu so the seller can see
+              // and reach it straight from the listing.
+              if (isMine) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        context.push('/listing/promote', extra: listing),
+                    icon: Icon(Icons.star_rounded,
+                        size: 18, color: colors.accent),
+                    label: Text(S.of(context)!.marketPromoteListing),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               // Primary action: Contact seller
               SizedBox(
                 width: double.infinity,

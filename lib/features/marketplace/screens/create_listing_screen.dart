@@ -8,7 +8,9 @@ import 'package:satonero_mobile/core/app_theme.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_actions.dart';
 import 'package:satonero_mobile/features/marketplace/marketplace_localization.dart';
 import 'package:satonero_mobile/features/marketplace/models/listing.dart';
+import 'package:satonero_mobile/features/marketplace/models/listing_promotion.dart';
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
+import 'package:satonero_mobile/features/marketplace/screens/promote_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_registration_store.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
@@ -47,6 +49,11 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   final Map<String, TextEditingController> _attrControllers = {};
   final List<String> _photoPaths = [];
   bool _publishing = false;
+
+  /// Optional paid promotion: when checked, the listing is published for free
+  /// first and the promotion purchase screen opens right after it. Unchecked
+  /// by default — a plain listing is always published completely free.
+  bool _promoteAfterPublish = false;
 
   bool get _isEdit => widget.existing != null;
 
@@ -436,6 +443,15 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
+    // Optional paid promotion: the listing is published (for free) first;
+    // only now does the promotion purchase screen open. Skipping it just
+    // leaves the listing as an ordinary, non-featured one.
+    if (_promoteAfterPublish && !_isEdit) {
+      // Replace the create screen with the promotion screen so Back returns
+      // to the marketplace rather than to the already-published form.
+      context.pushReplacement('/listing/promote', extra: listing);
+      return;
+    }
     if (context.canPop()) {
       context.pop();
     } else {
@@ -684,6 +700,12 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             ),
             const SizedBox(height: 24),
 
+            // 6.5 Optional paid promotion ("Promote this listing").
+            // A clearly visible but optional section; an ordinary listing is
+            // still published for free when this stays unchecked.
+            _buildPromotionSection(context),
+            const SizedBox(height: 20),
+
             // 7. Review & publish
             FilledButton.icon(
               onPressed: _publishing ? null : _reviewAndPublish,
@@ -698,6 +720,107 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The optional "want to feature your listing?" section.
+  ///
+  /// It explains the paid promotion, lets the seller opt in or leave it
+  /// unchecked (free listing), and — when opted in — lists the durations and
+  /// prices the backend actually offers (prices always come from the server;
+  /// nothing is hardcoded here). The payment itself happens on the promo
+  /// screen after the listing is published, so the listing is always created
+  /// first and free.
+  Widget _buildPromotionSection(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    final packagesAsync = ref.watch(promotionPackagesProvider);
+    final packages = packagesAsync.maybeWhen(
+      data: (v) => v,
+      orElse: () => const <PromotionPackage>[],
+    );
+    final pricesUnavailable =
+        packagesAsync.hasError || (packagesAsync.hasValue && packages.isEmpty);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.star_rounded, color: colors.accent, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  S.of(context)!.marketPromoteQuestion,
+                  style: TextStyle(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            S.of(context)!.marketPromoteSectionHint,
+            style: TextStyle(color: colors.textSecondary, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          CheckboxListTile(
+            key: const Key('promoteAfterPublishToggle'),
+            value: _promoteAfterPublish,
+            onChanged: _publishing
+                ? null
+                : (v) => setState(() => _promoteAfterPublish = v ?? false),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              S.of(context)!.marketPromoteToggle,
+              style: TextStyle(color: colors.textPrimary, fontSize: 14),
+            ),
+          ),
+          if (_promoteAfterPublish) ...[
+            const SizedBox(height: 4),
+            if (packages.isNotEmpty)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final p in packages)
+                    Chip(
+                      label: Text(
+                        '${S.of(context)!.marketPromoteDays(p.days)} · '
+                        '${p.priceSats} sats',
+                        style: TextStyle(
+                          color: colors.textPrimary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      backgroundColor: colors.scaffoldBackground,
+                      side: BorderSide(color: colors.divider),
+                    ),
+                ],
+              )
+            else if (pricesUnavailable)
+              Text(
+                S.of(context)!.marketPromoteNotAvailable,
+                style: TextStyle(color: colors.danger, fontSize: 12),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              S.of(context)!.marketPromoteOneTimeNote,
+              style: TextStyle(color: colors.textSubtle, fontSize: 12),
+            ),
+          ],
+        ],
       ),
     );
   }
