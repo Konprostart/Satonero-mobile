@@ -12,12 +12,11 @@ import 'package:satonero_mobile/features/marketplace/models/listing_promotion.da
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/screens/promote_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
-import 'package:satonero_mobile/features/marketplace/services/listing_registration_store.dart';
 import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
-import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
 import 'package:satonero_mobile/shared/providers/exchange_service_provider.dart';
+import 'package:uuid/uuid.dart';
 
 /// Free listing creation: category → price → title → description → photos →
 /// category details → review → publish.
@@ -325,36 +324,13 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       }
     }
 
-    // Listing identity: the Marketplace server ISSUES the listing id for a
-    // new listing (claimed to the signed-in pubkey) before the event is
-    // signed and published. A listing id the server never issued can never
-    // be registered, and a copy of someone else's id can never be registered
-    // by the copier. An edit keeps the existing listing id (no new claim).
-    final String existingId = widget.existing?.id ?? '';
-    String id = existingId;
-    if (id.isEmpty) {
-      final api = ref.read(promotionApiClientProvider);
-      if (!api.isConfigured) {
-        if (!mounted) return;
-        setState(() => _publishing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context)!.marketListingClaimFailed)),
-        );
-        return;
-      }
-      try {
-        id = await api.claimListingId(privateKey: privateKey);
-      } catch (e) {
-        logger.w('Marketplace: listing id claim failed: $e');
-        if (!mounted) return;
-        setState(() => _publishing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context)!.marketListingClaimFailed)),
-        );
-        return;
-      }
-      if (!mounted) return;
-    }
+    // Listing identity: a new listing gets a locally generated id (the
+    // pre-F1 behaviour). Publishing a listing is a pure nostr action — the
+    // kind-30019 event is signed by this device and the relay serves it — so
+    // creating an ad must never depend on a Marketplace server being
+    // reachable. An edit keeps the listing's existing id, which is also the
+    // NIP-33 `d` tag the relay replaces.
+    final id = widget.existing?.id ?? const Uuid().v4();
     final listing = Listing(
       id: id,
       title: _titleController.text.trim(),
@@ -383,63 +359,32 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     // Relay publish is best-effort: a node/relay problem must not lose the
     // listing the user just created on this device.
     var relayFailed = false;
-    String? publishedEventId;
-    Map<String, dynamic>? publishedEvent;
     try {
-      final result = await service.publishListingEvent(
+      await service.publishListingEvent(
         privateKey: privateKey,
         listing: listing,
         sellerPubkey: pubkey,
       );
-      publishedEventId = result.eventId;
-      publishedEvent = result.event;
     } catch (e) {
       relayFailed = true;
       logger.w('Marketplace: relay publish failed: $e');
     }
 
-    // Ownership registration: the backend pins this listing to the SIGNED
-    // kind-30019 event (the ownership proof), authenticated as the owner
-    // (NIP-98). Without a confirmed registration the listing exists on the
-    // relay but cannot be promoted — that is enforced by the backend.
+    // Nothing else runs here on purpose.
     //
-    // A failed registration is stored (listing id + signed original event)
-    // for a later retry with the SAME event; the listing is never duplicated.
-    var ownershipRegistered = false;
-    if (mounted &&
-        publishedEvent != null &&
-        publishedEventId != null &&
-        publishedEventId.isNotEmpty) {
-      final registration = ref.read(listingRegistrationServiceProvider);
-      if (ref.read(promotionApiClientProvider).isConfigured) {
-        // An edit publishes a NEW signed event for the same listing. If this
-        // listing already has a pending registration, its ORIGINAL signed
-        // event stays the ownership proof and the new event is only the
-        // latest version. A new listing uses its own signed event as proof.
-        final store = ref.read(listingRegistrationStoreProvider);
-        final pending = await store.entryFor(pubkey, listing.id);
-        if (!mounted) return;
-        final proofEvent = pending?.originalEvent ?? publishedEvent;
-        final proofEventId = pending?.originalEventId ?? publishedEventId;
-        ownershipRegistered = await registration.register(
-          privateKey: privateKey,
-          ownerPubkey: pubkey,
-          listingId: listing.id,
-          originalEventId: proofEventId,
-          originalEvent: proofEvent,
-          latestEventId: publishedEventId,
-        );
-      }
-    }
-
+    // Publishing an ad is a pure nostr action: this device generated the
+    // listing id, signed the kind-30019 event and the relay serves it. An
+    // optional Marketplace backend may exist later for paid promotions, but
+    // it is NOT part of creating or publishing a listing: there is no claim,
+    // no ownership registration and no retry tied to this flow. Failure of
+    // any such optional service can therefore never affect — or repeat —
+    // the publish above.
     if (!mounted) return;
     final message = relayFailed
         ? S.of(context)!.marketListingPublishedLocalOnly
-        : !ownershipRegistered && ref.read(promotionApiClientProvider).isConfigured
-            ? S.of(context)!.marketListingOwnershipNotRegistered
-            : photoFailed
-                ? S.of(context)!.marketListingPublishedNoPhoto
-                : S.of(context)!.marketListingPublished;
+        : photoFailed
+            ? S.of(context)!.marketListingPublishedNoPhoto
+            : S.of(context)!.marketListingPublished;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );

@@ -161,6 +161,71 @@ void main() {
     );
   });
 
+  test('claimExistingListing sends the signed event with NIP-98 auth', () async {
+    late http.Request captured;
+    final client = PromotionApiClient('https://api.example', httpClient: MockClient((req) async {
+      captured = req;
+      return http.Response(
+        jsonEncode({
+          'listing_id': 'l-1',
+          'owner_pubkey': 'aa' * 32,
+          'original_event_id': 'bb' * 32,
+          'registered_at': 1700000000,
+          'created': true,
+        }),
+        200,
+      );
+    }));
+
+    final event = {
+      'id': 'bb' * 32,
+      'pubkey': 'aa' * 32,
+      'created_at': 1700000000,
+      'kind': 30019,
+      'tags': [
+        ['d', 'satonero-marketplace:l-1'],
+      ],
+      'content': '{}',
+      'sig': 'cc' * 64,
+    };
+
+    final json = await client.claimExistingListing(
+      privateKey: priv,
+      event: event,
+    );
+
+    expect(json['listing_id'], 'l-1');
+    expect(json['created'], true);
+    expect(captured.url.path, '/marketplace/listings/claim-existing');
+    // The body carries ONLY the signed event: never an owner/seller pubkey.
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body.keys, contains('event'));
+    expect(body.containsKey('owner_pubkey'), isFalse);
+    expect(body.containsKey('seller_pubkey'), isFalse);
+    expect(body.keys.length, 1);
+    // NIP-98 auth header, signed for the exact URL.
+    expect(captured.headers['Authorization'], startsWith('Nostr '));
+    final decoded = jsonDecode(utf8.decode(base64Decode(
+        captured.headers['Authorization']!.substring('Nostr '.length)))) as Map<String, dynamic>;
+    expect(decoded['kind'], 27235);
+    final tags = (decoded['tags'] as List).cast<List>();
+    expect(tags.any((t) =>
+        t[0] == 'u' && t[1] == 'https://api.example/marketplace/listings/claim-existing'), isTrue);
+    expect(tags.any((t) => t[0] == 'method' && t[1] == 'POST'), isTrue);
+  });
+
+  test('claimExistingListing throws when another owner already holds the listing', () async {
+    final client = PromotionApiClient('https://api.example',
+        httpClient: MockClient((_) async => http.Response('already owned', 403)));
+    await expectLater(
+      client.claimExistingListing(
+        privateKey: priv,
+        event: {'id': 'x', 'kind': 30019},
+      ),
+      throwsA(isA<PromotionApiException>().having((e) => e.statusCode, 'statusCode', 403)),
+    );
+  });
+
   test('claimListingId gets a server-issued listing id with NIP-98 auth',
       () async {
     late http.Request captured;

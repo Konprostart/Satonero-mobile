@@ -46,6 +46,9 @@ void main() {
         promotionInvoiceProvider.overrideWithValue(invoice == null
             ? null
             : (Listing l, int days) async => invoice),
+        // Ownership is proven before an invoice exists; these screen tests
+        // exercise the payment flow, so they assume a registered listing.
+        promotionOwnershipProvider.overrideWithValue((Listing l) async => true),
         promotionsProvider
             .overrideWith((ref) => _FakePromotions(promotions)),
         nwcProvider.overrideWith((ref) => _FakeNwc(ref, nwcConnected, payFails)),
@@ -97,6 +100,7 @@ void main() {
               PromotionPackage(days: 7, priceSats: 5000),
             ]),
         promotionInvoiceProvider.overrideWithValue((l, d) async => inv),
+        promotionOwnershipProvider.overrideWithValue((Listing l) async => true),
         promotionsProvider.overrideWith((ref) => _FakePromotions(const [])),
         nwcProvider.overrideWith((ref) => fake = _FakeNwc(ref, true, false)),
       ],
@@ -164,6 +168,7 @@ void main() {
               PromotionPackage(days: 7, priceSats: 5000),
             ]),
         promotionInvoiceProvider.overrideWithValue((l, d) async => inv),
+        promotionOwnershipProvider.overrideWithValue((Listing l) async => true),
         promotionsProvider.overrideWith((ref) => _FakePromotions(const [])),
         nwcProvider.overrideWith((ref) => fake = _FakeNwc(ref, false, false)),
       ],
@@ -213,6 +218,58 @@ void main() {
     expect(
         find.text('Waiting for payment confirmation from the node…'),
         findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('no invoice is created when ownership cannot be registered',
+      (tester) async {
+    var invoiceCalls = 0;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentUserPrivateKeyProvider.overrideWithValue('a' * 64),
+        currentUserPublicKeyProvider.overrideWithValue('a' * 64),
+        promotionPackagesProvider.overrideWith((ref) async => const [
+              PromotionPackage(days: 7, priceSats: 5000),
+            ]),
+        // The backend refuses ownership (another owner / not the author).
+        promotionOwnershipProvider.overrideWithValue((Listing l) async => false),
+        promotionInvoiceProvider.overrideWithValue((l, d) async {
+          invoiceCalls++;
+          return const PromotionInvoice(
+            promotionId: 'p-1',
+            invoice: 'lnbc1testinvoice',
+            paymentHash: 'h-1',
+            amountSats: 5000,
+            durationDays: 7,
+          );
+        }),
+        promotionsProvider.overrideWith((ref) => _FakePromotions(const [])),
+        nwcProvider.overrideWith((ref) => _FakeNwc(ref, true, false)),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: S.localizationsDelegates,
+        supportedLocales: S.supportedLocales,
+        home: PromoteListingScreen(listing: listing),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continue to payment'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // The invoice factory was never called: the user cannot pay for a listing
+    // the backend does not know the owner of.
+    expect(invoiceCalls, 0);
+    expect(find.textContaining('lnbc1testinvoice'), findsNothing);
+    // The user sees the ownership-required message instead.
+    expect(
+      find.text(
+          "This listing can't be promoted yet: ownership isn't confirmed for your key. Republish it with the current app version to register it."),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

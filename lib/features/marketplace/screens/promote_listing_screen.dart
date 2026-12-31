@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import 'package:satonero_mobile/features/marketplace/services/promotion_api_clie
 import 'package:satonero_mobile/features/wallet/providers/nwc_provider.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
 import 'package:satonero_mobile/services/logger_service.dart';
+import 'package:satonero_mobile/shared/utils/nostr_utils.dart';
 
 /// Whether a promotion purchase can be started. The backend that issues the
 /// Lightning invoice and confirms payment is provided through
@@ -41,6 +43,60 @@ final promotionInvoiceProvider =
       amountSats: (json['amount_sats'] as num?)?.toInt() ?? 0,
       durationDays: (json['duration_days'] as num?)?.toInt() ?? days,
     );
+  };
+});
+
+/// Proves ownership of an ALREADY PUBLISHED listing to the backend, before a
+/// promotion invoice may be created.
+///
+/// The ordinary listing was published Nostr-native (local UUIDv4 id, signed
+/// kind-30019 event, relay) with no Marketplace API involved. The proof is a
+/// SIGNED kind-30019 event for the same listing id, signed by the same key
+/// that signs the NIP-98 request (`POST /marketplace/listings/claim-existing`).
+/// The backend verifies the event cryptographically and records ownership
+/// once; no server-issued claim is needed.
+///
+/// Returns false when the backend refuses (a different owner) or when the
+/// Marketplace API is not configured - in either case no invoice is created.
+typedef PromotionOwnershipRegistrar = Future<bool> Function(Listing listing);
+
+final promotionOwnershipProvider =
+    Provider<PromotionOwnershipRegistrar?>((ref) {
+  final api = ref.watch(promotionApiClientProvider);
+  if (!api.isConfigured) return null;
+  return (Listing listing) async {
+    final privateKey = ref.read(currentUserPrivateKeyProvider);
+    final ownerPubkey = ref.read(currentUserPublicKeyProvider);
+    if (privateKey == null || ownerPubkey == null) return false;
+    try {
+      final event = NostrUtils.createEvent(
+        kind: 30019,
+        content: jsonEncode(listing.toContentMap()),
+        privateKey: privateKey,
+        tags: [
+          ['d', 'satonero-marketplace:${listing.id}'],
+          ['t', 'satonero-marketplace'],
+          ['t', 'marketplace'],
+          ['t', 'classifieds'],
+          ['t', listing.category.toLowerCase()],
+          ['p', ownerPubkey],
+          ['k', '30019'],
+          if (listing.location != null && listing.location!.trim().isNotEmpty)
+            ['location', listing.location!.trim()],
+        ],
+      );
+      await api.claimExistingListing(
+        privateKey: privateKey,
+        event: event.toMap(),
+      );
+      return true;
+    } on PromotionApiException catch (e) {
+      logger.w('Promotion: claim-existing refused (${e.statusCode})');
+      return false;
+    } catch (e) {
+      logger.w('Promotion: claim-existing failed: $e');
+      return false;
+    }
   };
 });
 
@@ -145,6 +201,21 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
     return packages.isEmpty ? 0 : packages.last.priceSats;
   }
 
+  /// Proves ownership of the already-published listing through the injected
+  /// registrar (`promotionOwnershipProvider`). Returns false when the
+  /// Marketplace API is not configured or the backend refuses, so no invoice
+  /// is ever created for a listing the backend does not know the owner of.
+  Future<bool> _ensureOwnershipRegistered() async {
+    final registrar = ref.read(promotionOwnershipProvider);
+    if (registrar == null) return false;
+    try {
+      return await registrar(widget.listing);
+    } catch (e) {
+      logger.w('Promotion: ownership registration failed: $e');
+      return false;
+    }
+  }
+
   Future<void> _startPurchase() async {
     final creator = ref.read(promotionInvoiceProvider);
     if (creator == null) {
@@ -158,6 +229,17 @@ class _PromoteListingScreenState extends ConsumerState<PromoteListingScreen> {
       _stage = _PromoteStage.waitingPayment;
       _error = null;
     });
+    // Ownership must be registered BEFORE an invoice is created: the backend
+    // refuses to invoice a listing it does not know the owner of.
+    final registered = await _ensureOwnershipRegistered();
+    if (!mounted) return;
+    if (!registered) {
+      setState(() {
+        _stage = _PromoteStage.failed;
+        _error = S.of(context)!.marketPromoteOwnershipRequired;
+      });
+      return;
+    }
     try {
       final inv = await creator(widget.listing, _days);
       if (!mounted) return;

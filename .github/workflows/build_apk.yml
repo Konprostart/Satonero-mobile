@@ -67,7 +67,7 @@ jobs:
       - name: Build release APK
         env:
           ALLOW_DEBUG_SIGNING: 'true'
-        run: flutter build apk --release --dart-define=TELEGRAM_BOT_USERNAME=${{ secrets.TELEGRAM_BOT_USERNAME }}
+        run: flutter build apk --release --dart-define=TELEGRAM_BOT_USERNAME=${{ secrets.TELEGRAM_BOT_USERNAME }} --dart-define=PROMOTIONS_API_URL=${{ secrets.PROMOTIONS_API_URL }}
 
       # This build is debug-signed. It used to be published as the rolling
       # `latest-apk` GitHub Release, which put a DIFFERENT signing certificate

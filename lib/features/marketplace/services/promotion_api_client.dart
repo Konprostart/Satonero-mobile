@@ -152,6 +152,51 @@ class PromotionApiClient {
     return listingId;
   }
 
+  /// Registers ownership of a listing that was ALREADY published on Nostr
+  /// without any Marketplace API involvement (the ordinary, Nostr-native
+  /// listing: local UUIDv4 id, signed kind-30019 event, relay publish).
+  ///
+  /// This is the "lazy" path used by the Promote flow: the owner publishes
+  /// first (free, no server), and only when buying a promotion proves
+  /// ownership here by presenting the SIGNED event they already published.
+  ///
+  /// [event] is the serialized signed kind-30019 event (`id`, `pubkey`,
+  /// `created_at`, `kind`, `tags`, `content`, `sig`) — the ownership proof.
+  /// The backend verifies the event cryptographically (signature + id, kind
+  /// 30019, d-tag, content.listingId, author == the NIP-98 pubkey) and
+  /// records `listing_ownership` once. No server-issued claim is required.
+  ///
+  /// Idempotent for the same owner (a repeat returns 200 with `created:
+  /// false`); a different owner presenting the same listing id gets 403.
+  /// Throws [PromotionApiException] on any non-200 response.
+  Future<Map<String, dynamic>> claimExistingListing({
+    required String privateKey,
+    required Map<String, dynamic> event,
+  }) async {
+    final url = _uri('/marketplace/listings/claim-existing');
+    final response = await _http
+        .post(
+          url,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': _authHeader(
+              method: 'POST',
+              url: url,
+              privateKey: privateKey,
+            ),
+          },
+          body: jsonEncode({'event': event}),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      logger.w('PromotionApi: claim-existing failed '
+          '${response.statusCode}: ${response.body}');
+      throw PromotionApiException(
+          response.statusCode, 'claim existing listing failed');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   /// Registers the ownership of a listing on the backend registry by
   /// presenting the SIGNED kind-30019 listing event.
   ///
