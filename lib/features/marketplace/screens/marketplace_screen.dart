@@ -7,7 +7,6 @@ import 'package:satonero_mobile/features/marketplace/marketplace_localization.da
 import 'package:satonero_mobile/features/marketplace/models/marketplace_categories.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_chat_providers.dart';
 import 'package:satonero_mobile/features/marketplace/providers/marketplace_providers.dart';
-import 'package:satonero_mobile/features/marketplace/services/listing_service.dart';
 import 'package:satonero_mobile/shared/widgets/custom_drawer_overlay.dart';
 import 'package:satonero_mobile/shared/widgets/satonero_app_bar.dart';
 import 'package:satonero_mobile/generated/l10n.dart';
