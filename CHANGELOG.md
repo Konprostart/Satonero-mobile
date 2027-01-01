@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.18.3] - 2027-01-01
+
+### Changed
+- chore: bump version to 1.18.3+1220 and fail closed on a missing promotions API URL (3a1e2bf)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
