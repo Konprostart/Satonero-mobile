@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.18.2] - 2027-01-01
+
+### Added
+- feat(marketplace): prove ownership of an already-published listing to promote it (3dcf424)
+
+### Fixed
+- fix(marketplace): hide the promote section when no promotions backend is configured (43da681)
+- fix(marketplace): inject ownership proof so the promote flow is testable (c71dbc5)
+- fix(marketplace): fully decouple listing publish from F1 claim/register and drop the pending-registration retry (271f44e)
+- fix(marketplace): publish ads without the Marketplace backend (restore pre-F1 local listing id) (67db9d2)
+
+### Changed
+- chore: bump version to 1.18.2+1219 (hide promote section when promotions backend is not configured) (cd0b582)
+- test(marketplace): stub the relay on the service the listing notifier actually uses (3d1edeb)
+- test(marketplace): stub the relay in the create-listing harness so the notifier can start (fa56262)
+- test(marketplace): verify event signature with NostrKeyPairs.verify and supply the storage override (b5957fd)
+- chore(marketplace): drop unused listing_service import left by the retry removal (1a1ec55)
+- test(marketplace): drop unused providers import (analyze warning) (4c31e5d)
+- test(marketplace): assert real ListingService signing (kind 30019, author, d-tag, verified signature) and drop the stale registration test (92fe8a4)
+
+
 ## [v1.5.0] - 2026-10-02
 
 ### Added
