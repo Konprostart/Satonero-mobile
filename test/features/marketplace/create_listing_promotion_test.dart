@@ -6,6 +6,7 @@ import 'package:satonero_mobile/features/marketplace/models/listing_promotion.da
 import 'package:satonero_mobile/features/marketplace/screens/create_listing_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/marketplace_category_picker_screen.dart';
 import 'package:satonero_mobile/features/marketplace/screens/promote_listing_screen.dart';
+import 'package:satonero_mobile/features/marketplace/services/promotion_api_client.dart';
 import 'package:satonero_mobile/features/settings/settings.dart';
 import 'package:satonero_mobile/features/settings/settings_notifier.dart';
 import 'package:satonero_mobile/features/settings/settings_provider.dart';
@@ -27,7 +28,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  Widget host({List<PromotionPackage>? packages}) {
+  Widget host({List<PromotionPackage>? packages, bool promotions = true}) {
     final router = GoRouter(
       initialLocation: '/marketplace',
       routes: [
@@ -56,6 +57,12 @@ void main() {
             .overrideWith((ref, currency) => _FixedExchangeRateNotifier(100.0)),
         if (packages != null)
           promotionPackagesProvider.overrideWith((ref) async => packages),
+        // The promote section is shown only when a promotions backend is
+        // configured for the build (PROMOTIONS_API_URL). These tests exercise
+        // that visible section, so they configure one explicitly; the
+        // "hidden" test below leaves it unconfigured.
+        promotionApiClientProvider.overrideWithValue(
+            PromotionApiClient(promotions ? 'https://promos.example' : '')),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -144,6 +151,35 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(tester.widget<CheckboxListTile>(toggle).value, isFalse);
+  });
+
+  testWidgets(
+      'no promote section when no promotions backend is configured',
+      (tester) async {
+    // A node without PROMOTIONS_API_URL has no backend to sell a promotion,
+    // so the section is not rendered at all (it could only show a red
+    // "not available on this node" error inside the ordinary listing form).
+    await tester.pumpWidget(host(promotions: false));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.text('marketplace-home'));
+    GoRouter.of(ctx).push('/listing/create');
+    await tester.pumpAndSettle();
+
+    final scroll = find.byType(Scrollable).first;
+    // Scroll to the bottom of the form so a hidden section cannot be missed.
+    await tester.scrollUntilVisible(
+        find.text('Review & publish'), 200,
+        scrollable: scroll);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Want to feature your listing?'), findsNothing);
+    expect(find.byKey(const Key('promoteAfterPublishToggle')), findsNothing);
+    expect(
+        find.text(
+            'Promotion purchase is not available on this node yet.'),
+        findsNothing);
+    // The ordinary listing form is untouched: it still publishes for free.
+    expect(find.text('Review & publish'), findsOneWidget);
   });
 }
 
